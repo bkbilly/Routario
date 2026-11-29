@@ -379,6 +379,29 @@ function _populateScheduleTriggerSelect() {
     else if (_scheduleTriggerDefs.some(d => d.value === 'time')) select.value = 'time';
 }
 
+const _REPORT_ICONS = {
+    summary:       '📊',
+    trips:         '🛣️',
+    daily:         '📅',
+    drivers:       '👤',
+    eco_driving:   '🌿',
+    sensors:       '🔌',
+    sensor_graphs: '📈',
+    logbook:       '📋',
+    geofences:     '📍',
+    sim_cards:     '📶',
+    alerts:        '🔔',
+    sip_calls:     '📞',
+    users:         '👥',
+    billing:       '💳',
+    audit:         '🛡️',
+    ai_custom:     '✨',
+};
+
+function _reportIcon(key) {
+    return _REPORT_ICONS[key] || '📄';
+}
+
 function _populateReportSelect(id, defs) {
     const select = document.getElementById(id);
     if (!select) return;
@@ -413,7 +436,11 @@ function _populateReportSelect(id, defs) {
 
     select.innerHTML = groups.map(g =>
         `<optgroup label="${_esc(g.label)}">${
-            g.defs.map(d => `<option value="${_esc(d.key)}">${_esc(d.label)}</option>`).join('')
+            g.defs.map(d => {
+                const icon = _reportIcon(d.key);
+                const lbl = String(d.label || '').startsWith(icon) ? d.label : `${icon} ${d.label}`;
+                return `<option value="${_esc(d.key)}">${_esc(lbl)}</option>`;
+            }).join('')
         }</optgroup>`
     ).join('');
 
@@ -3500,7 +3527,9 @@ const _RANGE_LABELS = { last_day: 'Last day', last_7_days: 'Last 7 days', last_1
 const _DOW          = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function _reportLabel(type) {
-    return _reportDefMap[type]?.label || type;
+    const lbl = _reportDefMap[type]?.label || type;
+    const icon = _reportIcon(type);
+    return String(lbl).startsWith(icon) ? lbl : `${icon} ${lbl}`;
 }
 
 function _freqLabel(s) {
