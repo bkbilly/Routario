@@ -141,6 +141,8 @@ class DeviceEventAlert(BaseAlert):
             "type":     AlertType.CUSTOM,
             "severity": severity,
             "message":  message,
+            "message_key": "backend.alerts.messages.device_event_sustained" if duration else "backend.alerts.messages.device_event",
+            "message_params": {"event": event_label, "value": raw_value, "duration": duration or 0},
             "alert_metadata": {
                 "config_key":   "device_event",
                 "sensor_key":   sensor_key,

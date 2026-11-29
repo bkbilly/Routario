@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>User Settings - Routario</title>
+    <title data-i18n="pages.userSettings">User Settings - Routario</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
     <link rel="icon" href="/icons/favicon.ico">
@@ -144,18 +144,18 @@
 <body>
     <div class="container">
         <div class="mgmt-tabs settings-tabs" id="settingsTabs">
-            <button class="mgmt-tab settings-tab active" onclick="switchSettingsTab('profile')" id="settingsTabProfile"><i class="mdi mdi-account-circle"></i> Profile</button>
-            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('tickets')" id="settingsTabTickets"><i class="mdi mdi-ticket-confirmation-outline"></i> Tickets</button>
-            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('webhooks')" id="settingsTabWebhooks"><i class="mdi mdi-link-variant"></i> Webhooks</button>
-            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('apiKeys')" id="settingsTabApiKeys" style="display:none;"><i class="mdi mdi-key-variant"></i> API Keys</button>
-            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('backups')" id="settingsTabBackups" style="display:none;"><i class="mdi mdi-database-arrow-down"></i> Backups</button>
-            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('system')" id="settingsTabSystem" style="display:none;"><i class="mdi mdi-tune-vertical"></i> System Settings</button>
+            <button class="mgmt-tab settings-tab active" onclick="switchSettingsTab('profile')" id="settingsTabProfile"><i class="mdi mdi-account-circle"></i> <span data-i18n="settings.tabs.profile">Profile</span></button>
+            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('tickets')" id="settingsTabTickets"><i class="mdi mdi-ticket-confirmation-outline"></i> <span data-i18n="settings.tabs.tickets">Tickets</span></button>
+            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('webhooks')" id="settingsTabWebhooks"><i class="mdi mdi-link-variant"></i> <span data-i18n="settings.tabs.webhooks">Webhooks</span></button>
+            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('apiKeys')" id="settingsTabApiKeys" style="display:none;"><i class="mdi mdi-key-variant"></i> <span data-i18n="settings.tabs.apiKeys">API Keys</span></button>
+            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('backups')" id="settingsTabBackups" style="display:none;"><i class="mdi mdi-database-arrow-down"></i> <span data-i18n="settings.tabs.backups">Backups</span></button>
+            <button class="mgmt-tab settings-tab" onclick="switchSettingsTab('system')" id="settingsTabSystem" style="display:none;"><i class="mdi mdi-tune-vertical"></i> <span data-i18n="settings.tabs.system">System Settings</span></button>
         </div>
 
         <div>
             <!-- Profile -->
             <div class="settings-section" id="settings-section-profile">
-                <p class="settings-section-description">
+                <p class="settings-section-description" data-i18n="settings.profile.description">
                     Update your account details, display preferences, and sign-in security methods.
                 </p>
                 <div class="profile-settings-grid">
@@ -170,76 +170,80 @@
                             </div>
                             <input type="file" id="profileAvatarFileInput" accept="image/*" style="display:none;" onchange="handleProfileAvatarUpload(this)">
                             <div style="flex-grow:1;">
-                                <h2 style="font-size:1rem;margin:0;font-weight:700;">Account & Password</h2>
-                                <span style="font-size:0.75rem;color:var(--text-muted);cursor:pointer;" onclick="triggerProfileAvatarUpload()">Click avatar to upload icon</span>
+                                <h2 style="font-size:1rem;margin:0;font-weight:700;" data-i18n="settings.profile.accountHeading">Account & Password</h2>
+                                <span style="font-size:0.75rem;color:var(--text-muted);cursor:pointer;" onclick="triggerProfileAvatarUpload()" data-i18n="settings.profile.clickAvatar">Click avatar to upload icon</span>
                             </div>
                             <button type="button" class="btn btn-secondary btn-small" id="profileAvatarResetBtn" onclick="resetProfileAvatar()" style="display:none;font-size:0.75rem;padding:0.25rem 0.55rem;" title="Reset back to Gravatar">
                                 <i class="mdi mdi-restore"></i> Gravatar
                             </button>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Username</label>
+                            <label class="form-label" data-i18n="settings.profile.username">Username</label>
                             <input type="text" id="profileUsername" class="form-input profile-readonly-input" disabled>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Email Address</label>
+                            <label class="form-label" data-i18n="settings.profile.email">Email Address</label>
                             <input type="email" id="profileEmail" class="form-input">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Phone Number <span style="font-size:0.78rem;color:var(--text-muted);font-weight:400;">(Optional)</span></label>
+                            <label class="form-label"><span data-i18n="settings.profile.phone">Phone Number</span> <span style="font-size:0.78rem;color:var(--text-muted);font-weight:400;" data-i18n="common.optional">(Optional)</span></label>
                             <input type="tel" id="profilePhone" class="form-input" placeholder="e.g. +30 691 234 5678">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">New Password</label>
-                            <input type="password" id="profilePassword" class="form-input" autocomplete="new-password" placeholder="Leave blank to keep current password">
+                            <label class="form-label" data-i18n="settings.profile.newPassword">New Password</label>
+                            <input type="password" id="profilePassword" class="form-input" autocomplete="new-password" placeholder="Leave blank to keep current password" data-i18n-placeholder="settings.profile.passwordPlaceholder">
                         </div>
-                        <button type="button" class="btn btn-primary" id="profileSaveBtn" onclick="saveProfile()" style="margin-top:0.5rem;"><i class="mdi mdi-content-save"></i> Save Account</button>
+                        <button type="button" class="btn btn-primary" id="profileSaveBtn" onclick="saveProfile()" style="margin-top:0.5rem;"><i class="mdi mdi-content-save"></i> <span data-i18n="settings.profile.saveAccount">Save Account</span></button>
                     </section>
 
                     <!-- Segment 2: Regional & Display Preferences -->
                     <section class="profile-settings-panel">
                         <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem;padding-bottom:0.6rem;border-bottom:1px solid var(--border-color);">
                             <i class="mdi mdi-tune-vertical" style="font-size:1.25rem;color:var(--accent-secondary);"></i>
-                            <h2 style="font-size:1rem;margin:0;font-weight:700;">Preferences & Regional</h2>
+                            <h2 style="font-size:1rem;margin:0;font-weight:700;" data-i18n="settings.profile.preferencesHeading">Preferences & Regional</h2>
                         </div>
                         <div class="form-grid" style="margin-bottom:0.5rem;">
                             <div class="form-group">
-                                <label class="form-label">Unit System</label>
+                                <label class="form-label" data-i18n="settings.profile.units">Unit System</label>
                                 <select id="profileUnits" class="form-input">
-                                    <option value="metric">Metric (km, km/h, m)</option>
-                                    <option value="imperial">Imperial (mi, mph, ft)</option>
+                                    <option value="metric" data-i18n="settings.profile.unitsMetric">Metric (km, km/h, m)</option>
+                                    <option value="imperial" data-i18n="settings.profile.unitsImperial">Imperial (mi, mph, ft)</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Currency</label>
+                                <label class="form-label" data-i18n="settings.profile.currency">Currency</label>
                                 <select id="profileCurrency" class="form-input"></select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Theme</label>
+                                <label class="form-label" data-i18n="settings.profile.language">Language</label>
+                                <select id="profileLanguage" class="form-input"></select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" data-i18n="settings.profile.theme">Theme</label>
                                 <select id="profileTheme" class="form-input">
-                                    <option value="dark">Dark Theme (Default)</option>
-                                    <option value="light">Light Theme</option>
+                                    <option value="dark" data-i18n="settings.profile.themeDark">Dark Theme (Default)</option>
+                                    <option value="light" data-i18n="settings.profile.themeLight">Light Theme</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Sidebar Layout</label>
+                                <label class="form-label" data-i18n="settings.profile.sidebarLayout">Sidebar Layout</label>
                                 <select id="profileSidebarCompact" class="form-input">
-                                    <option value="false">Standard (Detailed)</option>
-                                    <option value="true">Compact (Single line)</option>
+                                    <option value="false" data-i18n="settings.profile.sidebarStandard">Standard (Detailed)</option>
+                                    <option value="true" data-i18n="settings.profile.sidebarCompact">Compact (Single line)</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Time Format</label>
+                                <label class="form-label" data-i18n="settings.profile.timeFormat">Time Format</label>
                                 <select id="profileTimeFormat" class="form-input">
-                                    <option value="auto">System Default</option>
-                                    <option value="24h">24-hour (14:30)</option>
-                                    <option value="12h">12-hour (2:30 PM)</option>
+                                    <option value="auto" data-i18n="common.systemDefault">System Default</option>
+                                    <option value="24h" data-i18n="settings.profile.time24h">24-hour (14:30)</option>
+                                    <option value="12h" data-i18n="settings.profile.time12h">12-hour (2:30 PM)</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Date Format</label>
+                                <label class="form-label" data-i18n="settings.profile.dateFormat">Date Format</label>
                                 <select id="profileDateFormat" class="form-input">
-                                    <option value="auto">System Default</option>
+                                    <option value="auto" data-i18n="common.systemDefault">System Default</option>
                                     <option value="YYYY-MM-DD">YYYY-MM-DD (2026-08-30)</option>
                                     <option value="DD/MM/YYYY">DD/MM/YYYY (30/08/2026)</option>
                                     <option value="MM/DD/YYYY">MM/DD/YYYY (08/30/2026)</option>
@@ -247,25 +251,25 @@
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Live Breadcrumb Trail</label>
+                                <label class="form-label" data-i18n="settings.profile.breadcrumbs">Live Breadcrumb Trail</label>
                                 <select id="profileBreadcrumbs" class="form-input">
-                                    <option value="disabled">Disabled (Hidden)</option>
-                                    <option value="5">Short (5 points)</option>
-                                    <option value="10">Standard (10 points · Default)</option>
-                                    <option value="15">Medium (15 points)</option>
-                                    <option value="25">Long (25 points)</option>
-                                    <option value="40">Extended (40 points)</option>
+                                    <option value="disabled" data-i18n="settings.profile.breadcrumbsDisabled">Disabled (Hidden)</option>
+                                    <option value="5" data-i18n="settings.profile.breadcrumbs5">Short (5 points)</option>
+                                    <option value="10" data-i18n="settings.profile.breadcrumbs10">Standard (10 points · Default)</option>
+                                    <option value="15" data-i18n="settings.profile.breadcrumbs15">Medium (15 points)</option>
+                                    <option value="25" data-i18n="settings.profile.breadcrumbs25">Long (25 points)</option>
+                                    <option value="40" data-i18n="settings.profile.breadcrumbs40">Extended (40 points)</option>
                                 </select>
                             </div>
                         </div>
-                        <button type="button" class="btn btn-primary" id="profileSaveBtn2" onclick="saveProfile()" style="margin-top:0.5rem;"><i class="mdi mdi-content-save"></i> Save Preferences</button>
+                        <button type="button" class="btn btn-primary" id="profileSaveBtn2" onclick="saveProfile()" style="margin-top:0.5rem;"><i class="mdi mdi-content-save"></i> <span data-i18n="settings.profile.savePreferences">Save Preferences</span></button>
                     </section>
 
                     <!-- Segment 3: Multi-Factor Authentication -->
                     <section class="profile-settings-panel">
                         <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem;padding-bottom:0.6rem;border-bottom:1px solid var(--border-color);">
                             <i class="mdi mdi-shield-key-outline" style="font-size:1.25rem;color:var(--accent-success);"></i>
-                            <h2 style="font-size:1rem;margin:0;font-weight:700;">Multi-Factor Authentication</h2>
+                            <h2 style="font-size:1rem;margin:0;font-weight:700;" data-i18n="settings.profile.mfaHeading">Multi-Factor Authentication</h2>
                         </div>
                         <div id="profileMfaStatus" style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:0.7rem;"></div>
                         <div id="profileMfaSetupBox" class="secret-box" style="display:none;margin:0 0 0.75rem 0;"></div>
@@ -286,14 +290,14 @@
                         <div class="profile-passkey-header" style="padding-bottom:0.6rem;border-bottom:1px solid var(--border-color);">
                             <div style="display:flex;align-items:center;gap:0.5rem;">
                                 <i class="mdi mdi-key-variant" style="font-size:1.25rem;color:var(--accent-primary);"></i>
-                                <h2 style="font-size:1rem;margin:0;font-weight:700;">Passkeys</h2>
+                                <h2 style="font-size:1rem;margin:0;font-weight:700;" data-i18n="settings.passkeys.heading">Passkeys</h2>
                             </div>
-                            <button type="button" class="btn btn-primary btn-small" id="passkeyRegisterBtn" onclick="registerPasskey()"><i class="mdi mdi-plus"></i> Add Passkey</button>
+                            <button type="button" class="btn btn-primary btn-small" id="passkeyRegisterBtn" onclick="registerPasskey()"><i class="mdi mdi-plus"></i> <span data-i18n="settings.passkeys.add">Add Passkey</span></button>
                         </div>
-                        <p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.75rem;">
+                        <p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.75rem;" data-i18n="settings.passkeys.desc">
                             Passkeys let you sign in to your Routario account quickly and securely without entering your password.
                         </p>
-                        <div id="passkeySupportNote" style="display:none;color:var(--text-muted);font-size:0.86rem;margin-bottom:0.75rem;">Passkeys are not supported by this browser.</div>
+                        <div id="passkeySupportNote" style="display:none;color:var(--text-muted);font-size:0.86rem;margin-bottom:0.75rem;" data-i18n="settings.passkeys.unsupported">Passkeys are not supported by this browser.</div>
                         <div id="passkeyList" class="profile-passkey-list"></div>
                     </section>
 
@@ -303,9 +307,9 @@
                             <div>
                                 <div style="font-weight:600;font-size:0.95rem;display:flex;align-items:center;gap:0.45rem;">
                                     <i class="mdi mdi-shield-lock-outline" style="color:var(--accent-primary);font-size:1.2rem;"></i>
-                                    <span id="appLockPanelTitle">Biometric & PIN App Lock</span>
+                                    <span id="appLockPanelTitle" data-i18n="settings.appLock.heading">Biometric & PIN App Lock</span>
                                 </div>
-                                <div id="appLockPanelDesc" style="font-size:0.8rem;color:var(--text-secondary);margin-top:0.25rem;">
+                                <div id="appLockPanelDesc" style="font-size:0.8rem;color:var(--text-secondary);margin-top:0.25rem;" data-i18n="settings.appLock.desc">
                                     Require PIN or biometric verification every time the app opens or returns from background.
                                 </div>
                             </div>
@@ -314,23 +318,23 @@
                                 <span class="toggle-slider"></span>
                             </label>
                         </div>
-                        <div id="appLockPasskeyNotice" style="display:none;font-size:0.8rem;color:var(--text-muted);margin-top:0.65rem;">
-                            <i class="mdi mdi-information-outline"></i> No passkey registered. App Lock will only use your PIN. Register a passkey above to enable fingerprint unlock.
+                        <div id="appLockPasskeyNotice" style="display:none;font-size:0.8rem;color:var(--text-muted);margin-top:0.65rem;" data-i18n="settings.appLock.noPasskeyNotice">
+                            No passkey registered. App Lock will only use your PIN. Register a passkey above to enable fingerprint unlock.
                         </div>
 
                         <div id="biometricLockOptions" style="display:none;margin-top:0.85rem;padding:0.75rem 0.85rem;background:var(--bg-tertiary);border-radius:8px;">
                             <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
                                 <div>
-                                    <label class="form-label" style="font-size:0.78rem;margin-bottom:0.35rem;display:block;">Auto-lock when idle or in background</label>
+                                    <label class="form-label" style="font-size:0.78rem;margin-bottom:0.35rem;display:block;" data-i18n="settings.appLock.autoLockLabel">Auto-lock when idle or in background</label>
                                     <select id="biometricLockTimeout" class="form-input" style="max-width:320px;font-size:0.85rem;" onchange="updateBiometricLockTimeoutSetting(this.value)">
-                                        <option value="0">Immediately (every time app opens or resumes)</option>
-                                        <option value="60">After 1 minute</option>
-                                        <option value="300">After 5 minutes</option>
-                                        <option value="900">After 15 minutes</option>
+                                        <option value="0" data-i18n="settings.appLock.timeout0">Immediately (every time app opens or resumes)</option>
+                                        <option value="60" data-i18n="settings.appLock.timeout60">After 1 minute</option>
+                                        <option value="300" data-i18n="settings.appLock.timeout300">After 5 minutes</option>
+                                        <option value="900" data-i18n="settings.appLock.timeout900">After 15 minutes</option>
                                     </select>
                                 </div>
                                 <button type="button" class="btn btn-secondary btn-small" id="biometricLockChangePinBtn" onclick="openAppLockPinModal('change')">
-                                    <i class="mdi mdi-key-edit"></i> Change PIN
+                                    <i class="mdi mdi-key-edit"></i> <span data-i18n="settings.appLock.changePin">Change PIN</span>
                                 </button>
                             </div>
                         </div>
@@ -340,13 +344,13 @@
 
             <!-- Tickets -->
             <div class="settings-section" id="settings-section-tickets" style="display:none;">
-                <p class="settings-section-description">
+                <p class="settings-section-description" data-i18n="settings.tickets.description">
                     Create tickets and track issue status, assignments, and comments.
                 </p>
                 <div class="devices-search-bar">
                     <div class="search-input-wrap">
                         <span class="search-icon"><i class="mdi mdi-magnify"></i></span>
-                        <input type="text" id="ticketSearch" class="search-input" placeholder="Search tickets..." oninput="rtpRenderTicketsTable()">
+                        <input type="text" id="ticketSearch" class="search-input" placeholder="Search tickets..." data-i18n-placeholder="settings.tickets.searchPlaceholder" oninput="rtpRenderTicketsTable()">
                     </div>
                     <span class="devices-count" id="ticketsCount"></span>
                 </div>
@@ -354,18 +358,18 @@
                     <table class="devices-table settings-table tickets-table">
                         <thead>
                             <tr>
-                                <th data-sort="updated" data-sort-dir="desc" onclick="rtpSortTickets('updated')">Updated</th>
-                                <th data-sort="title" onclick="rtpSortTickets('title')">Ticket</th>
-                                <th data-sort="status" onclick="rtpSortTickets('status')">Status</th>
-                                <th data-sort="priority" onclick="rtpSortTickets('priority')">Priority</th>
-                                <th data-sort="comments" onclick="rtpSortTickets('comments')">Comments</th>
-                                <th data-sort="creator" onclick="rtpSortTickets('creator')">Created By</th>
-                                <th data-sort="assignee" onclick="rtpSortTickets('assignee')">Assigned To</th>
-                                <th style="width:130px;text-align:center;">Actions</th>
+                                <th data-sort="updated" data-sort-dir="desc" onclick="rtpSortTickets('updated')" data-i18n="settings.tickets.updated">Updated</th>
+                                <th data-sort="title" onclick="rtpSortTickets('title')" data-i18n="settings.tickets.ticket">Ticket</th>
+                                <th data-sort="status" onclick="rtpSortTickets('status')" data-i18n="common.status">Status</th>
+                                <th data-sort="priority" onclick="rtpSortTickets('priority')" data-i18n="settings.tickets.priority">Priority</th>
+                                <th data-sort="comments" onclick="rtpSortTickets('comments')" data-i18n="settings.tickets.comments">Comments</th>
+                                <th data-sort="creator" onclick="rtpSortTickets('creator')" data-i18n="settings.tickets.createdBy">Created By</th>
+                                <th data-sort="assignee" onclick="rtpSortTickets('assignee')" data-i18n="settings.tickets.assignedTo">Assigned To</th>
+                                <th style="width:130px;text-align:center;" data-i18n="common.actions">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="ticketsTableBody">
-                            <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text-muted);">Loading tickets...</td></tr>
+                            <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text-muted);" data-i18n="settings.tickets.loading">Loading tickets...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -403,13 +407,13 @@
 
             <!-- Webhooks -->
             <div class="settings-section" id="settings-section-webhooks" style="display:none;">
-                <p class="settings-section-description">
+                <p class="settings-section-description" data-i18n="settings.webhooks.description">
                     POST live position data to one or more URLs on every device update. Works with Home Assistant, Zapier, n8n, or any HTTP endpoint.
                 </p>
                 <div class="devices-search-bar">
                     <div class="search-input-wrap">
                         <span class="search-icon"><i class="mdi mdi-magnify"></i></span>
-                        <input type="text" id="webhookSearch" class="search-input" placeholder="Search webhooks..." oninput="renderWebhooks()">
+                        <input type="text" id="webhookSearch" class="search-input" placeholder="Search webhooks..." data-i18n-placeholder="settings.webhooks.searchPlaceholder" oninput="renderWebhooks()">
                     </div>
                     <span class="devices-count" id="webhookCount"></span>
                 </div>
@@ -417,8 +421,8 @@
                     <table class="devices-table settings-table">
                         <thead>
                             <tr>
-                                <th data-sort="url" data-sort-dir="asc" onclick="sortWebhooks('url')">URL</th>
-                                <th style="text-align: right;">Action</th>
+                                <th data-sort="url" data-sort-dir="asc" onclick="sortWebhooks('url')" data-i18n="settings.webhooks.url">URL</th>
+                                <th style="text-align: right;" data-i18n="common.action">Action</th>
                             </tr>
                         </thead>
                         <tbody id="webhookListBody"></tbody>
@@ -430,13 +434,13 @@
             <!-- API Keys -->
             <div class="settings-section" id="settings-section-apiKeys" style="display:none;">
                 <p class="settings-section-description">
-                    Create scoped REST API keys for integrations. New keys are shown once.
-                    <a href="/docs" target="_blank">Open Swagger REST API documentation</a>
+                    <span data-i18n="settings.apiKeys.description">Create scoped REST API keys for integrations. New keys are shown once.</span>
+                    <a href="/docs" target="_blank" data-i18n="settings.apiKeys.swaggerLink">Open Swagger REST API documentation</a>
                 </p>
                 <div class="devices-search-bar">
                     <div class="search-input-wrap">
                         <span class="search-icon"><i class="mdi mdi-magnify"></i></span>
-                        <input type="text" id="settingsApiKeySearch" class="search-input" placeholder="Search API keys..." oninput="renderSettingsApiKeys()">
+                        <input type="text" id="settingsApiKeySearch" class="search-input" placeholder="Search API keys..." data-i18n-placeholder="settings.apiKeys.searchPlaceholder" oninput="renderSettingsApiKeys()">
                     </div>
                     <span class="devices-count" id="settingsApiKeyCount"></span>
                 </div>
@@ -445,11 +449,11 @@
                     <table class="devices-table settings-table">
                         <thead>
                             <tr>
-                                <th data-sort="name" data-sort-dir="asc" onclick="sortSettingsApiKeys('name')">Name</th>
-                                <th data-sort="prefix" onclick="sortSettingsApiKeys('prefix')">Prefix</th>
-                                <th data-sort="scopes" onclick="sortSettingsApiKeys('scopes')">Scopes</th>
-                                <th data-sort="last_used" onclick="sortSettingsApiKeys('last_used')">Last Used</th>
-                                <th style="text-align:right;">Action</th>
+                                <th data-sort="name" data-sort-dir="asc" onclick="sortSettingsApiKeys('name')" data-i18n="common.name">Name</th>
+                                <th data-sort="prefix" onclick="sortSettingsApiKeys('prefix')" data-i18n="settings.apiKeys.prefix">Prefix</th>
+                                <th data-sort="scopes" onclick="sortSettingsApiKeys('scopes')" data-i18n="settings.apiKeys.scopes">Scopes</th>
+                                <th data-sort="last_used" onclick="sortSettingsApiKeys('last_used')" data-i18n="settings.apiKeys.lastUsed">Last Used</th>
+                                <th style="text-align:right;" data-i18n="common.action">Action</th>
                             </tr>
                         </thead>
                         <tbody id="settingsApiKeyTableBody"></tbody>
@@ -460,8 +464,8 @@
             <div class="settings-section" id="settings-section-backups" style="display: none;">
                 <div class="backup-shell" id="backupSection">
                     <div class="backup-header">
-                        <h2>Backup & Restore</h2>
-                        <p>Exports and restores are scoped to the current company.</p>
+                        <h2 data-i18n="settings.backups.heading">Backup & Restore</h2>
+                        <p data-i18n="settings.backups.description">Exports and restores are scoped to the current company.</p>
                     </div>
 
                     <div class="backup-operations">
@@ -975,6 +979,7 @@
 
     <!-- Scripts -->
     <script src="js/config.js"></script>
+    <script src="js/i18n.js"></script>
     <script src="js/app-lock.js"></script>
     <script src="js/units.js"></script>
     <script src="js/impersonation.js"></script>

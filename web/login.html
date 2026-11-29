@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Routario</title>
+    <title data-i18n="pages.login">Login - Routario</title>
 
     <link rel="icon" href="/icons/favicon.ico">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -207,61 +207,75 @@
 </head>
 <body>
     <div class="login-card">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:0.25rem;">
+            <select id="loginLanguageSelect" class="form-input" aria-label="Language" style="width:auto;padding:0.3rem 0.6rem;font-size:0.8rem;"></select>
+        </div>
         <div class="logo">
             <img src="/icons/icon-192-full.png" class="logo-icon">
         </div>
-        <h1 id="loginCardTitle">Welcome Back</h1>
-        <p id="loginCardSubtitle">Sign in to your GPS Fleet Tracker</p>
+        <h1 id="loginCardTitle" data-i18n="auth.welcomeBack">Welcome Back</h1>
+        <p id="loginCardSubtitle" data-i18n="auth.signInSubtitle">Sign in to your GPS Fleet Tracker</p>
 
         <!-- Verifying Token State -->
         <div id="magicVerifyingState" style="display:none;padding:1.5rem 0;">
             <div class="spinner"></div>
-            <div style="font-weight:600;font-size:1.05rem;color:var(--text-primary);margin-bottom:0.25rem;">Verifying sign-in link…</div>
-            <div style="font-size:0.85rem;color:var(--text-muted);">Please wait while we authenticate your session.</div>
+            <div style="font-weight:600;font-size:1.05rem;color:var(--text-primary);margin-bottom:0.25rem;" data-i18n="auth.verifyingLink">Verifying sign-in link…</div>
+            <div style="font-size:0.85rem;color:var(--text-muted);" data-i18n="auth.verifyingWait">Please wait while we authenticate your session.</div>
         </div>
         
         <!-- Standard Password Form -->
         <form id="passwordLoginForm" onsubmit="handleLogin(event)" autocapitalize="off" autocorrect="off" spellcheck="false">
             <div class="form-group">
-                <label class="form-label">Username or Email</label>
+                <label class="form-label" data-i18n="auth.usernameOrEmail">Username or Email</label>
                 <input type="text" id="username" class="form-input" required autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email" enterkeyhint="next">
             </div>
             <div class="form-group">
-                <label class="form-label">Password</label>
+                <label class="form-label" data-i18n="auth.password">Password</label>
                 <div class="password-input-wrap">
                     <input type="password" id="password" class="form-input" required autocomplete="current-password">
-                    <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility()" aria-label="Toggle password visibility" title="Show password">
+                    <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility()" aria-label="Toggle password visibility" title="Show password" data-i18n-title="auth.showPassword">
                         <i class="mdi mdi-eye-outline" id="togglePasswordIcon"></i>
                     </button>
                 </div>
             </div>
             <div class="form-group" id="mfaGroup" style="display:none;">
-                <label class="form-label">Authenticator or Recovery Code</label>
+                <label class="form-label" data-i18n="auth.mfaCode">Authenticator or Recovery Code</label>
                 <input type="text" id="mfaCode" class="form-input" inputmode="numeric" autocomplete="one-time-code">
             </div>
-            <button type="submit" class="btn" id="loginBtn">Sign In</button>
-            <button type="button" class="btn btn-secondary btn-magic" id="magicLinkBtn" onclick="switchToMagicLink()"><i class="mdi mdi-email-fast-outline"></i> Sign in with Email Link</button>
-            <button type="button" class="btn btn-secondary" id="passkeyBtn" onclick="handlePasskeyLogin()"><i class="mdi mdi-key-variant"></i> Sign in with passkey</button>
-            <button type="button" class="btn btn-secondary btn-sso" id="ssoBtn" onclick="handleSsoLogin()">Sign in with SSO</button>
-            <div class="error-msg" id="errorMsg">Invalid credentials</div>
+            <button type="submit" class="btn" id="loginBtn" data-i18n="auth.signIn">Sign In</button>
+            <button type="button" class="btn btn-secondary btn-magic" id="magicLinkBtn" onclick="switchToMagicLink()"><i class="mdi mdi-email-fast-outline"></i> <span data-i18n="auth.signInMagicLink">Sign in with Email Link</span></button>
+            <button type="button" class="btn btn-secondary" id="passkeyBtn" onclick="handlePasskeyLogin()"><i class="mdi mdi-key-variant"></i> <span data-i18n="auth.signInPasskey">Sign in with passkey</span></button>
+            <button type="button" class="btn btn-secondary btn-sso" id="ssoBtn" onclick="handleSsoLogin()" data-i18n="auth.signInSso">Sign in with SSO</button>
+            <div class="error-msg" id="errorMsg" data-i18n="auth.invalidCredentials">Invalid credentials</div>
         </form>
 
         <!-- Magic Link Form (Available when SMTP enabled) -->
         <form id="magicLinkForm" onsubmit="handleMagicLinkRequest(event)" style="display:none;" autocapitalize="off" autocorrect="off" spellcheck="false">
             <div class="form-group">
-                <label class="form-label">Account Email Address</label>
+                <label class="form-label" data-i18n="auth.accountEmail">Account Email Address</label>
                 <input type="email" id="magicEmail" class="form-input" required placeholder="you@company.com" autocomplete="email" enterkeyhint="send">
             </div>
-            <button type="submit" class="btn" id="magicSubmitBtn"><i class="mdi mdi-send"></i> Send Sign-In Link</button>
+            <button type="submit" class="btn" id="magicSubmitBtn"><i class="mdi mdi-send"></i> <span data-i18n="auth.sendSignInLink">Send Sign-In Link</span></button>
             <div class="success-msg" id="magicSuccessMsg"></div>
             <div class="error-msg" id="magicErrorMsg"></div>
             <div>
-                <a class="switch-link" onclick="switchToPasswordLogin()"><i class="mdi mdi-arrow-left"></i> Back to username & password</a>
+                <a class="switch-link" onclick="switchToPasswordLogin()"><i class="mdi mdi-arrow-left"></i> <span data-i18n="auth.backToPassword">Back to username & password</span></a>
             </div>
         </form>
     </div>
     <script src="/js/config.js"></script>
+    <script src="/js/i18n.js"></script>
     <script>
+        (function initLoginLang() {
+            const sel = document.getElementById('loginLanguageSelect');
+            if (!sel || typeof window.populateLanguageSelect !== 'function') return;
+            window.populateLanguageSelect(sel, localStorage.getItem('language') || 'en');
+            sel.addEventListener('change', (e) => {
+                if (typeof window.setLanguage === 'function') {
+                    window.setLanguage(e.target.value, { persistApi: false });
+                }
+            });
+        })();
         function togglePasswordVisibility() {
             const input = document.getElementById('password');
             const icon = document.getElementById('togglePasswordIcon');
@@ -461,6 +475,7 @@
             localStorage.setItem('company_id', data.company_id ?? '');
             localStorage.setItem('units', data.units || 'metric');
             localStorage.setItem('currency', data.currency || 'EUR');
+            localStorage.setItem('language', data.language || localStorage.getItem('language') || 'en');
             localStorage.setItem('theme', data.theme || 'dark');
             localStorage.setItem('sidebar_compact', data.sidebar_compact === true ? 'true' : 'false');
             localStorage.setItem('time_format', data.time_format || 'auto');

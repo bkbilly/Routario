@@ -312,16 +312,17 @@ const _popupGridScroll = window._popupGridScroll = {};
 const _popupSensorsScroll = window._popupSensorsScroll = {};
 
 function togglePopupSensors(btn, deviceId) {
+    const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
     const panel = btn.parentElement?.querySelector('.vp-sensor-panel');
     if (!panel) return;
     const isExpanded = panel.style.display !== 'none';
     if (isExpanded) {
         panel.style.display = 'none';
-        btn.textContent = '▼ More sensors';
+        btn.textContent = `▼ ${_tr('dashboard.popup.moreSensors', 'More sensors')}`;
         _popupSensorsExpanded.delete(deviceId);
     } else {
         panel.style.display = 'grid';
-        btn.textContent = '▲ Less sensors';
+        btn.textContent = `▲ ${_tr('dashboard.popup.lessSensors', 'Less sensors')}`;
         _popupSensorsExpanded.add(deviceId);
     }
 }
@@ -458,13 +459,14 @@ function updateDeviceMarker(deviceId, state) {
     const toLat  = state.last_latitude;
     const toLng  = state.last_longitude;
     const toHead = state.last_course ?? null;
-    const deviceName = device ? device.name : 'Unknown Device';
+    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
+    const deviceName = device ? device.name : _tr('dashboard.popup.unknownDevice', null, 'Unknown Device');
 
     const ignitionColor = state.ignition_on === true  ? '#10b981'
                         : state.ignition_on === false ? '#ef4444'
                         : '#6b7280';
-    const ignitionText  = state.ignition_on === true  ? 'ON'
-                        : state.ignition_on === false ? 'OFF'
+    const ignitionText  = state.ignition_on === true  ? _tr('dashboard.popup.ignitionOn', null, 'ON')
+                        : state.ignition_on === false ? _tr('dashboard.popup.ignitionOff', null, 'OFF')
                         : '—';
 
     const vehicle = VEHICLE_ICONS[device?.vehicle_type] || VEHICLE_ICONS['other'];
@@ -523,7 +525,7 @@ function updateDeviceMarker(deviceId, state) {
             const barHtml = isPct
                 ? `<div class="vp-sensor-bar-wrap"><div class="vp-sensor-bar" style="width:${Math.round(numVal)}%;background:${barColor};"></div></div>`
                 : '';
-            const clickAttr = canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, '${_esc(k)}', '${_esc(label)}')" role="button" title="Click to view ${label} history"` : '';
+            const clickAttr = canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, '${_esc(k)}', '${_esc(label)}')" role="button" title="${_esc(_tr('dashboard.popup.viewSensorHistory', { label }, `Click to view ${label} history`))}"` : '';
             return `<div class="vp-sensor-row ${canViewHist ? 'vp-sensor-row-clickable' : ''}" ${clickAttr}>
                         <span class="vp-sensor-key"><i class="mdi ${iconCls}"></i> ${label}</span>
                         <span class="vp-sensor-val-wrap">
@@ -561,12 +563,12 @@ function updateDeviceMarker(deviceId, state) {
     const speedDisplay = state.last_speed != null ? fmtSpeed(state.last_speed) : fmtSpeed(0);
     const speedGaugeHtml = _buildSpeedGaugeSvg(state.last_speed || 0, speedDisplay, toHead);
     const gaugeTitle = [
-        canViewHist ? 'Click to view Speed history' : '',
-        toHead != null ? `Heading: ${Math.round(toHead)}°` : ''
+        canViewHist ? _tr('dashboard.popup.viewSpeedHistory', null, 'Click to view Speed history') : '',
+        toHead != null ? _tr('dashboard.popup.heading', { deg: Math.round(toHead) }, `Heading: ${Math.round(toHead)}°`) : ''
     ].filter(Boolean).join(' · ');
 
     const ignBadgeHtml = state.ignition_on != null
-        ? `<span class="vp-ign-pill ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'ignition', 'Ignition')" title="Click to view Ignition history"` : ''} style="color:${ignitionColor};border-color:${ignitionColor}40;background:${ignitionColor}18;">
+        ? `<span class="vp-ign-pill ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'ignition', '${_esc(_tr('dashboard.popup.ignition', null, 'Ignition'))}')" title="${_esc(_tr('dashboard.popup.viewIgnitionHistory', null, 'Click to view Ignition history'))}"` : ''} style="color:${ignitionColor};border-color:${ignitionColor}40;background:${ignitionColor}18;">
                 <i class="mdi mdi-engine"></i> ${ignitionText}
            </span>`
         : '';
@@ -577,34 +579,34 @@ function updateDeviceMarker(deviceId, state) {
                 <span class="vp-icon">${vehicle.emoji}</span>
                 <div class="vp-title-wrap">
                     <span class="vp-name">${_esc(deviceName)}</span>
-                    ${lastGpsShort ? `<span class="vp-subtitle" title="Last GPS: ${_esc(lastGpsFull)}"><i class="mdi mdi-clock-outline"></i> ${_esc(lastGpsShort)}</span>` : ''}
+                    ${lastGpsShort ? `<span class="vp-subtitle" title="${_esc(_tr('dashboard.popup.lastGps', { time: lastGpsFull }, `Last GPS: ${lastGpsFull}`))}"><i class="mdi mdi-clock-outline"></i> ${_esc(lastGpsShort)}</span>` : ''}
                 </div>
                 ${ignBadgeHtml}
             </div>
             <div class="vp-telemetry-hero">
-                <div class="vp-gauge-card ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'speed', 'Speed')"` : ''} ${gaugeTitle ? `title="${_esc(gaugeTitle)}"` : ''}>
+                <div class="vp-gauge-card ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'speed', '${_esc(_tr('dashboard.popup.speed', null, 'Speed'))}')"` : ''} ${gaugeTitle ? `title="${_esc(gaugeTitle)}"` : ''}>
                     ${speedGaugeHtml}
                 </div>
                 <div class="vp-stat-tiles">
                     ${satellites !== '—' ? `
-                    <div class="vp-stat-tile ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'satellites', 'Satellites')" title="Click to view Satellites history"` : ''}>
+                    <div class="vp-stat-tile ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'satellites', '${_esc(_tr('dashboard.popup.satellites', null, 'Satellites'))}')" title="${_esc(_tr('dashboard.popup.viewSatellitesHistory', null, 'Click to view Satellites history'))}"` : ''}>
                         <i class="mdi mdi-satellite-variant vp-tile-icon"></i>
                         <div class="vp-tile-body">
-                            <span class="vp-tile-label">Satellites</span>
+                            <span class="vp-tile-label">${_tr('dashboard.popup.satellites', null, 'Satellites')}</span>
                             <span class="vp-tile-val">${_esc(satellites)}</span>
                         </div>
                     </div>` : ''}
-                    <div class="vp-stat-tile ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'altitude', 'Altitude')" title="Click to view Altitude history"` : ''}>
+                    <div class="vp-stat-tile ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'altitude', '${_esc(_tr('dashboard.popup.altitude', null, 'Altitude'))}')" title="${_esc(_tr('dashboard.popup.viewAltitudeHistory', null, 'Click to view Altitude history'))}"` : ''}>
                         <i class="mdi mdi-image-filter-hdr vp-tile-icon"></i>
                         <div class="vp-tile-body">
-                            <span class="vp-tile-label">Altitude</span>
+                            <span class="vp-tile-label">${_tr('dashboard.popup.altitude', null, 'Altitude')}</span>
                             <span class="vp-tile-val">${_esc(fmtAlt(altitude))}</span>
                         </div>
                     </div>
-                    <div class="vp-stat-tile ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'odometer', 'Odometer')" title="Click to view Odometer history"` : ''}>
+                    <div class="vp-stat-tile ${canViewHist ? 'vp-clickable' : ''}" ${canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, 'odometer', '${_esc(_tr('management.devices.odometer', null, 'Odometer'))}')" title="${_esc(_tr('dashboard.popup.viewOdometerHistory', null, 'Click to view Odometer history'))}"` : ''}>
                         <i class="mdi mdi-counter vp-tile-icon"></i>
                         <div class="vp-tile-body">
-                            <span class="vp-tile-label">Odometer</span>
+                            <span class="vp-tile-label">${_tr('management.devices.odometer', null, 'Odometer')}</span>
                             <span class="vp-tile-val">${_esc(fmtOdometer(state.total_odometer || 0))}</span>
                         </div>
                     </div>
@@ -615,16 +617,16 @@ function updateDeviceMarker(deviceId, state) {
                 <button type="button" class="vp-sensor-btn" onclick="togglePopupSensors(this, ${deviceId})"
                     style="width:100%;background:transparent;border:none;color:var(--text-muted);font-size:0.75rem;
                            padding:0.4rem 0.75rem;cursor:pointer;text-align:left;font-family:Outfit,sans-serif;">
-                    ${sensorsExpanded ? '▲ Less sensors' : '▼ More sensors'}
+                    ${sensorsExpanded ? `▲ ${_tr('dashboard.popup.lessSensors', null, 'Less sensors')}` : `▼ ${_tr('dashboard.popup.moreSensors', null, 'More sensors')}`}
                 </button>
                 <div class="vp-sensor-panel" onscroll="_popupSensorsScroll[${deviceId}] = this.scrollTop" style="display:${sensorsExpanded ? 'grid' : 'none'};padding:0.5rem 0.75rem;max-height:160px;overflow-y:auto;">
                     ${sensorRows}
                 </div>
             </div>` : ''}
             <div class="vp-actions">
-                ${(hasPermission('manage_logbook') || hasPermission('manage_fuel') || hasPermission('manage_maintenance')) ? `<button class="vp-action-btn" onclick="openLogbookModal(${deviceId}); if(map) map.closePopup();"><i class="mdi mdi-clipboard-list"></i> Logbook</button>` : ''}
-                ${hasPermission('live_share')     ? `<button class="vp-action-btn" onclick="openShareModal(${deviceId}); if(map) map.closePopup();"><i class="mdi mdi-share"></i> Share</button>` : ''}
-                ${hasPermission('view_history')   ? `<button class="vp-action-btn" onclick="openHistoryModal(${deviceId}); if(map) map.closePopup();"><i class="mdi mdi-history"></i> History</button>` : ''}
+                ${(hasPermission('manage_logbook') || hasPermission('manage_fuel') || hasPermission('manage_maintenance')) ? `<button class="vp-action-btn" onclick="openLogbookModal(${deviceId}); if(map) map.closePopup();"><i class="mdi mdi-clipboard-list"></i> ${_tr('dashboard.devices.logbook', null, 'Logbook')}</button>` : ''}
+                ${hasPermission('live_share')     ? `<button class="vp-action-btn" onclick="openShareModal(${deviceId}); if(map) map.closePopup();"><i class="mdi mdi-share"></i> ${_tr('dashboard.devices.share', null, 'Share')}</button>` : ''}
+                ${hasPermission('view_history')   ? `<button class="vp-action-btn" onclick="openHistoryModal(${deviceId}); if(map) map.closePopup();"><i class="mdi mdi-history"></i> ${_tr('dashboard.devices.history', null, 'History')}</button>` : ''}
             </div>
         </div>`;
 

@@ -15,7 +15,8 @@ function formatDuration(minutes) {
 
 // Helper to format time ago (human readable)
 function timeAgo(dateString) {
-    if (!dateString) return 'Never';
+    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
+    if (!dateString) return _tr('common.time.never', null, 'Never');
 
     // Ensure UTC parsing
     if (dateString.indexOf('Z') === -1 && dateString.indexOf('+') === -1) {
@@ -26,7 +27,7 @@ function timeAgo(dateString) {
     const now = new Date();
     const seconds = Math.floor((now - date) / 1000);
 
-    if (seconds < 30) return 'Just now';
+    if (seconds < 30) return _tr('common.time.justNow', null, 'Just now');
 
     const intervals = {
         year: 31536000,
@@ -40,10 +41,12 @@ function timeAgo(dateString) {
     for (let [unit, secondsInUnit] of Object.entries(intervals)) {
         const count = Math.floor(seconds / secondsInUnit);
         if (count >= 1) {
-            return `${count} ${unit}${count > 1 ? 's' : ''} ago`;
+            const key = count === 1 ? `common.time.${unit}AgoOne` : `common.time.${unit}AgoMany`;
+            const fallback = `${count} ${unit}${count > 1 ? 's' : ''} ago`;
+            return _tr(key, { count }, fallback);
         }
     }
-    return 'Just now';
+    return _tr('common.time.justNow', null, 'Just now');
 }
 
 // Helper to format mileage

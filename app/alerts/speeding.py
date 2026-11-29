@@ -313,5 +313,12 @@ class SpeedingAlert(BaseAlert):
                 f"road limit {limit:.0f} km/h "
                 f"(+{overspeed_pct:.0f}% tolerance = {threshold:.0f} km/h)."
             ),
+            "message_key": "backend.alerts.messages.speeding",
+            "message_params": {
+                "speed": f"{current_speed:.1f}",
+                "limit": f"{limit:.0f}",
+                "tolerance": f"{overspeed_pct:.0f}",
+                "threshold": f"{threshold:.0f}",
+            },
             "alert_metadata": {"config_key": "speed_tolerance"},
         }

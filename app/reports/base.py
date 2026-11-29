@@ -28,16 +28,24 @@ class ReportDefinition:
 
     def public(self, user: Any) -> Optional[dict[str, Any]]:
         from core.permissions import user_has_permission
+        from core.i18n import t
         if self.super_admin_required and not user.is_admin:
             return None
         if self.company_admin_required and not (user.is_admin or user.is_company_admin):
             return None
         if self.permission_required and not user_has_permission(user, self.permission_required):
             return None
+        lang = getattr(user, "language", "en") or "en"
+        translated_controls = []
+        for ctrl in self.controls:
+            c = dict(ctrl)
+            if c.get("name") and c.get("label"):
+                c["label"] = t(f"backend.reports.{self.key}.controls.{c['name']}", lang=lang, default=c["label"])
+            translated_controls.append(c)
         return {
             "key": self.key,
-            "label": self.label,
-            "description": self.description,
+            "label": t(f"backend.reports.{self.key}.label", lang=lang, default=self.label),
+            "description": t(f"backend.reports.{self.key}.description", lang=lang, default=self.description),
             "renderer": self.renderer,
             "needs_date_range": self.needs_date_range,
             "supports_vehicle_filter": self.supports_vehicle_filter,
@@ -50,7 +58,7 @@ class ReportDefinition:
             "schedule_supported": self.schedule_supported,
             "schedule_uses_device_filter": self.schedule_uses_device_filter,
             "schedule_uses_user_filter": self.schedule_uses_user_filter,
-            "controls": list(self.controls),
+            "controls": translated_controls,
             "schedule_controls": list(self.schedule_controls),
         }
 

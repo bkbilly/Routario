@@ -222,6 +222,8 @@ class RouteWaypointSkippedAlert(BaseAlert):
                         "type": AlertType.ROUTE_COMPLETED,
                         "severity": Severity.INFO,
                         "message": f"Route completed: {route.name}.",
+                        "message_key": "backend.alerts.messages.route_completed",
+                        "message_params": {"route": route.name},
                         "alert_metadata": {
                             "config_key": "route_waypoint_skipped",
                             "event_type": "completed",
@@ -266,6 +268,8 @@ class RouteWaypointSkippedAlert(BaseAlert):
                     "type": AlertType.ROUTE_WAYPOINT_SKIPPED,
                     "severity": Severity.WARNING,
                     "message": f"Route point skipped: {label} on {route.name}.",
+                    "message_key": "backend.alerts.messages.route_point_skipped",
+                    "message_params": {"point": label, "route": route.name},
                     "alert_metadata": {
                         "config_key": "route_waypoint_skipped",
                         "event_type": "skipped",
@@ -355,6 +359,8 @@ class RouteOffRouteAlert(BaseAlert):
                 "type": AlertType.ROUTE_OFF_ROUTE,
                 "severity": Severity.WARNING,
                 "message": f"Route deviation: vehicle is {int(distance_m)}m from {route.name}.",
+                "message_key": "backend.alerts.messages.route_deviation",
+                "message_params": {"distance": int(distance_m), "route": route.name},
                 "alert_metadata": {
                     "config_key": "route_off_route",
                     "route_id": route.id,

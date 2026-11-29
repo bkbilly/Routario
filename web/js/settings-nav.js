@@ -15,15 +15,18 @@
     const isDevices   = path.includes('device-management') || (isManagement && !isCompanies && !isDrivers && !isUsers);
     const isSettings  = path.includes('user-settings');
 
-    const pageTitle = isManagement ? 'Management'
-                    : isReports ? 'Fleet Reports'
-                    : isSettings ? 'User Settings'
-                    : 'Management';
+    const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
+    const pageTitleKey = isManagement ? 'nav.management'
+                    : isReports ? 'nav.reports'
+                    : isSettings ? 'nav.userSettings'
+                    : 'nav.management';
+    const pageTitle = _tr(pageTitleKey, isManagement ? 'Management' : isReports ? 'Fleet Reports' : isSettings ? 'User Settings' : 'Management');
 
     const isAdmin        = localStorage.getItem('is_admin') === 'true';
     const isCompanyAdmin = localStorage.getItem('is_company_admin') === 'true';
     const username       = localStorage.getItem('username') || 'User';
-    const roleLabel      = isAdmin ? 'Super Admin' : isCompanyAdmin ? 'Company Admin' : 'User';
+    const roleKey        = isAdmin ? 'common.roles.superAdmin' : isCompanyAdmin ? 'common.roles.companyAdmin' : 'common.roles.user';
+    const roleLabel      = _tr(roleKey, isAdmin ? 'Super Admin' : isCompanyAdmin ? 'Company Admin' : 'User');
 
     // ── Styles (mirrors dashboard.css header-menu classes) ────────────────────
     const style = document.createElement('style');
@@ -419,9 +422,9 @@
                 <polyline points="15 18 9 12 15 6"/>
             </svg>
         </a>
-        <span class="settings-nav-title"><span>${pageTitle}</span></span>
+        <span class="settings-nav-title"><span data-i18n="${pageTitleKey}">${pageTitle}</span></span>
         <div class="settings-nav-right">
-        <button class="header-gear-btn header-alerts-btn" id="snAlertsBtn" type="button" title="Alerts" aria-label="Alerts">
+        <button class="header-gear-btn header-alerts-btn" id="snAlertsBtn" type="button" title="Alerts" aria-label="Alerts" data-i18n-title="alerts.title" data-i18n-aria-label="alerts.title">
             <i class="mdi mdi-bell-outline" id="snAlertsBtnIcon" style="font-size:18px;"></i>
             <span class="alerts-badge-pill" id="snAlertCount"></span>
         </button>
@@ -454,7 +457,7 @@
                     </div>
                     <div class="header-menu-user-info">
                         <span class="header-menu-username">${username}</span>
-                        <span class="header-menu-role">${roleLabel}</span>
+                        <span class="header-menu-role" data-i18n="${roleKey}">${roleLabel}</span>
                     </div>
                 </div>
 
@@ -469,7 +472,7 @@
                                 <polyline points="9 22 9 12 15 12 15 22"/>
                             </svg>
                         </span>
-                        <span>Dashboard</span>
+                        <span data-i18n="nav.dashboard">${_tr('nav.dashboard', 'Dashboard')}</span>
                         ${chevron}
                        </a>
                        <div class="header-menu-divider"></div>`
@@ -485,7 +488,7 @@
                                 <line x1="12" y1="18" x2="12" y2="18"/>
                             </svg>
                         </span>
-                        <span>Management</span>${chevron}
+                        <span data-i18n="nav.management">${_tr('nav.management', 'Management')}</span>${chevron}
                        </a>`
                     : ''
                 }
@@ -493,7 +496,7 @@
                 ${(typeof hasPermission === 'function' && (hasPermission('view_reports') || hasPermission('view_audit') || hasPermission('view_health')))
                     ? `<a href="reports.html" class="header-menu-item${isReports ? ' active-page' : ''}">
                         <span class="header-menu-item-icon"><i class="mdi mdi-chart-bar" style="font-size:15px;"></i></span>
-                        <span>Fleet Reports</span>${chevron}
+                        <span data-i18n="nav.reports">${_tr('nav.reports', 'Fleet Reports')}</span>${chevron}
                        </a>`
                     : ''}
 
@@ -513,7 +516,7 @@
                                      a1.65 1.65 0 0 0-1.51 1z"/>
                         </svg>
                     </span>
-                    <span>User Settings</span>
+                    <span data-i18n="nav.userSettings">${_tr('nav.userSettings', 'User Settings')}</span>
                     ${chevron}
                 </a>
 
@@ -535,7 +538,7 @@
                             <line x1="21" y1="12" x2="9" y2="12"/>
                         </svg>
                     </span>
-                    <span>Sign Out</span>
+                    <span data-i18n="nav.signOut">${_tr('nav.signOut', 'Sign Out')}</span>
                 </button>
             </div>
         </div>
@@ -637,6 +640,7 @@
         observer.observe(document.body, { childList: true, subtree: true });
 
         await permissionsReady;
+        if (window.i18nReady) await window.i18nReady;
         const nav = _buildNav();
         const container = document.querySelector('.container');
         if (container && container.parentNode) {

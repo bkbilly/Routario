@@ -284,6 +284,10 @@ function renderProfile() {
         breadcrumbEl.value = localStorage.getItem('map_breadcrumb_points') || '10';
     }
     renderProfileCurrencyOptions(profileUser.currency || 'EUR');
+    const langEl = document.getElementById('profileLanguage');
+    if (langEl && typeof window.populateLanguageSelect === 'function') {
+        window.populateLanguageSelect(langEl, profileUser.language || localStorage.getItem('language') || 'en');
+    }
     const supported = Boolean(window.PublicKeyCredential);
     const note = document.getElementById('passkeySupportNote');
     const btn = document.getElementById('passkeyRegisterBtn');
@@ -375,6 +379,15 @@ window.addEventListener('routario:currencyrateschange', () => {
 
 async function initProfileSection() {
     renderProfile();
+    const langEl = document.getElementById('profileLanguage');
+    if (langEl && !langEl.dataset.langBound) {
+        langEl.dataset.langBound = 'true';
+        langEl.addEventListener('change', (e) => {
+            if (typeof window.setLanguage === 'function') {
+                window.setLanguage(e.target.value, { persistApi: false });
+            }
+        });
+    }
     const themeEl = document.getElementById('profileTheme');
     if (themeEl && !themeEl.dataset.themeBound) {
         themeEl.dataset.themeBound = 'true';
@@ -405,12 +418,15 @@ async function saveProfile() {
     const dateFmtEl = document.getElementById('profileDateFormat');
     const timeFormat = timeFmtEl ? timeFmtEl.value : (profileUser?.time_format || 'auto');
     const dateFormat = dateFmtEl ? dateFmtEl.value : (profileUser?.date_format || 'auto');
+    const langEl = document.getElementById('profileLanguage');
+    const language = langEl ? langEl.value : (profileUser?.language || localStorage.getItem('language') || 'en');
     const phoneEl = document.getElementById('profilePhone');
     const payload = {
         email: document.getElementById('profileEmail').value.trim(),
         phone_number: phoneEl ? (phoneEl.value.trim() || null) : null,
         units: document.getElementById('profileUnits').value,
         currency: document.getElementById('profileCurrency').value,
+        language,
         theme: themeEl ? themeEl.value : (profileUser?.theme || 'dark'),
         sidebar_compact: isCompact,
         time_format: timeFormat,
@@ -420,8 +436,9 @@ async function saveProfile() {
     if (password) payload.password = password;
 
     const btn = document.getElementById('profileSaveBtn');
+    const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
     btn.disabled = true;
-    btn.innerHTML = '<i class="mdi mdi-loading mdi-spin"></i> Saving';
+    btn.innerHTML = `<i class="mdi mdi-loading mdi-spin"></i> ${_tr('common.saving', 'Saving')}`;
     try {
         const saved = await settingsJson(`${API_BASE}/users/${USER_ID}`, {
             method: 'PUT',
@@ -432,6 +449,10 @@ async function saveProfile() {
         if (saved.avatar_url) localStorage.setItem('avatar_url', saved.avatar_url);
         localStorage.setItem('units', saved.units || payload.units);
         localStorage.setItem('currency', saved.currency || payload.currency);
+        localStorage.setItem('language', saved.language || payload.language);
+        if (typeof window.setLanguage === 'function') {
+            window.setLanguage(saved.language || payload.language, { persistApi: false });
+        }
         localStorage.setItem('theme', saved.theme || payload.theme);
         localStorage.setItem('sidebar_compact', saved.sidebar_compact != null ? (saved.sidebar_compact ? 'true' : 'false') : (isCompact ? 'true' : 'false'));
         localStorage.setItem('time_format', saved.time_format || timeFormat);
@@ -449,12 +470,12 @@ async function saveProfile() {
         window.dispatchEvent(new Event('routario:datetimeformatchange'));
         window.dispatchEvent(new CustomEvent('routario:breadcrumbchange', { detail: { points: breadcrumbPoints } }));
         renderProfile();
-        showAlert('Profile saved', 'success');
+        showAlert(_tr('settings.profile.saved', 'Profile saved'), 'success');
     } catch (e) {
-        showAlert(e.message || 'Profile save failed', 'error');
+        showAlert(e.message || _tr('settings.profile.saveFailed', 'Profile save failed'), 'error');
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="mdi mdi-content-save"></i> Save Profile';
+        btn.innerHTML = `<i class="mdi mdi-content-save"></i> ${_tr('settings.profile.saveAccount', 'Save Account')}`;
     }
 }
 
@@ -807,7 +828,8 @@ function renderProfileMfaControls(enabled, disabled = false, message = null) {
     const setupBox = document.getElementById('profileMfaSetupBox');
     if (!statusEl || !codeGroup || !setupBtn || !enableBtn || !disableBtn) return;
 
-    statusEl.textContent = message || (enabled ? 'MFA is enabled for your account.' : 'MFA is not enabled for your account.');
+    const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
+    statusEl.textContent = message || (enabled ? _tr('settings.profile.mfaEnabled', 'MFA is enabled for your account.') : _tr('settings.profile.mfaDisabled', 'MFA is not enabled for your account.'));
     setupBtn.disabled = disabled;
     if (cancelBtn) cancelBtn.disabled = disabled;
     enableBtn.disabled = disabled;
@@ -819,7 +841,7 @@ function renderProfileMfaControls(enabled, disabled = false, message = null) {
         enableBtn.style.display = 'none';
         disableBtn.style.display = 'inline-flex';
         codeGroup.style.display = '';
-        codeLabel.textContent = 'Authenticator or Recovery Code';
+        codeLabel.textContent = _tr('auth.mfaCode', 'Authenticator or Recovery Code');
         if (setupBox) setupBox.style.display = 'none';
     } else if (profileMfaSetupPending) {
         setupBtn.style.display = 'none';
@@ -1679,12 +1701,14 @@ function renderSystemSettings(restoreScrollPos = null) {
     let offlineCardInserted = false;
 
     for (const [catName, settingsList] of Object.entries(systemSettingsCategories)) {
+        const catLabel = settingsList[0]?.category_label || catName;
         const filteredList = settingsList.filter(item => {
             if (!query) return true;
             return item.key.toLowerCase().includes(query) ||
                 (item.label && item.label.toLowerCase().includes(query)) ||
                 (item.description && item.description.toLowerCase().includes(query)) ||
-                catName.toLowerCase().includes(query);
+                catName.toLowerCase().includes(query) ||
+                catLabel.toLowerCase().includes(query);
         });
 
         if (filteredList.length === 0) continue;
@@ -1806,7 +1830,7 @@ function renderSystemSettings(restoreScrollPos = null) {
             <div class="system-category-card">
                 <div class="system-category-header">
                     <div class="system-category-icon"><i class="mdi ${icon}"></i></div>
-                    <div class="system-category-title">${settingsEsc(catName)}</div>
+                    <div class="system-category-title">${settingsEsc(catLabel)}</div>
                 </div>
                 <div>${itemsHtml}</div>
                 ${categoryFooterHtml}

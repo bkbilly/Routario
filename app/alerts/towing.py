@@ -72,6 +72,8 @@ class TowingAlert(BaseAlert):
                 "type":           AlertType.TOWING,
                 "severity":       Severity.CRITICAL,
                 "message":        f"Towing Alert: Vehicle moved {int(dist_meters)}m while parked.",
+                "message_key":    "backend.alerts.messages.towing",
+                "message_params": {"distance": int(dist_meters)},
                 "alert_metadata": {"config_key": "towing_threshold_meters"},
             }
         return None

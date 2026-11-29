@@ -72,7 +72,8 @@ let CURRENCY_OPTIONS = [
 function currencyName(code) {
     const currency = String(code || 'EUR').toUpperCase();
     try {
-        const label = new Intl.DisplayNames([navigator.language || 'en'], { type: 'currency' }).of(currency);
+        const uiLang = localStorage.getItem('language') || navigator.language || 'en';
+        const label = new Intl.DisplayNames([uiLang], { type: 'currency' }).of(currency);
         return label ? `${label} (${currency})` : currency;
     } catch {
         return currency;

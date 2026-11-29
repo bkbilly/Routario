@@ -1003,15 +1003,16 @@ function formatDateValue(val, format = null) {
     if (fmt === 'MM/DD/YYYY') return `${month}/${day}/${year}`;
     if (fmt === 'DD.MM.YYYY') return `${day}.${month}.${year}`;
 
+    const uiLocale = localStorage.getItem('language') || undefined;
     try {
-        return d.toLocaleDateString(undefined, {
+        return d.toLocaleDateString(uiLocale, {
             timeZone: tz || undefined,
             year: 'numeric',
             month: '2-digit',
             day: '2-digit',
         });
     } catch (_) {
-        return d.toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' });
+        return d.toLocaleDateString(uiLocale, { year: 'numeric', month: '2-digit', day: '2-digit' });
     }
 }
 
@@ -1030,19 +1031,20 @@ function formatTimeValue(val, { withSeconds = false, format = null } = {}) {
         try { opts.timeZone = tz; } catch (_) {}
     }
 
+    const uiLocale = localStorage.getItem('language') || undefined;
     if (fmt === '12h') {
         opts.hour = 'numeric';
         opts.hour12 = true;
-        return d.toLocaleTimeString(undefined, opts);
+        return d.toLocaleTimeString(uiLocale, opts);
     }
     if (fmt === '24h') {
         opts.hour = '2-digit';
         opts.hour12 = false;
-        return d.toLocaleTimeString(undefined, opts);
+        return d.toLocaleTimeString(uiLocale, opts);
     }
 
     opts.hour = '2-digit';
-    return d.toLocaleTimeString(undefined, opts);
+    return d.toLocaleTimeString(uiLocale, opts);
 }
 
 function formatDateTimeValue(val, { withSeconds = false, dateFormat = null, timeFormat = null } = {}) {
@@ -1179,6 +1181,13 @@ const permissionsReady = (function () {
             localStorage.setItem('units', user.units);
         if (user.currency)
             localStorage.setItem('currency', user.currency);
+        if (user.language) {
+            const prevLang = localStorage.getItem('language');
+            localStorage.setItem('language', user.language);
+            if (prevLang !== user.language && typeof window.setLanguage === 'function') {
+                window.setLanguage(user.language, { persistApi: false });
+            }
+        }
         if (user.theme) {
             localStorage.setItem('theme', user.theme);
             applyTheme(user.theme);

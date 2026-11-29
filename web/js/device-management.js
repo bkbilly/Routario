@@ -3036,21 +3036,22 @@ async function openAlertEditor(uid) {
                 return !deviceUsers.some(u => _sameId(u.id, id));
             });
 
+            const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
             const pills = deviceUsers.map(u =>
                 `<label class="channel-pill${selectedIds.has(_toId(u.id)) ? ' active' : ''}">
                     <input type="checkbox" class="editor-notify-user-cb" value="${u.id}"${selectedIds.has(_toId(u.id)) ? ' checked' : ''}>
-                    ${_esc(u.username)}${_sameId(u.id, currentUserId) ? ' (you)' : ''}
+                    ${_esc(u.username)}${_sameId(u.id, currentUserId) ? ` (${_tr('common.you', 'you')})` : ''}
                 </label>`
             ).join('');
 
             const userSearchHtml = deviceUsers.length >= 6 ? `
                 <div style="position:relative;margin-bottom:0.5rem;">
-                    <input type="search" class="form-input" id="alertEditorUserSearch" placeholder="Search users..." oninput="filterAlertEditorUsers()" style="padding:0.35rem 0.65rem 0.35rem 2rem;font-size:0.8rem;width:100%;">
+                    <input type="search" class="form-input" id="alertEditorUserSearch" placeholder="${_tr('management.deviceModal.searchUsers', 'Search users...')}" oninput="filterAlertEditorUsers()" style="padding:0.35rem 0.65rem 0.35rem 2rem;font-size:0.8rem;width:100%;">
                     <i class="mdi mdi-magnify" style="position:absolute;left:0.65rem;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:1rem;pointer-events:none;"></i>
                 </div>` : '';
 
             notifyUsersHtml = `<div class="form-group">
-                <label class="form-label">Notify Users</label>
+                <label class="form-label">${_tr('management.alertEditor.notifyUsers', 'Notify Users')}</label>
                 <input type="hidden" id="alertEditorHiddenNotifyIds" value="${_escAttrJson(hiddenIds)}">
                 ${userSearchHtml}
                 <div id="alertEditorUsersList" style="display:flex;flex-wrap:wrap;gap:0.4rem;max-height:180px;overflow-y:auto;padding:2px 0;">${pills}</div>
@@ -3058,19 +3059,20 @@ async function openAlertEditor(uid) {
         } catch (e) { console.error('Failed to load device users:', e); }
     }
 
+    const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
     const curSeverity = (row.severity || def?.severity || (isDeviceEvent ? row.params?.severity : null) || 'warning').toLowerCase();
 
     const severitySelectorHtml = `
         <div class="form-group" style="margin-bottom:1.15rem;background:var(--bg-tertiary);padding:0.85rem 1rem;border-radius:10px;border:1px solid var(--border-color);">
             <label class="form-label" style="display:flex;align-items:center;gap:0.4rem;font-weight:600;margin-bottom:0.45rem;">
                 <i class="mdi mdi-shield-alert-outline" style="color:var(--accent-primary);font-size:1.1rem;"></i>
-                <span>Notification Severity Level</span>
+                <span>${_tr('management.alertEditor.severityLevel', 'Notification Severity Level')}</span>
             </label>
             <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
                 <select class="form-input" id="editor-alert-severity" onchange="updateAlertEditorSeverityDesc(this.value)" style="max-width:170px;font-weight:600;">
-                    <option value="info"${curSeverity === 'info' ? ' selected' : ''}>ℹ️ Info</option>
-                    <option value="warning"${curSeverity === 'warning' ? ' selected' : ''}>⚠️ Warning</option>
-                    <option value="critical"${curSeverity === 'critical' ? ' selected' : ''}>🚨 Critical</option>
+                    <option value="info"${curSeverity === 'info' ? ' selected' : ''}>ℹ️ ${_tr('alerts.severity.info', 'Info')}</option>
+                    <option value="warning"${curSeverity === 'warning' ? ' selected' : ''}>⚠️ ${_tr('alerts.severity.warning', 'Warning')}</option>
+                    <option value="critical"${curSeverity === 'critical' ? ' selected' : ''}>🚨 ${_tr('alerts.severity.critical', 'Critical')}</option>
                 </select>
                 <div id="editor-severity-desc" style="font-size:0.78rem;color:var(--text-muted);line-height:1.35;flex:1;min-width:180px;">
                     ${getSeverityDescription(curSeverity)}
@@ -3090,35 +3092,35 @@ async function openAlertEditor(uid) {
             </div>
             <div class="alert-editor-right">
                 <div class="form-group">
-                    <label class="form-label">Notify Via Channels</label>
+                    <label class="form-label">${_tr('management.alertEditor.notifyViaChannels', 'Notify Via Channels')}</label>
                     ${channelSearchHtml}
                     <div id="alertEditorChannelsList" style="display:flex;flex-wrap:wrap;gap:0.4rem;max-height:180px;overflow-y:auto;padding:2px 0;">${chHtml}</div>
                 </div>
                 ${notifyUsersHtml}
                 <div class="form-group" id="editor-command-group" style="margin-top:1.25rem; display:none;">
-                    <label class="form-label"><i class="mdi mdi-console"></i> Execute Device Command</label>
+                    <label class="form-label"><i class="mdi mdi-console"></i> ${_tr('management.alertEditor.executeCommand', 'Execute Device Command')}</label>
                     <select class="form-input" id="editor-action-command">
-                        <option value="disabled"${!row.action_command || row.action_command === 'disabled' ? ' selected' : ''}>Disabled</option>
-                        <option value="" disabled>Loading commands...</option>
+                        <option value="disabled"${!row.action_command || row.action_command === 'disabled' ? ' selected' : ''}>${_tr('management.alertEditor.disabled', 'Disabled')}</option>
+                        <option value="" disabled>${_tr('management.alertEditor.loadingCommands', 'Loading commands...')}</option>
                     </select>
                     <div id="editor-command-params-box" style="display:none; margin-top:0.75rem;"></div>
-                    <div class="form-help" style="margin-top:0.25rem;">Automatically send this command to the device when this alert triggers.</div>
+                    <div class="form-help" style="margin-top:0.25rem;">${_tr('management.alertEditor.executeCommandHelp', 'Automatically send this command to the device when this alert triggers.')}</div>
                 </div>
                 <div class="form-group" style="margin-top:1.25rem;">
-                    <label class="form-label">Schedule
-                        <span style="font-weight:400;color:var(--text-muted);"> (no days = always active)</span>
+                    <label class="form-label">${_tr('management.alertEditor.schedule', 'Schedule')}
+                        <span style="font-weight:400;color:var(--text-muted);"> ${_tr('management.alertEditor.alwaysActiveHint', '(no days = always active)')}</span>
                     </label>
                     <div style="margin-bottom:0.75rem;">
-                        <div style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.5rem;font-weight:600;">Active Days</div>
+                        <div style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.5rem;font-weight:600;">${_tr('management.alertEditor.activeDays', 'Active Days')}</div>
                         <div class="day-picker" id="editor-day-picker">${dayPickerHtml}</div>
                     </div>
                     <div style="display:flex;gap:1rem;flex-wrap:wrap;">
                         <div>
-                            <label class="form-label" style="font-size:0.78rem;">From</label>
+                            <label class="form-label" style="font-size:0.78rem;">${_tr('reports.from', 'From')}</label>
                             <select class="form-input" id="editor-hour-start" style="width:100px;">${hourOpts(hourStart)}</select>
                         </div>
                         <div>
-                            <label class="form-label" style="font-size:0.78rem;">Until</label>
+                            <label class="form-label" style="font-size:0.78rem;">${_tr('management.alertEditor.until', 'Until')}</label>
                             <select class="form-input" id="editor-hour-end"   style="width:100px;">${hourEndOpts}</select>
                         </div>
                     </div>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fleet Reports - Routario</title>
+    <title data-i18n="pages.reports">Fleet Reports - Routario</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="icon" href="/icons/favicon.ico">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -1479,16 +1479,16 @@
     <!-- ── Tab bar ──────────────────────────────────────────────────────── -->
     <div class="page-tabs">
         <button class="page-tab active" id="tabReports" onclick="switchTab('reports')">
-            <i class="mdi mdi-chart-bar"></i> Reports
+            <i class="mdi mdi-chart-bar"></i> <span data-i18n="reports.tabs.reports">Reports</span>
         </button>
         <button class="page-tab" id="tabSchedules" onclick="switchTab('schedules')">
-            <i class="mdi mdi-calendar-clock"></i> Schedules
+            <i class="mdi mdi-calendar-clock"></i> <span data-i18n="reports.tabs.schedules">Schedules</span>
         </button>
         <button class="page-tab" id="tabHealth" onclick="switchTab('health')" style="display:none;">
-            <i class="mdi mdi-heart-pulse"></i> Health
+            <i class="mdi mdi-heart-pulse"></i> <span data-i18n="reports.tabs.health">Health</span>
         </button>
         <button class="page-tab" id="tabLogs" onclick="switchTab('logs')" style="display:none;">
-            <i class="mdi mdi-text-box-search-outline"></i> Logs
+            <i class="mdi mdi-text-box-search-outline"></i> <span data-i18n="reports.tabs.logs">Logs</span>
         </button>
     </div>
 
@@ -1501,11 +1501,11 @@
         <div id="runViewBanner">
             <span class="rvb-label" id="runViewLabel"></span>
             <button class="btn btn-secondary" onclick="exitRunView()">
-                <i class="mdi mdi-arrow-left"></i> Back to Schedules
+                <i class="mdi mdi-arrow-left"></i> <span data-i18n="reports.backToSchedules">Back to Schedules</span>
             </button>
             <div class="export-menu-wrap" id="runExportMenuWrap">
                 <button class="btn btn-secondary" id="runExportBtn" onclick="toggleExportMenu(event, 'runExportMenu')">
-                    <i class="mdi mdi-download"></i> Export <i class="mdi mdi-chevron-down"></i>
+                    <i class="mdi mdi-download"></i> <span data-i18n="common.export">Export</span> <i class="mdi mdi-chevron-down"></i>
                 </button>
                 <div class="export-menu" id="runExportMenu">
                     <button type="button" onclick="exportCsvFromRun(); closeExportMenus();"><i class="mdi mdi-file-delimited"></i> CSV</button>
@@ -1518,21 +1518,21 @@
         <div id="liveControls">
             <div class="report-controls">
                 <div class="form-group">
-                    <label class="form-label">Report Type</label>
+                    <label class="form-label" data-i18n="reports.reportType">Report Type</label>
                     <select id="reportType" class="form-input" onchange="onReportTypeChange()">
-                        <option value="">Loading reports...</option>
+                        <option value="" data-i18n="reports.loadingReports">Loading reports...</option>
                     </select>
                 </div>
                 <div class="form-group" id="historyCheckGroup" style="display:none;">
                     <label class="form-label">&nbsp;</label>
                     <label class="form-input" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;min-width:unset;">
                         <input type="checkbox" id="historyCheck" onchange="onHistoryCheckChange()" style="accent-color:var(--accent-primary);">
-                        Historical data
+                        <span data-i18n="reports.historicalData">Historical data</span>
                     </label>
                 </div>
                 <div id="reportControlsGroup" style="display:contents;"></div>
                 <div class="form-group" id="dateFromGroup">
-                    <label class="form-label">From</label>
+                    <label class="form-label" data-i18n="reports.from">From</label>
                     <div class="datetime-picker-wrap">
                         <input type="text" id="startDate" class="form-input" required autocomplete="off">
                         <button type="button" class="datetime-picker-btn" onclick="openReportDatePicker('startDate')" title="Select date">
@@ -1542,7 +1542,7 @@
                     </div>
                 </div>
                 <div class="form-group" id="dateToGroup">
-                    <label class="form-label">To</label>
+                    <label class="form-label" data-i18n="reports.to">To</label>
                     <div class="datetime-picker-wrap">
                         <input type="text" id="endDate" class="form-input" required autocomplete="off">
                         <button type="button" class="datetime-picker-btn" onclick="openReportDatePicker('endDate')" title="Select date">
@@ -1552,16 +1552,16 @@
                     </div>
                 </div>
                 <div class="form-group" id="vehicleSelectGroup">
-                    <label class="form-label">Vehicles</label>
+                    <label class="form-label" data-i18n="reports.vehicles">Vehicles</label>
                     <div class="veh-select-wrap" id="vehSelectWrap">
                         <button type="button" class="form-input veh-select-btn" onclick="toggleVehDropdown(event)">
-                            <span id="vehSelectLabel">All vehicles</span>
+                            <span id="vehSelectLabel" data-i18n="reports.allVehicles">All vehicles</span>
                             <i class="mdi mdi-chevron-down" style="font-size:1rem;flex-shrink:0;"></i>
                         </button>
                         <div class="veh-select-dropdown" id="vehDropdown">
                             <label class="veh-opt">
                                 <input type="checkbox" id="allVehCheck" checked onchange="toggleAllVehicles(this)">
-                                <span>All vehicles</span>
+                                <span data-i18n="reports.allVehicles">All vehicles</span>
                             </label>
                             <div class="veh-opt-divider"></div>
                             <div id="vehOptsList"></div>
@@ -1569,16 +1569,16 @@
                     </div>
                 </div>
                 <div class="form-group" id="userSelectGroup" style="display:none;">
-                    <label class="form-label">Users</label>
+                    <label class="form-label" data-i18n="management.tabs.users">Users</label>
                     <div class="veh-select-wrap" id="userSelectWrap">
                         <button type="button" class="form-input veh-select-btn" onclick="toggleUserDropdown(event)">
-                            <span id="userSelectLabel">All users</span>
+                            <span id="userSelectLabel" data-i18n="reports.allUsers">All users</span>
                             <i class="mdi mdi-chevron-down" style="font-size:1rem;flex-shrink:0;"></i>
                         </button>
                         <div class="veh-select-dropdown" id="userDropdown">
                             <label class="veh-opt">
                                 <input type="checkbox" id="allUserCheck" checked onchange="toggleAllUsers(this)">
-                                <span>All users</span>
+                                <span data-i18n="reports.allUsers">All users</span>
                             </label>
                             <div class="veh-opt-divider"></div>
                             <div id="userOptsList"></div>
@@ -1586,16 +1586,16 @@
                     </div>
                 </div>
                 <div class="form-group" id="driverSelectGroup" style="display:none;">
-                    <label class="form-label">Drivers</label>
+                    <label class="form-label" data-i18n="management.tabs.drivers">Drivers</label>
                     <div class="veh-select-wrap" id="driverSelectWrap">
                         <button type="button" class="form-input veh-select-btn" onclick="toggleDriverDropdown(event)">
-                            <span id="driverSelectLabel">All drivers</span>
+                            <span id="driverSelectLabel" data-i18n="reports.allDrivers">All drivers</span>
                             <i class="mdi mdi-chevron-down" style="font-size:1rem;flex-shrink:0;"></i>
                         </button>
                         <div class="veh-select-dropdown" id="driverDropdown">
                             <label class="veh-opt">
                                 <input type="checkbox" id="allDriverCheck" checked onchange="toggleAllDrivers(this)">
-                                <span>All drivers</span>
+                                <span data-i18n="reports.allDrivers">All drivers</span>
                             </label>
                             <div class="veh-opt-divider"></div>
                             <div id="driverOptsList"></div>
@@ -1603,19 +1603,19 @@
                     </div>
                 </div>
                 <div class="form-group" id="sensorViewModeGroup" style="display:none;">
-                    <label class="form-label">View Mode</label>
+                    <label class="form-label" data-i18n="reports.viewMode">View Mode</label>
                     <select id="sensorViewMode" class="form-input" onchange="onSensorViewModeChange()">
-                        <option value="both" selected>Graph & Table</option>
-                        <option value="graph">Graph Only</option>
-                        <option value="table">Table Only</option>
+                        <option value="both" selected data-i18n="reports.viewBoth">Graph & Table</option>
+                        <option value="graph" data-i18n="reports.viewGraph">Graph Only</option>
+                        <option value="table" data-i18n="reports.viewTable">Table Only</option>
                     </select>
                 </div>
                 <button class="btn btn-primary" id="generateReportBtn" onclick="generateReport()">
-                    <i class="mdi mdi-chart-bar"></i> Generate
+                    <i class="mdi mdi-chart-bar"></i> <span data-i18n="reports.generate">Generate</span>
                 </button>
                 <div class="export-menu-wrap" id="exportMenuWrap" style="display:none;">
                     <button class="btn btn-secondary" id="exportBtn" onclick="toggleExportMenu(event, 'exportMenu')">
-                        <i class="mdi mdi-download"></i> Export <i class="mdi mdi-chevron-down"></i>
+                        <i class="mdi mdi-download"></i> <span data-i18n="common.export">Export</span> <i class="mdi mdi-chevron-down"></i>
                     </button>
                     <div class="export-menu" id="exportMenu">
                         <button type="button" onclick="exportCsv(); closeExportMenus();"><i class="mdi mdi-file-delimited"></i> CSV</button>
@@ -1624,16 +1624,16 @@
                 </div>
                 <div class="form-group" id="sensorSelectGroup" style="display:none;width:100%;flex-basis:100%;margin-top:0.35rem;">
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.4rem;">
-                        <label class="form-label" style="font-weight:600;color:var(--accent-primary);margin:0;"><i class="mdi mdi-chip"></i> Available Sensors</label>
+                        <label class="form-label" style="font-weight:600;color:var(--accent-primary);margin:0;"><i class="mdi mdi-chip"></i> <span data-i18n="reports.availableSensors">Available Sensors</span></label>
                         <div style="display:flex;gap:0.5rem;">
-                            <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.5rem;font-size:0.75rem;" onclick="selectAllSensors(true)">Select All</button>
-                            <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.5rem;font-size:0.75rem;" onclick="selectAllSensors(false)">Clear</button>
+                            <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.5rem;font-size:0.75rem;" onclick="selectAllSensors(true)" data-i18n="reports.selectAll">Select All</button>
+                            <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.5rem;font-size:0.75rem;" onclick="selectAllSensors(false)" data-i18n="reports.clear">Clear</button>
                         </div>
                     </div>
                     <div class="sensor-pills-wrap" id="sensorPillsList"></div>
                 </div>
                 <div class="form-group" id="aiReportPromptGroup" style="display:none;width:100%;flex-basis:100%;margin-top:0.5rem;">
-                    <label class="form-label" style="font-weight:600;color:var(--accent-primary);"><i class="mdi mdi-sparkles"></i> AI Custom Prompt</label>
+                    <label class="form-label" style="font-weight:600;color:var(--accent-primary);"><i class="mdi mdi-sparkles"></i> <span data-i18n="reports.aiPrompt">AI Custom Prompt</span></label>
                     <textarea id="aiReportPrompt" class="form-input" rows="3" style="width:100%;font-size:0.88rem;" placeholder="e.g. Analyze fleet fuel efficiency and idling times across all Athens vehicles over the past month and list top 3 recommendations..."></textarea>
                 </div>
             </div>
@@ -1647,7 +1647,7 @@
             <div class="sensor-graph-header">
                 <div class="sensor-graph-title">
                     <i class="mdi mdi-chart-line" style="color:var(--accent-primary);"></i>
-                    <span id="sensorGraphTitleText">Sensor Telemetry Timeline</span>
+                    <span id="sensorGraphTitleText" data-i18n="reports.sensorTimeline">Sensor Telemetry Timeline</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
                     <span id="sensorGraphMeta" style="font-size:0.8rem;color:var(--text-muted);margin-right:0.35rem;"></span>
@@ -1664,7 +1664,7 @@
                         <i class="mdi mdi-magnify-minus-outline"></i>
                     </button>
                     <button type="button" class="btn btn-secondary" id="sensorResetZoomBtn" style="display:none;padding:0.25rem 0.6rem;font-size:0.78rem;align-items:center;gap:0.3rem;" onclick="resetSensorGraphZoom()" title="Reset Zoom to full time range">
-                        <i class="mdi mdi-refresh"></i> Reset Zoom
+                        <i class="mdi mdi-refresh"></i> <span data-i18n="reports.resetZoom">Reset Zoom</span>
                     </button>
                 </div>
             </div>
@@ -1699,6 +1699,7 @@
             <div class="search-input-wrap">
                 <span class="search-icon"><i class="mdi mdi-magnify"></i></span>
                 <input type="text" id="schedSearch" class="search-input" placeholder="Search by name, type, frequency…"
+                       data-i18n-placeholder="reports.schedules.searchPlaceholder"
                        oninput="filterSchedules()">
             </div>
             <span class="devices-count" id="schedCount"></span>
@@ -1709,14 +1710,14 @@
                 <tbody id="schedBody"></tbody>
             </table>
         </div>
-        <div class="no-data" id="schedNoData" style="display:none;">No schedules yet. Use the gear menu to create one.</div>
+        <div class="no-data" id="schedNoData" style="display:none;" data-i18n="reports.schedules.noData">No schedules yet. Use the gear menu to create one.</div>
     </div><!-- /panelSchedules -->
 
     <div id="panelHealth" style="display:none;">
         <div class="devices-search-bar">
             <div class="search-input-wrap">
                 <span class="search-icon"><i class="mdi mdi-magnify"></i></span>
-                <input type="text" id="healthSearch" class="search-input" placeholder="Search health checks..." oninput="renderHealthTable()">
+                <input type="text" id="healthSearch" class="search-input" placeholder="Search health checks..." data-i18n-placeholder="reports.health.searchPlaceholder" oninput="renderHealthTable()">
             </div>
             <span class="devices-count" id="healthCount"></span>
         </div>
@@ -1724,9 +1725,9 @@
             <table class="devices-table health-table">
                 <thead>
                     <tr>
-                        <th data-sort="name" data-sort-dir="asc" onclick="sortHealth('name')">Check</th>
-                        <th data-sort="status" onclick="sortHealth('status')">Status</th>
-                        <th data-sort="details" onclick="sortHealth('details')">Details</th>
+                        <th data-sort="name" data-sort-dir="asc" onclick="sortHealth('name')" data-i18n="reports.health.check">Check</th>
+                        <th data-sort="status" onclick="sortHealth('status')" data-i18n="common.status">Status</th>
+                        <th data-sort="details" onclick="sortHealth('details')" data-i18n="dashboard.history.details">Details</th>
                     </tr>
                 </thead>
                 <tbody id="healthTableBody"></tbody>
@@ -1739,7 +1740,7 @@
         <div class="devices-search-bar">
             <div class="search-input-wrap">
                 <span class="search-icon"><i class="mdi mdi-magnify"></i></span>
-                <input type="text" id="runtimeLogSearch" class="search-input" placeholder="Search runtime logs..." oninput="renderRuntimeLogs()">
+                <input type="text" id="runtimeLogSearch" class="search-input" placeholder="Search runtime logs..." data-i18n-placeholder="reports.logs.searchPlaceholder" oninput="renderRuntimeLogs()">
             </div>
             <span class="devices-count" id="runtimeLogCount"></span>
         </div>
@@ -1747,10 +1748,10 @@
             <table class="devices-table runtime-log-table">
                 <thead>
                     <tr>
-                        <th>Time</th>
-                        <th>Level</th>
-                        <th>Logger</th>
-                        <th>Message</th>
+                        <th data-i18n="reports.logs.time">Time</th>
+                        <th data-i18n="reports.logs.level">Level</th>
+                        <th data-i18n="reports.logs.logger">Logger</th>
+                        <th data-i18n="reports.logs.message">Message</th>
                     </tr>
                 </thead>
                 <tbody id="runtimeLogTableBody"></tbody>
@@ -1804,16 +1805,16 @@
     <div class="modal-backdrop" onclick="closeBillingDetail()"></div>
     <div class="modal-content">
         <div class="modal-header">
-            <h3 class="modal-title" id="billingDetailTitle">Billing Details</h3>
+            <h3 class="modal-title" id="billingDetailTitle" data-i18n="reports.billingDetails">Billing Details</h3>
             <button class="modal-close" onclick="closeBillingDetail()">&times;</button>
         </div>
         <div class="modal-scrollable">
             <div id="billingDetailBody"></div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" onclick="closeBillingDetail()">Close</button>
+            <button class="btn btn-secondary" onclick="closeBillingDetail()" data-i18n="common.close">Close</button>
             <button class="btn btn-primary" id="billingPdfBtn" onclick="exportBillingDetailPdf()" style="margin-left:auto;">
-                <i class="mdi mdi-file-pdf-box"></i> Export PDF
+                <i class="mdi mdi-file-pdf-box"></i> <span data-i18n="reports.exportPdf">Export PDF</span>
             </button>
         </div>
     </div>
@@ -2019,6 +2020,7 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="js/config.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/app-lock.js"></script>
 <script src="js/units.js"></script>
 <script src="js/impersonation.js"></script>

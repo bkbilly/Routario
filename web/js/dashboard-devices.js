@@ -85,14 +85,19 @@ function _sidebarCurrentOdometer(device, fallback = 0) {
 }
 
 function _sidebarMaintenanceDays(days) {
-    if (days === 1) return '1 day';
-    if (days < 7) return `${days} days`;
+    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
+    if (days === 1) return _tr('dashboard.maintenance.dayOne', { count: 1 }, '1 day');
+    if (days < 7) return _tr('dashboard.maintenance.dayMany', { count: days }, `${days} days`);
     if (days < 30) {
         const weeks = Math.round(days / 7);
-        return weeks === 1 ? '1 week' : `${weeks} weeks`;
+        return weeks === 1
+            ? _tr('dashboard.maintenance.weekOne', { count: 1 }, '1 week')
+            : _tr('dashboard.maintenance.weekMany', { count: weeks }, `${weeks} weeks`);
     }
     const months = Math.round(days / 30);
-    return months === 1 ? '1 month' : `${months} months`;
+    return months === 1
+        ? _tr('dashboard.maintenance.monthOne', { count: 1 }, '1 month')
+        : _tr('dashboard.maintenance.monthMany', { count: months }, `${months} months`);
 }
 
 function _sidebarMaintenanceLabel(params) {
@@ -107,6 +112,7 @@ function _sidebarMaintenanceItems(device) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
+    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
     return rows
         .filter(row => row.alertKey === 'maintenance_alert')
         .flatMap(row => {
@@ -126,10 +132,10 @@ function _sidebarMaintenanceItems(device) {
                             status: remaining <= 0 ? 'due' : 'warn',
                             sort: remaining <= 0 ? remaining : remaining + 1000000,
                             text: remaining < 0
-                                ? `${Math.abs(remaining).toLocaleString()} km late`
+                                ? _tr('dashboard.maintenance.kmLate', { km: Math.abs(remaining).toLocaleString() }, `${Math.abs(remaining).toLocaleString()} km late`)
                                 : remaining === 0
-                                    ? 'now'
-                                    : `in ${remaining.toLocaleString()} km`,
+                                    ? _tr('dashboard.maintenance.now', null, 'now')
+                                    : _tr('dashboard.maintenance.inKm', { km: remaining.toLocaleString() }, `in ${remaining.toLocaleString()} km`),
                         });
                     }
                 }
@@ -147,10 +153,10 @@ function _sidebarMaintenanceItems(device) {
                             status: daysLeft <= 0 ? 'due' : 'warn',
                             sort: daysLeft <= 0 ? daysLeft : daysLeft + 1000000,
                             text: daysLeft < 0
-                                ? `${_sidebarMaintenanceDays(Math.abs(daysLeft))} late`
+                                ? _tr('dashboard.maintenance.timeLate', { time: _sidebarMaintenanceDays(Math.abs(daysLeft)) }, `${_sidebarMaintenanceDays(Math.abs(daysLeft))} late`)
                                 : daysLeft === 0
-                                    ? 'today'
-                                    : `in ${_sidebarMaintenanceDays(daysLeft)}`,
+                                    ? _tr('dashboard.maintenance.today', null, 'today')
+                                    : _tr('dashboard.maintenance.inTime', { time: _sidebarMaintenanceDays(daysLeft) }, `in ${_sidebarMaintenanceDays(daysLeft)}`),
                         });
                     }
                 }
@@ -162,6 +168,7 @@ function _sidebarMaintenanceItems(device) {
 }
 
 function _sidebarMaintenanceHtml(device) {
+    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
     const items = _sidebarMaintenanceItems(device);
     if (!items.length) return '';
 
@@ -171,12 +178,12 @@ function _sidebarMaintenanceHtml(device) {
             <span>${_esc(item.label)}: ${_esc(item.text)}</span>
         </span>`).join('');
     const extra = items.length > 2
-        ? `<span class="maintenance-pill more">+${items.length - 2} more</span>`
+        ? `<span class="maintenance-pill more">${_tr('dashboard.maintenance.more', { count: items.length - 2 }, `+${items.length - 2} more`)}</span>`
         : '';
 
     return `
         <div class="device-info-row device-maintenance-row">
-            <span class="info-label">Maintenance</span>
+            <span class="info-label" data-i18n="backend.alerts.types.maintenance">${_tr('backend.alerts.types.maintenance', null, 'Maintenance')}</span>
             <span class="info-value device-maintenance-list">${visible}${extra}</span>
         </div>`;
 }
@@ -238,7 +245,8 @@ function renderDeviceList() {
     list.innerHTML = '';
 
     if (devices.length === 0) {
-        list.innerHTML = '<div style="padding: 1rem; color: var(--text-muted); text-align: center;">No devices assigned to this user.</div>';
+        const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
+        list.innerHTML = `<div style="padding: 1rem; color: var(--text-muted); text-align: center;" data-i18n="dashboard.devices.noneAssigned">${_tr('dashboard.devices.noneAssigned', 'No devices assigned to this user.')}</div>`;
         return;
     }
 
@@ -276,29 +284,31 @@ function getDeviceCardContent(device, icon) {
     const companyName = device.company_name || device.company?.name || (device.company_id ? `Company #${device.company_id}` : null);
 
     // Full datetime string for tooltip on Last Seen
-    const lastSeenFull = device.last_update ? formatDateToLocal(device.last_update) : 'Never';
+    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
+    const lastSeenFull = device.last_update ? formatDateToLocal(device.last_update) : _tr('common.time.never', null, 'Never');
 
     const ignitionOn  = device.ignition_on === true;
     const ignitionOff = device.ignition_on === false;
 
     // Tooltip text for ignition badge
     const ignTooltip = ignitionOn
-        ? 'Ignition is ON — engine running'
-        : 'Ignition is OFF — engine stopped';
+        ? _tr('dashboard.devices.ignOnTooltip', null, 'Ignition is ON — engine running')
+        : _tr('dashboard.devices.ignOffTooltip', null, 'Ignition is OFF — engine stopped');
 
     // Tooltip text for status badge
+    const timeoutHours = device.config?.offline_timeout_hours ?? 24;
     const statusTooltipMap = {
-        moving:  'Vehicle is moving',
-        idle:    'Engine on but not moving',
-        stopped: 'Engine off, vehicle parked',
-        offline: `No data received for over ${device.config?.offline_timeout_hours ?? 24}h`,
+        moving:  _tr('dashboard.devices.statusMovingTooltip', null, 'Vehicle is moving'),
+        idle:    _tr('dashboard.devices.statusIdleTooltip', null, 'Engine on but not moving'),
+        stopped: _tr('dashboard.devices.statusStoppedTooltip', null, 'Engine off, vehicle parked'),
+        offline: _tr('dashboard.devices.statusOfflineTooltip', { hours: timeoutHours }, `No data received for over ${timeoutHours}h`),
     };
     const statusTooltip = statusTooltipMap[vs.cls] || vs.label;
 
     const ignBadge = ignitionOn
-        ? `<span class="ign-badge on" title="${ignTooltip}">ON</span>`
+        ? `<span class="ign-badge on" title="${ignTooltip}">${_tr('dashboard.popup.ignitionOn', null, 'ON')}</span>`
         : ignitionOff
-        ? `<span class="ign-badge off" title="${ignTooltip}">OFF</span>`
+        ? `<span class="ign-badge off" title="${ignTooltip}">${_tr('dashboard.popup.ignitionOff', null, 'OFF')}</span>`
         : '';
 
     const companyChip = companyName ? `
@@ -321,13 +331,13 @@ function getDeviceCardContent(device, icon) {
         </div>
         <div class="device-info">
             <div class="device-info-row">
-                <span class="info-label">Last Seen</span>
+                <span class="info-label" data-i18n="management.devices.lastSeen">${_tr('management.devices.lastSeen', null, 'Last Seen')}</span>
                 <span class="info-value" id="last-seen-${device.id}"
                       title="${lastSeenFull}">${lastSeen}</span>
             </div>
             ${device.current_driver_name ? `
             <div class="device-info-row">
-                <span class="info-label">Driver</span>
+                <span class="info-label" data-i18n="common.driver">${_tr('common.driver', null, 'Driver')}</span>
                 <span class="info-value" style="display:inline-flex;align-items:center;gap:5px;">
                     <img src="${device.current_driver_avatar_url || '/icons/default-driver.svg'}"
                          alt="" style="width:16px;height:16px;border-radius:50%;object-fit:cover;vertical-align:middle;flex-shrink:0;"
@@ -343,9 +353,9 @@ function getDeviceCardContent(device, icon) {
         </div>
         ${vs.cls !== 'pending' ? `
         <div class="device-actions">
-            ${(hasPermission('manage_logbook') || hasPermission('manage_fuel') || hasPermission('manage_maintenance')) ? `<button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openLogbookModal(${device.id})" title="Service logbook"><i class="mdi mdi-clipboard-list"></i> Logbook</button>` : ''}
-            ${hasPermission('live_share') ? `<button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openShareModal(${device.id})" title="Share live location"><i class="mdi mdi-share"></i> Share</button>` : ''}
-            ${hasPermission('view_history') ? `<button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openHistoryModal(${device.id})"><i class="mdi mdi-history"></i> History</button>` : ''}
+            ${(hasPermission('manage_logbook') || hasPermission('manage_fuel') || hasPermission('manage_maintenance')) ? `<button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openLogbookModal(${device.id})" title="${typeof window.t === 'function' ? window.t('dashboard.devices.logbookTitle', 'Service logbook') : 'Service logbook'}"><i class="mdi mdi-clipboard-list"></i> <span data-i18n="dashboard.devices.logbook">${typeof window.t === 'function' ? window.t('dashboard.devices.logbook', 'Logbook') : 'Logbook'}</span></button>` : ''}
+            ${hasPermission('live_share') ? `<button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openShareModal(${device.id})" title="${typeof window.t === 'function' ? window.t('dashboard.devices.shareTitle', 'Share live location') : 'Share live location'}"><i class="mdi mdi-share"></i> <span data-i18n="dashboard.devices.share">${typeof window.t === 'function' ? window.t('dashboard.devices.share', 'Share') : 'Share'}</span></button>` : ''}
+            ${hasPermission('view_history') ? `<button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openHistoryModal(${device.id})"><i class="mdi mdi-history"></i> <span data-i18n="dashboard.devices.history">${typeof window.t === 'function' ? window.t('dashboard.devices.history', 'History') : 'History'}</span></button>` : ''}
         </div>` : ''}
     `;
 }
@@ -472,22 +482,23 @@ function updateStats() {
 
 // Vehicle sidebar status helper
 function getVehicleStatus(device) {
-    if (!device.last_update && !device.last_latitude) return { label: 'Pending', cls: 'pending', key: 0 };
+    const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
+    if (!device.last_update && !device.last_latitude) return { label: _tr('dashboard.status.pending', 'Pending'), cls: 'pending', key: 0 };
 
     // Treat as offline if last_update exceeds the configured timeout
     const timeoutHours = device.config?.offline_timeout_hours ?? 24;
     if (device.last_update) {
         const lastSeen = new Date(device.last_update.endsWith('Z') ? device.last_update : device.last_update + 'Z');
         const elapsedHours = (Date.now() - lastSeen.getTime()) / 3600000;
-        if (elapsedHours >= timeoutHours) return { label: 'Offline', cls: 'offline', key: 0 };
+        if (elapsedHours >= timeoutHours) return { label: _tr('dashboard.status.offline', 'Offline'), cls: 'offline', key: 0 };
     } else if (!device.is_online) {
-        return { label: 'Offline', cls: 'offline', key: 0 };
+        return { label: _tr('dashboard.status.offline', 'Offline'), cls: 'offline', key: 0 };
     }
 
-    if (device.ignition_on === false) return { label: 'Stopped', cls: 'stopped', key: 1 };
-    if ((device.last_speed || 0) >= 3) return { label: 'Moving',  cls: 'moving',  key: 3 };
-    if (device.ignition_on === true)   return { label: 'Idling',  cls: 'idle',    key: 2 };
-    return                                    { label: 'Stopped', cls: 'stopped', key: 1 };
+    if (device.ignition_on === false) return { label: _tr('dashboard.status.stopped', 'Stopped'), cls: 'stopped', key: 1 };
+    if ((device.last_speed || 0) >= 3) return { label: _tr('dashboard.status.moving', 'Moving'),  cls: 'moving',  key: 3 };
+    if (device.ignition_on === true)   return { label: _tr('dashboard.status.idling', 'Idling'),  cls: 'idle',    key: 2 };
+    return                                    { label: _tr('dashboard.status.stopped', 'Stopped'), cls: 'stopped', key: 1 };
 }
 
 function setSortMode(mode) {

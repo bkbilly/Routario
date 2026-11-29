@@ -111,9 +111,15 @@ class NoDriverAlert(BaseAlert):
                 + (f"'{current_driver_name}' is assigned" if current_driver_name
                    else "no driver is assigned")
             )
+            msg_key = (
+                "backend.alerts.messages.no_driver_expected_other"
+                if current_driver_name
+                else "backend.alerts.messages.no_driver_expected_none"
+            )
         else:
             driver_ok = current_driver_id is not None
             problem   = "Vehicle is moving with no driver assigned"
+            msg_key   = "backend.alerts.messages.no_driver_unassigned"
 
         if driver_ok:
             state.alert_states["no_driver_alert_fired"] = False
@@ -144,6 +150,8 @@ class NoDriverAlert(BaseAlert):
             "type":     AlertType.UNAUTHORIZED_DRIVER,
             "severity": Severity.WARNING,
             "message":  f"{problem} (speed {speed:.0f} km/h).",
+            "message_key": msg_key,
+            "message_params": {"driver": current_driver_name or "", "speed": f"{speed:.0f}"},
             "alert_metadata": {
                 "config_key":        "no_driver",
                 "expected_driver_id": expected_driver_id,

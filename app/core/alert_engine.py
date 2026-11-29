@@ -221,13 +221,17 @@ class AlertEngine:
         broadcasted = False
 
         for user in users:
+            _, localized_message, _ = self._localize_alert_for_user(alert_data, user)
+            user_alert_data = dict(alert_data)
+            user_alert_data['message'] = localized_message
+
             # 1. Create personal alert history record
             alert = await db.create_alert(AlertCreate(
                 user_id=user.id, 
                 device_id=device.id, 
                 alert_type=alert_data['type'], 
                 severity=alert_data['severity'], 
-                message=alert_data['message'], 
+                message=localized_message, 
                 latitude=alert_data.get('latitude'), 
                 longitude=alert_data.get('longitude'), 
                 alert_metadata=alert_data.get('alert_metadata', {})
@@ -239,7 +243,31 @@ class AlertEngine:
                 broadcasted = True
                 
             # 3. External notifications (Email, Telegram, SIP call, etc. per user)
-            await self._send_notification(user, device, alert_data, alert_id=alert.id)
+            await self._send_notification(user, device, user_alert_data, alert_id=alert.id)
+
+    @staticmethod
+    def _localize_alert_for_user(alert_data: Dict[str, Any], user: User) -> tuple[str, str, str]:
+        """Return (lang, localized_message, localized_alert_label) for a user."""
+        from core.i18n import t
+
+        lang = getattr(user, "language", "en") or "en"
+        raw_message = alert_data.get("message") or ""
+        msg_key = alert_data.get("message_key")
+        msg_params = alert_data.get("message_params") or {}
+        if msg_key:
+            localized_message = t(msg_key, lang=lang, default=raw_message, **msg_params)
+        else:
+            localized_message = raw_message
+
+        rule_title = (alert_data.get("alert_metadata") or {}).get("rule_name")
+        if rule_title:
+            localized_label = rule_title
+        else:
+            raw_type = alert_data.get("type")
+            type_val = raw_type.value if hasattr(raw_type, "value") else str(raw_type or "")
+            localized_label = t(f"backend.alerts.types.{type_val.lower()}", lang=lang, default=type_val.upper())
+
+        return lang, localized_message, localized_label
 
     @staticmethod
     def _extract_alert_thresholds(alert_data: Dict[str, Any], device: Device) -> List[tuple[str, str]]:
@@ -510,12 +538,13 @@ class AlertEngine:
             else:
                 active_channels = []
 
+            from core.i18n import t
+            user_lang, localized_message, alert_label = self._localize_alert_for_user(alert_data, user)
+
             # 3. Dispatch each URL to the matching channel handler
             if active_channels:
-                rule_title = alert_data.get('alert_metadata', {}).get('rule_name')
-                alert_label = rule_title if rule_title else (alert_data['type'].value.upper() if hasattr(alert_data['type'], 'value') else str(alert_data['type']).upper())
                 title = f"🚗 {device.name} - {alert_label}"
-                message = alert_data['message']
+                message = localized_message
 
                 async def _send_single(c):
                     c_name = c.get('name', 'Channel')
@@ -559,12 +588,13 @@ class AlertEngine:
                         db_service=get_db(),
                         user_id=user.id,
                         alert_type=type_str,
-                        message=alert_data['message'],
+                        message=localized_message,
                         severity=alert_data.get('severity', 'info'),
                         device_name=device.name,
                         alert_id=resolved_aid,
                         latitude=alert_data.get('latitude'),
                         longitude=alert_data.get('longitude'),
+                        title_override=f"🚗 {device.name} - {alert_label}",
                     )
                     if ok:
                         channel_status.append({"name": "Web Push", "status": "sent"})
@@ -604,27 +634,46 @@ class AlertEngine:
                             }.get(sev, "🔔")
                             sev_color = "#ef4444" if sev in ("critical", "high") else ("#f59e0b" if sev == "warning" else "#3b82f6")
 
-                            rule_title = alert_data.get('alert_metadata', {}).get('rule_name')
-                            alert_type_label = alert_data['type'].value.upper() if hasattr(alert_data['type'], 'value') else str(alert_data['type']).upper()
-                            alert_label = rule_title if rule_title else alert_type_label
-                            subject = f"{sev_icon} Alert: {device.name} - {alert_label}"
+                            sev_label = t(f"backend.alerts.severity.{sev}", lang=user_lang, default=sev.upper())
+                            subject = t(
+                                "backend.notifications.email.subject",
+                                lang=user_lang,
+                                default=f"{sev_icon} Alert: {device.name} - {alert_label}",
+                                icon=sev_icon,
+                                device=device.name,
+                                label=alert_label,
+                            )
 
                             thresholds = self._extract_alert_thresholds(alert_data, device)
+                            thresholds_heading = t("backend.notifications.email.thresholdsHeading", lang=user_lang, default="Configured Thresholds & Rule Details")
                             thresholds_text = ""
                             if thresholds:
-                                thresholds_text = "\n\nConfigured Thresholds & Rules:\n" + "\n".join([f"• {k}: {v}" for k, v in thresholds])
+                                thresholds_text = f"\n\n{thresholds_heading}:\n" + "\n".join([f"• {k}: {v}" for k, v in thresholds])
+
+                            lbl_vehicle = t("backend.notifications.email.vehicle", lang=user_lang, default="Vehicle")
+                            lbl_rule = t("backend.notifications.email.alertRule", lang=user_lang, default="Alert Rule")
+                            lbl_severity = t("backend.notifications.email.severity", lang=user_lang, default="Severity")
+                            lbl_message = t("backend.notifications.email.message", lang=user_lang, default="Message")
+                            lbl_time = t("backend.notifications.email.time", lang=user_lang, default="Time")
+                            lbl_triggered_at = t("backend.notifications.email.triggeredAt", lang=user_lang, default="Triggered At")
+                            lbl_location = t("backend.notifications.email.location", lang=user_lang, default="Location")
+                            lbl_hello = t("backend.notifications.email.hello", lang=user_lang, default="Hello {username},", username=user.username)
+                            lbl_intro = t("backend.notifications.email.intro", lang=user_lang, default="An alert was triggered for vehicle '{device}':", device=device.name)
+                            lbl_regards = t("backend.notifications.email.regards", lang=user_lang, default="Best regards,")
+                            lbl_platform = t("backend.notifications.email.platform", lang=user_lang, default="Routario GPS Telematics Platform")
+                            lbl_heading = t("backend.notifications.email.heading", lang=user_lang, default="Vehicle Alert")
 
                             body = (
-                                f"Hello {user.username},\n\n"
-                                f"An alert was triggered for vehicle '{device.name}':\n\n"
-                                f"- Vehicle: {device.name}\n"
-                                f"- Alert Rule: {alert_label}\n"
-                                f"- Severity: {sev_icon} {sev.upper()}\n"
-                                f"- Message: {alert_data['message']}\n"
-                                f"- Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
+                                f"{lbl_hello}\n\n"
+                                f"{lbl_intro}\n\n"
+                                f"- {lbl_vehicle}: {device.name}\n"
+                                f"- {lbl_rule}: {alert_label}\n"
+                                f"- {lbl_severity}: {sev_icon} {sev_label}\n"
+                                f"- {lbl_message}: {localized_message}\n"
+                                f"- {lbl_time}: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
                                 f"{thresholds_text}\n\n"
-                                f"Best regards,\n"
-                                f"Routario Telematics Platform"
+                                f"{lbl_regards}\n"
+                                f"{lbl_platform}"
                             )
 
                             lat = alert_data.get('latitude')
@@ -633,13 +682,13 @@ class AlertEngine:
                             loc_html = ""
                             if addr:
                                 loc_html = f"""<tr>
-                                    <td style="padding:5px 0;color:#94a3b8;font-size:13px;">Location:</td>
+                                    <td style="padding:5px 0;color:#94a3b8;font-size:13px;">{lbl_location}:</td>
                                     <td style="padding:5px 0;color:#ffffff;font-size:13px;text-align:right;font-weight:500;">{addr}</td>
                                 </tr>"""
                             elif lat is not None and lon is not None:
                                 map_url = f"https://www.google.com/maps?q={lat},{lon}"
                                 loc_html = f"""<tr>
-                                    <td style="padding:5px 0;color:#94a3b8;font-size:13px;">Location:</td>
+                                    <td style="padding:5px 0;color:#94a3b8;font-size:13px;">{lbl_location}:</td>
                                     <td style="padding:5px 0;text-align:right;"><a href="{map_url}" target="_blank" style="color:#38bdf8;text-decoration:none;font-size:13px;font-family:monospace;font-weight:600;">{lat:.5f}, {lon:.5f} ↗</a></td>
                                 </tr>"""
 
@@ -655,7 +704,7 @@ class AlertEngine:
                                 thresholds_html = f"""
                                 <div style="margin-top:16px;background:#151c2e;padding:14px 16px;border-radius:10px;border:1px solid #2a3447;">
                                     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-                                        <span>⚙️ Configured Thresholds & Rule Details</span>
+                                        <span>⚙️ {thresholds_heading}</span>
                                     </div>
                                     <table style="width:100%;border-collapse:collapse;line-height:1.45;">
                                         <tbody>
@@ -668,30 +717,30 @@ class AlertEngine:
                             body_html = f"""
                             <div style="font-family:'Outfit','Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:540px;margin:0 auto;padding:28px 24px;background:#131825;color:#e5e7eb;border-radius:16px;border:1px solid #2a3447;box-shadow:0 12px 30px rgba(0,0,0,0.5);">
                                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-                                    <h2 style="color:#ffffff;margin:0;font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px;">{sev_icon} Vehicle Alert</h2>
-                                    <span style="background:{sev_color}22;color:{sev_color};border:1px solid {sev_color}55;font-size:11px;font-weight:700;padding:3px 10px;border-radius:12px;text-transform:uppercase;letter-spacing:0.04em;">{sev.upper()}</span>
+                                    <h2 style="color:#ffffff;margin:0;font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px;">{sev_icon} {lbl_heading}</h2>
+                                    <span style="background:{sev_color}22;color:{sev_color};border:1px solid {sev_color}55;font-size:11px;font-weight:700;padding:3px 10px;border-radius:12px;text-transform:uppercase;letter-spacing:0.04em;">{sev_label}</span>
                                 </div>
-                                <p style="color:#9ca3af;font-size:14px;line-height:1.5;margin-top:0;">Hello <strong style="color:#ffffff;">{user.username}</strong>,</p>
+                                <p style="color:#9ca3af;font-size:14px;line-height:1.5;margin-top:0;">{lbl_hello}</p>
                                 <div style="background:#1e273e;padding:13px 16px;border-left:4px solid {sev_color};border-radius:6px;margin:14px 0 16px;font-size:14px;font-weight:500;color:#ffffff;line-height:1.5;">
-                                    {alert_data['message']}
+                                    {localized_message}
                                 </div>
                                 <div style="background:#1a2035;padding:14px 16px;border-radius:10px;border:1px solid #2a3447;font-size:13px;color:#cbd5e1;line-height:1.6;">
                                     <table style="width:100%;border-collapse:collapse;">
                                         <tbody>
                                             <tr>
-                                                <td style="padding:4px 0;color:#94a3b8;width:40%;">Vehicle:</td>
+                                                <td style="padding:4px 0;color:#94a3b8;width:40%;">{lbl_vehicle}:</td>
                                                 <td style="padding:4px 0;font-weight:600;color:#ffffff;text-align:right;">{device.name}</td>
                                             </tr>
                                             <tr>
-                                                <td style="padding:4px 0;color:#94a3b8;">Alert Rule:</td>
+                                                <td style="padding:4px 0;color:#94a3b8;">{lbl_rule}:</td>
                                                 <td style="padding:4px 0;font-weight:600;color:#ffffff;text-align:right;">{alert_label}</td>
                                             </tr>
                                             <tr>
-                                                <td style="padding:4px 0;color:#94a3b8;">Severity:</td>
-                                                <td style="padding:4px 0;font-weight:600;color:{sev_color};text-align:right;">{sev_icon} {sev.capitalize()}</td>
+                                                <td style="padding:4px 0;color:#94a3b8;">{lbl_severity}:</td>
+                                                <td style="padding:4px 0;font-weight:600;color:{sev_color};text-align:right;">{sev_icon} {sev_label}</td>
                                             </tr>
                                             <tr>
-                                                <td style="padding:4px 0;color:#94a3b8;">Triggered At:</td>
+                                                <td style="padding:4px 0;color:#94a3b8;">{lbl_triggered_at}:</td>
                                                 <td style="padding:4px 0;color:#cbd5e1;text-align:right;">{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}</td>
                                             </tr>
                                             {loc_html}
@@ -699,7 +748,7 @@ class AlertEngine:
                                     </table>
                                 </div>
                                 {thresholds_html}
-                                <p style="color:#6b7280;font-size:12px;margin-bottom:0;margin-top:22px;border-top:1px solid #1f2738;padding-top:14px;">Routario GPS Telematics Platform</p>
+                                <p style="color:#6b7280;font-size:12px;margin-bottom:0;margin-top:22px;border-top:1px solid #1f2738;padding-top:14px;">{lbl_platform}</p>
                             </div>
                             """
                             ok = await send_email_async([user_email.strip()], subject, body, body_html)

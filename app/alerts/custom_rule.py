@@ -119,6 +119,8 @@ class CustomRuleAlert(BaseAlert):
             "type":     AlertType.CUSTOM,
             "severity": Severity.WARNING,
             "message":  message,
+            "message_key": "backend.alerts.messages.custom_rule_sustained" if duration else None,
+            "message_params": {"rule": rule_name, "duration": duration or 0},
             "alert_metadata": {
                 "rule_name":         rule_name,
                 "rule_condition":    rule_str,

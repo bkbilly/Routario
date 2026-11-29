@@ -74,5 +74,7 @@ class LowBatteryAlert(BaseAlert):
             "type":           AlertType.LOW_BATTERY,
             "severity":       Severity.WARNING,
             "message":        f"Low Battery: {voltage:.2f}V (threshold {threshold:.1f}V)",
+            "message_key":    "backend.alerts.messages.low_battery",
+            "message_params": {"voltage": f"{voltage:.2f}", "threshold": f"{threshold:.1f}"},
             "alert_metadata": {"config_key": "low_battery", "voltage": voltage, "threshold": threshold},
         }

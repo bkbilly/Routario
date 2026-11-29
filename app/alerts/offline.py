@@ -65,6 +65,8 @@ class OfflineAlert(BaseAlert):
             "type":     AlertType.OFFLINE,
             "severity": Severity.WARNING,
             "message":  f"Device offline for over {timeout_hours}h.",
+            "message_key": "backend.alerts.messages.offline",
+            "message_params": {"hours": timeout_hours},
             "alert_metadata": {
                 "config_key":    "offline_detection",
                 "timeout_hours": timeout_hours,

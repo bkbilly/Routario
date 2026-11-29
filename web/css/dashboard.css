@@ -1336,7 +1336,22 @@ body.light-theme .cmp-chip {
     padding-top: 0.4rem;
     border-top: 1px solid var(--border-color);
     display: flex;
+    flex-wrap: nowrap;
     justify-content: flex-end;
+    gap: 0.3rem;
+}
+.device-actions .btn-sm {
+    min-width: 0;
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0.38rem 0.4rem;
+    gap: 0.3rem;
+    overflow: hidden;
+}
+.device-actions .btn-sm span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Sidebar Close Button - Enhanced Visibility */
@@ -4960,15 +4975,23 @@ path.leaflet-interactive:focus-visible,
         margin-top: 0.5rem;
         padding-top: 0.45rem;
         gap: 0.35rem;
+        flex-wrap: nowrap;
     }
     .dashboard:not(.sidebar-bottom-mode) .device-actions .btn-sm {
-        flex: 1;
+        flex: 1 1 0;
+        min-width: 0;
         flex-direction: column;
         align-items: center;
         gap: 0.2rem;
         padding: 0.5rem 0.2rem;
         font-size: 0.62rem;
         white-space: nowrap;
+        overflow: hidden;
+    }
+    .dashboard:not(.sidebar-bottom-mode) .device-actions .btn-sm span {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .dashboard:not(.sidebar-bottom-mode) .device-actions .btn-sm i {
         font-size: 1.1rem;

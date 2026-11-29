@@ -95,6 +95,8 @@ class GeofenceAlert(BaseAlert):
                 "type":           alert_type,
                 "severity":       Severity.WARNING,
                 "message":        f"Geofence {verb}: {v['geofence_name']}",
+                "message_key":    f"backend.alerts.messages.geofence_{'enter' if vtype == 'enter' else 'exit'}",
+                "message_params": {"name": v["geofence_name"]},
                 "alert_metadata": {
                     "geofence_id":   v.get("geofence_id"),
                     "geofence_name": v["geofence_name"],

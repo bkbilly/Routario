@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Routario</title>
+    <title data-i18n="pages.dashboard">Routario</title>
 
     <link rel="icon" href="/icons/favicon.ico">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -106,7 +106,7 @@
                             <line x1="12" y1="18" x2="12" y2="18"/>
                         </svg>
                     </span>
-                    <span>Management</span>
+                    <span data-i18n="nav.management">Management</span>
                     <svg class="header-menu-chevron" xmlns="http://www.w3.org/2000/svg" width="13" height="13"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                          stroke-linecap="round" stroke-linejoin="round">
@@ -116,7 +116,7 @@
 
                 <a href="reports.html" class="header-menu-item" id="dashReportsLink">
                     <span class="header-menu-item-icon"><i class="mdi mdi-chart-bar" style="font-size:15px;"></i></span>
-                    <span>Fleet Reports</span>
+                    <span data-i18n="nav.reports">Fleet Reports</span>
                     <svg class="header-menu-chevron" xmlns="http://www.w3.org/2000/svg" width="13" height="13"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                          stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
@@ -138,7 +138,7 @@
                                      a1.65 1.65 0 0 0-1.51 1z"/>
                         </svg>
                     </span>
-                    <span>User Settings</span>
+                    <span data-i18n="nav.userSettings">User Settings</span>
                     <svg class="header-menu-chevron" xmlns="http://www.w3.org/2000/svg" width="13" height="13"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                          stroke-linecap="round" stroke-linejoin="round">
@@ -150,23 +150,23 @@
 
                 <div id="headerMenuToolsSlot" class="header-menu-tools-slot">
                 <!-- Voice PTT -->
-                <button type="button" class="header-menu-item" id="dashVoicePttBtn" title="Voice PTT" onclick="pttToggleModal(); closeHeaderMenu();">
+                <button type="button" class="header-menu-item" id="dashVoicePttBtn" title="Voice PTT" data-i18n-title="nav.voicePtt" onclick="pttToggleModal(); closeHeaderMenu();">
                     <span class="header-menu-item-icon"><i class="mdi mdi-microphone-message" style="font-size:15px;"></i></span>
-                    <span>Voice PTT</span>
+                    <span data-i18n="nav.voicePtt">Voice PTT</span>
                     <span class="header-menu-badge" id="pttBadge" style="display:none; background:var(--accent-danger); color:#fff;"></span>
                 </button>
 
                 <!-- Routes -->
-                <button type="button" class="header-menu-item" id="dashboardRoutesBtn" title="Routes" onclick="openDashboardRoutesModal(); closeHeaderMenu();" style="display:none;">
+                <button type="button" class="header-menu-item" id="dashboardRoutesBtn" title="Routes" data-i18n-title="nav.routes" onclick="openDashboardRoutesModal(); closeHeaderMenu();" style="display:none;">
                     <span class="header-menu-item-icon"><i class="mdi mdi-map-marker-path" style="font-size:15px;"></i></span>
-                    <span>Routes</span>
+                    <span data-i18n="nav.routes">Routes</span>
                     <span class="header-menu-badge" id="routeCount" style="display:none; background:var(--accent-primary); color:#fff;"></span>
                 </button>
 
                 <!-- AI Copilot -->
-                <button type="button" class="header-menu-item" id="dashboardAiCopilotWrap" title="AI Copilot" onclick="openAiCopilotModal(); closeHeaderMenu();" style="display:none;">
+                <button type="button" class="header-menu-item" id="dashboardAiCopilotWrap" title="AI Copilot" data-i18n-title="nav.aiCopilot" onclick="openAiCopilotModal(); closeHeaderMenu();" style="display:none;">
                     <span class="header-menu-item-icon"><i class="mdi mdi-robot-excited-outline" style="font-size:15px;"></i></span>
-                    <span>AI Copilot</span>
+                    <span data-i18n="nav.aiCopilot">AI Copilot</span>
                 </button>
                 </div>
 
@@ -180,7 +180,7 @@
                             <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/>
                         </svg>
                     </span>
-                    <span>Clear Cache</span>
+                    <span data-i18n="nav.clearCache">Clear Cache</span>
                 </button>
 
                 <div class="header-menu-divider"></div>
@@ -194,7 +194,7 @@
                             <line x1="21" y1="12" x2="9" y2="12"/>
                         </svg>
                     </span>
-                    <span>Sign Out</span>
+                    <span data-i18n="nav.signOut">Sign Out</span>
                 </button>
             </div>
         </div>
@@ -213,32 +213,33 @@
                                class="search-input"
                                id="deviceSearchInput"
                                placeholder="Search..."
+                               data-i18n-placeholder="common.searchPlaceholder"
                                oninput="filterDevices()">
                     </div>
-                    <select class="sort-select" id="sortSelect" onchange="setSortMode(this.value)" title="Sort order">
-                        <option value="name">Name</option>
-                        <option value="lastseen">Recent</option>
-                        <option value="status">Status</option>
+                    <select class="sort-select" id="sortSelect" onchange="setSortMode(this.value)" title="Sort order" data-i18n-title="dashboard.sort.title">
+                        <option value="name" data-i18n="dashboard.sort.name">Name</option>
+                        <option value="lastseen" data-i18n="dashboard.sort.recent">Recent</option>
+                        <option value="status" data-i18n="dashboard.sort.status">Status</option>
                     </select>
                     <button class="route-panel-close-btn" id="selectedRouteCloseBtn" onclick="closeSelectedDashboardRoutePanel()" title="Close route panel" style="display:none;">
                         <i class="mdi mdi-close"></i>
                     </button>
                 </div>
                 <div class="device-status-filters" id="deviceStatusFilters">
-                    <button type="button" class="dev-filter-chip active" data-status="all" onclick="setDeviceStatusFilter('all')" title="All vehicles">
-                        <span>All</span><span class="dev-filter-count" id="devFilterCountAll">0</span>
+                    <button type="button" class="dev-filter-chip active" data-status="all" onclick="setDeviceStatusFilter('all')" title="All vehicles" data-i18n-title="dashboard.filter.allVehicles">
+                        <span data-i18n="common.all">All</span><span class="dev-filter-count" id="devFilterCountAll">0</span>
                     </button>
-                    <button type="button" class="dev-filter-chip chip-moving" data-status="moving" onclick="setDeviceStatusFilter('moving')" title="Moving">
-                        <span class="dev-filter-dot"></span><span class="dev-filter-label">Moving</span><span class="dev-filter-count" id="devFilterCountMoving">0</span>
+                    <button type="button" class="dev-filter-chip chip-moving" data-status="moving" onclick="setDeviceStatusFilter('moving')" title="Moving" data-i18n-title="dashboard.status.moving">
+                        <span class="dev-filter-dot"></span><span class="dev-filter-label" data-i18n="dashboard.status.moving">Moving</span><span class="dev-filter-count" id="devFilterCountMoving">0</span>
                     </button>
-                    <button type="button" class="dev-filter-chip chip-idle" data-status="idle" onclick="setDeviceStatusFilter('idle')" title="Idling">
-                        <span class="dev-filter-dot"></span><span class="dev-filter-label">Idle</span><span class="dev-filter-count" id="devFilterCountIdle">0</span>
+                    <button type="button" class="dev-filter-chip chip-idle" data-status="idle" onclick="setDeviceStatusFilter('idle')" title="Idling" data-i18n-title="dashboard.status.idle">
+                        <span class="dev-filter-dot"></span><span class="dev-filter-label" data-i18n="dashboard.status.idle">Idle</span><span class="dev-filter-count" id="devFilterCountIdle">0</span>
                     </button>
-                    <button type="button" class="dev-filter-chip chip-stopped" data-status="stopped" onclick="setDeviceStatusFilter('stopped')" title="Stopped">
-                        <span class="dev-filter-dot"></span><span class="dev-filter-label">Stopped</span><span class="dev-filter-count" id="devFilterCountStopped">0</span>
+                    <button type="button" class="dev-filter-chip chip-stopped" data-status="stopped" onclick="setDeviceStatusFilter('stopped')" title="Stopped" data-i18n-title="dashboard.status.stopped">
+                        <span class="dev-filter-dot"></span><span class="dev-filter-label" data-i18n="dashboard.status.stopped">Stopped</span><span class="dev-filter-count" id="devFilterCountStopped">0</span>
                     </button>
-                    <button type="button" class="dev-filter-chip chip-offline" data-status="offline" onclick="setDeviceStatusFilter('offline')" title="Offline">
-                        <span class="dev-filter-dot"></span><span class="dev-filter-label">Offline</span><span class="dev-filter-count" id="devFilterCountOffline">0</span>
+                    <button type="button" class="dev-filter-chip chip-offline" data-status="offline" onclick="setDeviceStatusFilter('offline')" title="Offline" data-i18n-title="dashboard.status.offline">
+                        <span class="dev-filter-dot"></span><span class="dev-filter-label" data-i18n="dashboard.status.offline">Offline</span><span class="dev-filter-count" id="devFilterCountOffline">0</span>
                     </button>
                 </div>
                 <div id="selectedRoutePanel" class="selected-route-panel" style="display:none;"></div>
@@ -251,7 +252,7 @@
                     <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
                         <span class="geofence-header-icon" id="geofenceEditTypeIcon" style="font-size: 1.15rem; color: var(--accent-primary); flex-shrink: 0;"><i class="mdi mdi-map-marker-radius"></i></span>
                         <div style="min-width: 0;">
-                            <h3 class="section-title" id="geofenceEditSectionTitle" style="margin-bottom: 0; color: var(--text-primary); font-weight: 700; text-transform: none; letter-spacing: normal; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Geofence Details</h3>
+                            <h3 class="section-title" id="geofenceEditSectionTitle" data-i18n="dashboard.geofence.detailsTitle" style="margin-bottom: 0; color: var(--text-primary); font-weight: 700; text-transform: none; letter-spacing: normal; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Geofence Details</h3>
                             <div id="geofenceEditOwnerHeader" style="display: none; font-size: 0.72rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
                         </div>
                     </div>
@@ -264,24 +265,24 @@
                 <!-- Details Grid matching history mode .detail-grid -->
                 <div class="detail-grid" id="geofenceEditDetailsGrid" style="margin-bottom: 0.75rem;">
                     <div class="detail-item">
-                        <span class="detail-key">Type</span>
+                        <span class="detail-key" data-i18n="dashboard.geofence.type">Type</span>
                         <div class="detail-val" id="geofenceDetailType">Polygon</div>
                     </div>
                     <div class="detail-item">
-                        <span class="detail-key">Vertices</span>
+                        <span class="detail-key" data-i18n="dashboard.geofence.vertices">Vertices</span>
                         <div class="detail-val" id="geofenceDetailVertices">0</div>
                     </div>
                 </div>
 
                 <div class="geofence-edit-hint" style="font-size: 0.76rem; color: var(--text-muted); line-height: 1.45; padding: 0.55rem 0.75rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 0.75rem;">
                     <i class="mdi mdi-gesture-tap" style="color: var(--accent-primary); margin-right: 4px; font-size: 0.9rem;"></i>
-                    Drag vertex markers on the map to reshape. Tap <strong>Save</strong> to commit changes.
+                    <span data-i18n="dashboard.geofence.editHint">Drag vertex markers on the map to reshape. Tap Save to commit changes.</span>
                 </div>
             </div>
 
             <div class="sidebar-section" id="sidebarHistoryDetails" style="display: none; flex: 1; overflow-y: auto; padding-bottom: 0;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; padding: 0 0 0 0;">
-                    <h3 class="section-title" id="historyDeviceName" style="margin-bottom: 0;">History Details</h3>
+                    <h3 class="section-title" id="historyDeviceName" data-i18n="dashboard.history.detailsTitle" style="margin-bottom: 0;">History Details</h3>
                     <button class="sidebar-close-btn" onclick="exitHistoryMode()" title="Close History"><i class="mdi mdi-close"></i></button>
                 </div>
 
@@ -290,9 +291,9 @@
 
                 <!-- Tab switcher -->
                 <div class="history-tab-bar" style="display:flex; gap:0.5rem; margin-bottom:1rem;">
-                    <button class="history-tab active" id="tabBtnTrips" onclick="switchHistoryTab('trips')"><i class="mdi mdi-map"></i> Trips</button>
-                    <button class="history-tab" id="tabBtnDetails" onclick="switchHistoryTab('details')"><i class="mdi mdi-map-marker"></i> Details</button>
-                    <button class="history-date-btn" id="historyDateRangeBtn" onclick="openHistoryDateRangeModal()" title="Change Date Range"><i class="mdi mdi-calendar-range"></i></button>
+                    <button class="history-tab active" id="tabBtnTrips" onclick="switchHistoryTab('trips')"><i class="mdi mdi-map"></i> <span data-i18n="dashboard.history.trips">Trips</span></button>
+                    <button class="history-tab" id="tabBtnDetails" onclick="switchHistoryTab('details')"><i class="mdi mdi-map-marker"></i> <span data-i18n="dashboard.history.details">Details</span></button>
+                    <button class="history-date-btn" id="historyDateRangeBtn" onclick="openHistoryDateRangeModal()" title="Change Date Range" data-i18n-title="dashboard.history.changeDateRange"><i class="mdi mdi-calendar-range"></i></button>
                 </div>
 
                 <!-- Tab: Trips -->
@@ -315,8 +316,8 @@
             <!-- Active Follow Pill -->
             <div class="map-follow-pill" id="mapFollowPill" style="display: none;">
                 <span class="map-follow-dot"></span>
-                <span class="map-follow-text" id="mapFollowText">Following</span>
-                <button type="button" class="map-follow-close" onclick="stopFollowingVehicle()" title="Stop following">
+                <span class="map-follow-text" id="mapFollowText" data-i18n="dashboard.map.following">Following</span>
+                <button type="button" class="map-follow-close" onclick="stopFollowingVehicle()" title="Stop following" data-i18n-title="dashboard.map.stopFollowing">
                     <i class="mdi mdi-close"></i>
                 </button>
             </div>
@@ -379,12 +380,12 @@
                         </svg>
                     </button>
                     <div class="map-ctrl-flyout" id="geofenceCtrlFlyout">
-                        <button onclick="startDrawType('polygon'); closeAllMapFlyouts();">⬡ Draw Zone (Polygon)</button>
-                        <button onclick="startDrawType('polyline'); closeAllMapFlyouts();">〰 Draw Path (Polyline)</button>
-                        <button id="geofenceNavigationPathBtn" onclick="startDrawType('navigation-polyline'); closeAllMapFlyouts();" style="display:none;"><i class="mdi mdi-navigation-variant-outline"></i> Navigation Path</button>
+                        <button onclick="startDrawType('polygon'); closeAllMapFlyouts();" data-i18n="dashboard.geofence.drawPolygon">⬡ Draw Zone (Polygon)</button>
+                        <button onclick="startDrawType('polyline'); closeAllMapFlyouts();" data-i18n="dashboard.geofence.drawPolyline">〰 Draw Path (Polyline)</button>
+                        <button id="geofenceNavigationPathBtn" onclick="startDrawType('navigation-polyline'); closeAllMapFlyouts();" style="display:none;"><i class="mdi mdi-navigation-variant-outline"></i> <span data-i18n="dashboard.geofence.navigationPath">Navigation Path</span></button>
                         <div id="geofenceAllUsersToggleWrap" style="display:none; border-top: 1px solid var(--border-color); margin-top: 4px; padding-top: 4px;">
                             <button id="geofenceAllUsersToggleBtn" onclick="toggleAllUsersGeofences()">
-                                <i class="mdi mdi-eye-off-outline"></i> Show other users' geofences
+                                <i class="mdi mdi-eye-off-outline"></i> <span data-i18n="dashboard.geofence.showOtherUsers">Show other users' geofences</span>
                             </button>
                         </div>
                     </div>
@@ -402,13 +403,13 @@
                     <div class="geofence-edit-divider"></div>
                     <div class="geofence-edit-actions">
                         <button type="button" class="btn btn-sm btn-primary" onclick="saveEditedGeofence()">
-                            <i class="mdi mdi-content-save"></i> Save
+                            <i class="mdi mdi-content-save"></i> <span data-i18n="common.save">Save</span>
                         </button>
                         <button type="button" class="btn btn-sm btn-danger" onclick="deleteGeofence()">
-                            <i class="mdi mdi-delete"></i> Delete
+                            <i class="mdi mdi-delete"></i> <span data-i18n="common.delete">Delete</span>
                         </button>
                         <button type="button" class="btn btn-sm btn-secondary geofence-edit-cancel-btn" onclick="cancelGeofenceEdit()">
-                            <i class="mdi mdi-close"></i> Cancel
+                            <i class="mdi mdi-close"></i> <span data-i18n="common.cancel">Cancel</span>
                         </button>
                     </div>
                 </div>
@@ -472,12 +473,12 @@
                     <input type="text" id="dashboardRoutesSearch" class="search-input" placeholder="Search by route, status, vehicle, or stops..." oninput="renderDashboardRoutesModal()">
                 </div>
                 <button type="button" class="btn btn-primary" id="dashboardRouteNewBtn" onclick="openDashboardRouteEditor()">
-                    <i class="mdi mdi-plus"></i> New Route
+                    <i class="mdi mdi-plus"></i> <span data-i18n="dashboard.routes.newRoute">New Route</span>
                 </button>
                 <span class="dashboard-routes-count" id="dashboardRoutesCount"></span>
             </div>
             <div class="dashboard-routes-list" id="dashboardRoutesList">
-                <div class="dashboard-routes-empty">Loading routes...</div>
+                <div class="dashboard-routes-empty" data-i18n="dashboard.routes.loading">Loading routes...</div>
             </div>
         </div>
     </div>
@@ -485,37 +486,37 @@
     <div class="modal" id="dashboardRouteEditorModal">
         <div class="modal-content dashboard-route-editor-modal">
             <div class="modal-header">
-                <h2 class="modal-title" id="dashboardRouteEditorTitle">New Route</h2>
+                <h2 class="modal-title" id="dashboardRouteEditorTitle" data-i18n="dashboard.routes.newRoute">New Route</h2>
                 <button class="modal-close" onclick="closeDashboardRouteEditor()"><i class="mdi mdi-close"></i></button>
             </div>
             <div class="dashboard-route-editor-body">
                 <div class="dashboard-route-editor-grid">
                     <div class="form-group">
-                        <label class="form-label">Route Name <span style="color:var(--accent-danger)">*</span></label>
+                        <label class="form-label"><span data-i18n="dashboard.routes.routeName">Route Name</span> <span style="color:var(--accent-danger)">*</span></label>
                         <input type="text" id="dashboardRouteName" class="form-input" placeholder="Morning deliveries">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Vehicle</label>
+                        <label class="form-label" data-i18n="common.vehicle">Vehicle</label>
                         <select id="dashboardRouteDevice" class="form-input"></select>
                     </div>
                 </div>
                 <div class="dashboard-route-editor-map-wrap">
                     <div id="dashboardRouteEditorMap"></div>
-                    <div class="dashboard-route-map-hint" id="dashboardRouteMapHint">Click the map to add a stop. Drag markers to adjust points.</div>
+                    <div class="dashboard-route-map-hint" id="dashboardRouteMapHint" data-i18n="dashboard.routes.mapHint">Click the map to add a stop. Drag markers to adjust points.</div>
                 </div>
                 <div class="dashboard-route-stops-head">
-                    <h3>Stops</h3>
+                    <h3 data-i18n="dashboard.routes.stops">Stops</h3>
                 </div>
                 <div class="dashboard-route-stops" id="dashboardRouteStops"></div>
-                <div class="dashboard-routes-empty" id="dashboardRouteEditorHint">Add at least two stops with valid coordinates.</div>
+                <div class="dashboard-routes-empty" id="dashboardRouteEditorHint" data-i18n="dashboard.routes.stopsHint">Add at least two stops with valid coordinates.</div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-danger" id="dashboardRouteDeleteBtn" onclick="deleteDashboardRouteFromEditor()" style="display:none;"><i class="mdi mdi-delete"></i> Delete</button>
+                <button type="button" class="btn btn-danger" id="dashboardRouteDeleteBtn" onclick="deleteDashboardRouteFromEditor()" style="display:none;"><i class="mdi mdi-delete"></i> <span data-i18n="common.delete">Delete</span></button>
                 <div class="dashboard-route-editor-footer-actions">
-                    <button type="button" class="btn btn-secondary" id="dashboardRouteDetailsBtn" onclick="openDashboardRouteEditorDetails()" style="display:none;"><i class="mdi mdi-clipboard-text-clock-outline"></i> Details</button>
-                    <button type="button" class="btn btn-secondary" id="dashboardRouteShowMapBtn" onclick="showDashboardRouteEditorRouteOnMap()" style="display:none;"><i class="mdi mdi-map-search-outline"></i> Show on Map</button>
-                    <button type="button" class="btn btn-secondary" onclick="closeDashboardRouteEditor()">Cancel</button>
-                    <button type="button" class="btn btn-primary" id="dashboardRouteSaveBtn" onclick="saveDashboardRouteEditor()"><i class="mdi mdi-content-save"></i> Save Route</button>
+                    <button type="button" class="btn btn-secondary" id="dashboardRouteDetailsBtn" onclick="openDashboardRouteEditorDetails()" style="display:none;"><i class="mdi mdi-clipboard-text-clock-outline"></i> <span data-i18n="dashboard.history.details">Details</span></button>
+                    <button type="button" class="btn btn-secondary" id="dashboardRouteShowMapBtn" onclick="showDashboardRouteEditorRouteOnMap()" style="display:none;"><i class="mdi mdi-map-search-outline"></i> <span data-i18n="dashboard.routes.showOnMap">Show on Map</span></button>
+                    <button type="button" class="btn btn-secondary" onclick="closeDashboardRouteEditor()" data-i18n="common.cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="dashboardRouteSaveBtn" onclick="saveDashboardRouteEditor()"><i class="mdi mdi-content-save"></i> <span data-i18n="dashboard.routes.saveRoute">Save Route</span></button>
                 </div>
             </div>
         </div>
@@ -524,12 +525,12 @@
     <div class="modal" id="dashboardRouteDetailsModal">
         <div class="modal-content dashboard-route-details-modal">
             <div class="modal-header">
-                <h2 class="modal-title" id="dashboardRouteDetailsTitle">Route Details</h2>
+                <h2 class="modal-title" id="dashboardRouteDetailsTitle" data-i18n="dashboard.routes.detailsTitle">Route Details</h2>
                 <button class="modal-close" onclick="closeDashboardRouteDetails()"><i class="mdi mdi-close"></i></button>
             </div>
             <div class="dashboard-route-details-body" id="dashboardRouteDetailsBody"></div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeDashboardRouteDetails()" style="margin-left:auto;">Close</button>
+                <button type="button" class="btn btn-secondary" onclick="closeDashboardRouteDetails()" style="margin-left:auto;" data-i18n="common.close">Close</button>
             </div>
         </div>
     </div>
@@ -540,7 +541,7 @@
     <div class="modal" id="geofenceModal">
         <div class="modal-content" style="max-width: 480px;">
             <div class="modal-header">
-                <h2 class="modal-title" id="geofenceModalTitle">Save Geofence</h2>
+                <h2 class="modal-title" id="geofenceModalTitle" data-i18n="dashboard.geofence.saveTitle">Save Geofence</h2>
                 <button class="modal-close" onclick="closeGeofenceModal()"><i class="mdi mdi-close"></i></button>
             </div>
 
@@ -551,41 +552,41 @@
             <div class="modal-scrollable" style="display: flex; flex-direction: column; gap: 1.25rem;">
 
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label">Name *</label>
+                    <label class="form-label" data-i18n="dashboard.geofence.nameRequired">Name *</label>
                     <input type="text" id="geofenceModalName" class="form-input"
                            placeholder="e.g. Office Zone, Delivery Area"
                            onkeydown="if(event.key==='Enter') submitGeofenceModal()">
                 </div>
 
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label">Description</label>
+                    <label class="form-label" data-i18n="common.description">Description</label>
                     <input type="text" id="geofenceModalDescription" class="form-input"
-                           placeholder="Optional notes">
+                           placeholder="Optional notes" data-i18n-placeholder="dashboard.geofence.notesPlaceholder">
                 </div>
 
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label">Color</label>
+                    <label class="form-label" data-i18n="common.color">Color</label>
                     <div style="display: flex; align-items: center; gap: 0.75rem;">
                         <input type="color" id="geofenceModalColor" value="#3b82f6"
                                style="width: 44px; height: 44px; border: 1px solid var(--border-color);
                                       border-radius: 8px; cursor: pointer; background: none; padding: 2px;">
-                        <span style="font-size: 0.85rem; color: var(--text-muted);">
+                        <span style="font-size: 0.85rem; color: var(--text-muted);" data-i18n="dashboard.geofence.colorHelp">
                             Choose the zone outline and fill colour
                         </span>
                     </div>
                 </div>
 
                 <div class="form-group" id="geofenceOwnerGroup" style="margin-bottom: 0; display: none;">
-                    <label class="form-label">Owner</label>
+                    <label class="form-label" data-i18n="dashboard.geofence.owner">Owner</label>
                     <select id="geofenceModalOwner" class="form-input"></select>
                 </div>
 
                 <div class="form-group" id="geofenceBufferGroup" style="margin-bottom: 0; display: none;">
-                    <label class="form-label">Corridor width (metres)</label>
+                    <label class="form-label" data-i18n="dashboard.geofence.corridorWidth">Corridor width (metres)</label>
                     <div style="display: flex; align-items: center; gap: 0.75rem;">
                         <input type="number" id="geofenceModalBuffer" class="form-input"
                                value="50" min="1" max="10000" style="max-width: 120px; box-sizing: border-box;">
-                        <span style="font-size: 0.85rem; color: var(--text-muted);">
+                        <span style="font-size: 0.85rem; color: var(--text-muted);" data-i18n="dashboard.geofence.corridorHelp">
                             Alert triggers within this distance of the line
                         </span>
                     </div>
@@ -596,14 +597,14 @@
                     <button onclick="closeGeofenceModal()"
                         style="background: transparent; border: 1px solid var(--border-color);
                                color: var(--text-muted); padding: 0.6rem 1.2rem; border-radius: 8px;
-                               cursor: pointer; font-size: 0.9rem;">
+                               cursor: pointer; font-size: 0.9rem;" data-i18n="common.cancel">
                         Cancel
                     </button>
                     <button onclick="submitGeofenceModal()"
                         style="background: var(--accent-primary); border: none; color: #fff;
                                padding: 0.6rem 1.4rem; border-radius: 8px; cursor: pointer;
                                font-size: 0.9rem; font-weight: 600;">
-                        <i class="mdi mdi-content-save"></i> Save
+                        <i class="mdi mdi-content-save"></i> <span data-i18n="common.save">Save</span>
                     </button>
                 </div>
             </div>
@@ -622,17 +623,17 @@
             </div>
             <form class="modal-scrollable" onsubmit="handleHistorySubmit(event)">
                 <div class="form-group">
-                    <label class="form-label">Quick Select</label>
+                    <label class="form-label" data-i18n="dashboard.history.quickSelect">Quick Select</label>
                     <div class="history-quick-grid">
-                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="today-yesterday" onclick="cycleHistoryGroup(this, 'today-yesterday')">Today</button>
-                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="hours" onclick="cycleHistoryGroup(this, 'hours')">1 Hour</button>
-                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="days" onclick="cycleHistoryGroup(this, 'days')">1 Day</button>
+                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="today-yesterday" onclick="cycleHistoryGroup(this, 'today-yesterday')" data-i18n="dashboard.history.today">Today</button>
+                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="hours" onclick="cycleHistoryGroup(this, 'hours')" data-i18n="dashboard.history.oneHour">1 Hour</button>
+                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="days" onclick="cycleHistoryGroup(this, 'days')" data-i18n="dashboard.history.oneDay">1 Day</button>
                         <button type="button" class="btn btn-secondary history-quick-btn" data-group="months" onclick="cycleHistoryGroup(this, 'months')"></button>
                     </div>
                 </div>
                 
                 <div class="form-group">
-                    <label class="form-label">Start Time</label>
+                    <label class="form-label" data-i18n="dashboard.history.startTime">Start Time</label>
                     <div class="datetime-picker-wrap">
                         <input type="text" class="form-input" id="historyStart" required autocomplete="off">
                         <button type="button" class="datetime-picker-btn" onclick="openHistoryPicker('historyStart')" title="Select date and time">
@@ -642,7 +643,7 @@
                     </div>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">End Time</label>
+                    <label class="form-label" data-i18n="dashboard.history.endTime">End Time</label>
                     <div class="datetime-picker-wrap">
                         <input type="text" class="form-input" id="historyEnd" required autocomplete="off">
                         <button type="button" class="datetime-picker-btn" onclick="openHistoryPicker('historyEnd')" title="Select date and time">
@@ -660,17 +661,17 @@
                                 <i class="mdi mdi-loading mdi-spin"></i>
                             </div>
                             <div class="history-modal-loading-text">
-                                <span class="history-modal-loading-title" id="historyModalLoadingTitle">Loading history…</span>
-                                <span class="history-modal-loading-subtitle" id="historyModalLoadingSubtitle">Fetching positions…</span>
+                                <span class="history-modal-loading-title" id="historyModalLoadingTitle" data-i18n="dashboard.history.loading">Loading history…</span>
+                                <span class="history-modal-loading-subtitle" id="historyModalLoadingSubtitle" data-i18n="dashboard.history.fetching">Fetching positions…</span>
                             </div>
                         </div>
                         <button type="button" class="btn btn-danger history-modal-stop-btn" id="historyStopBtn" onclick="stopHistoryLoading()">
-                            <i class="mdi mdi-close"></i> Stop
+                            <i class="mdi mdi-close"></i> <span data-i18n="common.stop">Stop</span>
                         </button>
                     </div>
 
                     <div class="history-modal-actions" id="historyModalActions">
-                        <button type="submit" class="btn btn-primary" id="historySubmitBtn">Load History</button>
+                        <button type="submit" class="btn btn-primary" id="historySubmitBtn" data-i18n="dashboard.history.loadHistory">Load History</button>
                     </div>
                 </div>
             </form>
@@ -683,7 +684,7 @@
             <div class="modal-header">
                 <div>
                     <h2 class="modal-title" style="display:flex; align-items:center; gap:0.45rem;">
-                        <i class="mdi mdi-leaf" style="color:var(--accent-success, #22c55e);"></i> Trip Eco & Safety Scorecard
+                        <i class="mdi mdi-leaf" style="color:var(--accent-success, #22c55e);"></i> <span data-i18n="dashboard.eco.title">Trip Eco & Safety Scorecard</span>
                     </h2>
                     <div id="tripEcoModalSubtitle" class="trip-eco-subtitle"></div>
                 </div>
@@ -704,7 +705,7 @@
                 <div>
                     <h2 style="font-size:1.1rem; margin:0; display:flex; align-items:center; gap:0.5rem;" id="sensorHistoryModalTitle">
                         <i class="mdi mdi-chart-timeline-variant" style="color:var(--accent-primary);"></i>
-                        <span id="sensorHistoryTitleText">Sensor History</span>
+                        <span id="sensorHistoryTitleText" data-i18n="dashboard.sensorHistory.title">Sensor History</span>
                     </h2>
                     <div id="sensorHistoryModalSubtitle" style="font-size:0.85rem; color:var(--text-muted); margin-top:0.2rem;"></div>
                 </div>
@@ -715,20 +716,20 @@
             <div style="padding:0.6rem 1.25rem; background:var(--bg-secondary); border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; flex-shrink:0;">
                 <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.8rem; color:var(--text-primary); cursor:pointer; user-select:none; margin:0; background:var(--bg-card); padding:0.3rem 0.65rem; border:1px solid var(--border-color); border-radius:6px;" title="Show only records where the value changed">
                     <input type="checkbox" id="sensorHistOnlyChangesCheck" checked onchange="toggleSensorHistOnlyChanges(this.checked)" style="accent-color:var(--accent-primary); width:14px; height:14px; cursor:pointer;">
-                    <span>Only changes</span>
+                    <span data-i18n="dashboard.sensorHistory.onlyChanges">Only changes</span>
                 </label>
                 <button type="button" class="btn btn-secondary btn-sm" id="sensorHistoryFullReportBtn" onclick="openSensorFullReport()" title="Open full interactive sensor report" style="font-size:0.8rem; padding:0.35rem 0.75rem; display:inline-flex; align-items:center; gap:0.35rem;">
-                    <i class="mdi mdi-chart-bell-curve-cumulative"></i> <span>Full Sensor Report</span> <i class="mdi mdi-open-in-new" style="font-size:0.85rem;"></i>
+                    <i class="mdi mdi-chart-bell-curve-cumulative"></i> <span data-i18n="dashboard.sensorHistory.fullReport">Full Sensor Report</span> <i class="mdi mdi-open-in-new" style="font-size:0.85rem;"></i>
                 </button>
             </div>
 
             <!-- Time selection bar -->
             <div style="padding:0.6rem 1.25rem; background:var(--bg-card); border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; flex-shrink:0;">
                 <div class="history-quick-grid" style="display:flex; gap:0.4rem; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-sm btn-secondary sensor-range-btn active" data-hours="24" onclick="selectSensorHistoryRange(24, this)">24 Hours</button>
-                    <button type="button" class="btn btn-sm btn-secondary sensor-range-btn" data-hours="today" onclick="selectSensorHistoryRange('today', this)">Today</button>
-                    <button type="button" class="btn btn-sm btn-secondary sensor-range-btn" data-hours="168" onclick="selectSensorHistoryRange(168, this)">7 Days</button>
-                    <button type="button" class="btn btn-sm btn-secondary sensor-range-btn" data-hours="720" onclick="selectSensorHistoryRange(720, this)">30 Days</button>
+                    <button type="button" class="btn btn-sm btn-secondary sensor-range-btn active" data-hours="24" onclick="selectSensorHistoryRange(24, this)" data-i18n="dashboard.sensorHistory.hours24">24 Hours</button>
+                    <button type="button" class="btn btn-sm btn-secondary sensor-range-btn" data-hours="today" onclick="selectSensorHistoryRange('today', this)" data-i18n="dashboard.history.today">Today</button>
+                    <button type="button" class="btn btn-sm btn-secondary sensor-range-btn" data-hours="168" onclick="selectSensorHistoryRange(168, this)" data-i18n="dashboard.sensorHistory.days7">7 Days</button>
+                    <button type="button" class="btn btn-sm btn-secondary sensor-range-btn" data-hours="720" onclick="selectSensorHistoryRange(720, this)" data-i18n="dashboard.sensorHistory.days30">30 Days</button>
                 </div>
                 <div id="sensorHistoryTimeRangeText" style="font-size:0.78rem; color:var(--text-muted); font-family:'JetBrains Mono',monospace;"></div>
             </div>
@@ -744,15 +745,15 @@
                     <table class="lb-table" id="sensorHistoryTable" style="width:100%; font-size:0.85rem;">
                         <thead id="sensorHistoryTableHead">
                             <tr>
-                                <th style="white-space:nowrap; width:180px;"><i class="mdi mdi-clock-outline"></i> Date & Time</th>
-                                <th style="white-space:nowrap;"><i class="mdi mdi-gauge"></i> Reading / Value</th>
-                                <th style="white-space:nowrap; width:130px;"><i class="mdi mdi-delta"></i> Change</th>
-                                <th style="white-space:nowrap; width:130px;"><i class="mdi mdi-timer-outline"></i> Duration</th>
-                                <th style="white-space:nowrap; width:140px; text-align:right;"><i class="mdi mdi-map-marker-outline"></i> Coordinates</th>
+                                <th style="white-space:nowrap; width:180px;"><i class="mdi mdi-clock-outline"></i> <span data-i18n="dashboard.sensorHistory.dateTime">Date & Time</span></th>
+                                <th style="white-space:nowrap;"><i class="mdi mdi-gauge"></i> <span data-i18n="dashboard.sensorHistory.reading">Reading / Value</span></th>
+                                <th style="white-space:nowrap; width:130px;"><i class="mdi mdi-delta"></i> <span data-i18n="dashboard.sensorHistory.change">Change</span></th>
+                                <th style="white-space:nowrap; width:130px;"><i class="mdi mdi-timer-outline"></i> <span data-i18n="common.duration">Duration</span></th>
+                                <th style="white-space:nowrap; width:140px; text-align:right;"><i class="mdi mdi-map-marker-outline"></i> <span data-i18n="dashboard.sensorHistory.coordinates">Coordinates</span></th>
                             </tr>
                         </thead>
                         <tbody id="sensorHistoryTableBody">
-                            <tr><td colspan="5" style="text-align:center; padding:2rem; color:var(--text-muted);"><i class="mdi mdi-loading mdi-spin"></i> Loading sensor history…</td></tr>
+                            <tr><td colspan="5" style="text-align:center; padding:2rem; color:var(--text-muted);"><i class="mdi mdi-loading mdi-spin"></i> <span data-i18n="dashboard.sensorHistory.loading">Loading sensor history…</span></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -761,9 +762,9 @@
                 <div id="sensorHistoryPagination" style="display:flex; justify-content:space-between; align-items:center; padding-top:0.75rem; border-top:1px solid var(--border-color); font-size:0.8rem; color:var(--text-muted); flex-shrink:0;">
                     <div id="sensorHistoryCountInfo"></div>
                     <div style="display:flex; gap:0.4rem; align-items:center;">
-                        <button type="button" class="btn btn-secondary btn-sm" id="sensorHistPrevBtn" onclick="changeSensorHistPage(-1)" disabled><i class="mdi mdi-chevron-left"></i> Prev</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="sensorHistPrevBtn" onclick="changeSensorHistPage(-1)" disabled><i class="mdi mdi-chevron-left"></i> <span data-i18n="common.prev">Prev</span></button>
                         <span id="sensorHistPageInfo" style="display:inline-flex; align-items:center; padding:0 0.4rem; font-weight:600;">1 / 1</span>
-                        <button type="button" class="btn btn-secondary btn-sm" id="sensorHistNextBtn" onclick="changeSensorHistPage(1)" disabled>Next <i class="mdi mdi-chevron-right"></i></button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="sensorHistNextBtn" onclick="changeSensorHistPage(1)" disabled><span data-i18n="common.next">Next</span> <i class="mdi mdi-chevron-right"></i></button>
                     </div>
                 </div>
             </div>
@@ -775,7 +776,7 @@
         <div class="modal-content" style="max-width:420px; height:auto; max-height:90vh;">
             <div class="modal-header">
                 <div>
-                    <h2 class="modal-title"><i class="mdi mdi-share"></i> Share</h2>
+                    <h2 class="modal-title"><i class="mdi mdi-share"></i> <span data-i18n="dashboard.devices.share">Share</span></h2>
                     <div id="shareDeviceName" style="font-size:1rem; color:var(--text-muted); margin-top:0.2rem;"></div>
                 </div>
                 <button class="modal-close" onclick="closeShareModal()"><i class="mdi mdi-close"></i></button>
@@ -785,10 +786,10 @@
                 <!-- §1 — Always visible: device actions -->
                 <div>
                     <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em;
-                                color:var(--text-muted); margin-bottom:0.6rem;">Location</div>
+                                color:var(--text-muted); margin-bottom:0.6rem;" data-i18n="backend.notifications.email.location">Location</div>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
-                        <button class="btn btn-secondary" onclick="openShareInMaps()"><i class="mdi mdi-map"></i> Open in Maps</button>
-                        <button class="btn btn-secondary" onclick="copyShareCoords()"><i class="mdi mdi-map-marker"></i> Copy Coords</button>
+                        <button class="btn btn-secondary" onclick="openShareInMaps()"><i class="mdi mdi-map"></i> <span data-i18n="dashboard.share.openInMaps">Open in Maps</span></button>
+                        <button class="btn btn-secondary" onclick="copyShareCoords()"><i class="mdi mdi-map-marker"></i> <span data-i18n="dashboard.share.copyCoords">Copy Coords</span></button>
                     </div>
                 </div>
 
@@ -797,15 +798,15 @@
                 <!-- §2 — Generate a share link -->
                 <div>
                     <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em;
-                                color:var(--text-muted); margin-bottom:0.6rem;">Generate share link</div>
+                                color:var(--text-muted); margin-bottom:0.6rem;" data-i18n="dashboard.share.generateLink">Generate share link</div>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:0.75rem;">
-                        <button type="button" class="share-duration-btn btn btn-secondary" data-group="minutes" onclick="cycleShareGroup(this, 'minutes')">5 min</button>
-                        <button type="button" class="share-duration-btn btn btn-secondary" data-group="hours" onclick="cycleShareGroup(this, 'hours')">1 hour</button>
-                        <button type="button" class="share-duration-btn btn btn-secondary" data-group="days" onclick="cycleShareGroup(this, 'days')">1 day</button>
-                        <button type="button" class="share-duration-btn btn btn-secondary" data-group="weeks" onclick="cycleShareGroup(this, 'weeks')">1 week</button>
+                        <button type="button" class="share-duration-btn btn btn-secondary" data-group="minutes" onclick="cycleShareGroup(this, 'minutes')" data-i18n="dashboard.share.min5">5 min</button>
+                        <button type="button" class="share-duration-btn btn btn-secondary" data-group="hours" onclick="cycleShareGroup(this, 'hours')" data-i18n="dashboard.share.hour1">1 hour</button>
+                        <button type="button" class="share-duration-btn btn btn-secondary" data-group="days" onclick="cycleShareGroup(this, 'days')" data-i18n="dashboard.share.day1">1 day</button>
+                        <button type="button" class="share-duration-btn btn btn-secondary" data-group="weeks" onclick="cycleShareGroup(this, 'weeks')" data-i18n="dashboard.share.week1">1 week</button>
                     </div>
                     <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.75rem;">
-                        <span style="font-size:0.85rem; color:var(--text-muted); white-space:nowrap;">Custom (min):</span>
+                        <span style="font-size:0.85rem; color:var(--text-muted); white-space:nowrap;" data-i18n="dashboard.share.customMin">Custom (min):</span>
                         <input type="number" id="shareCustomMinutes" min="1" max="525600" placeholder="e.g. 60"
                             style="flex:1; padding:0.4rem 0.6rem; background:var(--bg-tertiary);
                                    border:1px solid var(--border-color); border-radius:6px;
@@ -813,7 +814,7 @@
                             oninput="document.querySelectorAll('.share-duration-btn').forEach(b=>b.classList.remove('active'))">
                     </div>
                     <button class="btn btn-primary" style="width:100%;" onclick="generateShareLink()">
-                        Generate &amp; Copy Link <i class="mdi mdi-arrow-right"></i>
+                        <span data-i18n="dashboard.share.generateAndCopy">Generate &amp; Copy Link</span> <i class="mdi mdi-arrow-right"></i>
                     </button>
                 </div>
 
@@ -822,7 +823,7 @@
                 <!-- §3 — Active links -->
                 <div id="shareActiveLinks" style="display:none;">
                     <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em;
-                                color:var(--text-muted); margin-bottom:0.6rem;">Active links</div>
+                                color:var(--text-muted); margin-bottom:0.6rem;" data-i18n="dashboard.share.activeLinks">Active links</div>
                     <div id="shareActiveLinksList"></div>
                 </div>
 
@@ -836,7 +837,7 @@
             <!-- ── Fixed header ───────────────────────────────────── -->
             <div class="modal-header" style="flex-shrink:0;">
                 <div>
-                    <h2 style="font-size:1.1rem; margin:0;"><i class="mdi mdi-clipboard-list"></i> Logbook</h2>
+                    <h2 style="font-size:1.1rem; margin:0;"><i class="mdi mdi-clipboard-list"></i> <span data-i18n="dashboard.devices.logbook">Logbook</span></h2>
                     <div id="logbookModalTitle" style="font-size:1rem; color:var(--text-muted); margin-top:0.2rem;"></div>
                 </div>
                 <button class="modal-close" onclick="closeLogbookModal()"><i class="mdi mdi-close"></i></button>
@@ -845,13 +846,13 @@
             <!-- Tab bar + action button -->
             <div class="lb-tab-bar">
                 <div class="lb-tabs-scroll">
-                    <button class="lb-tab active" id="lbTabEntries" onclick="switchLbTab('entries',this)"><i class="mdi mdi-clipboard-list"></i> Entries</button>
-                    <button class="lb-tab" id="lbTabFuel" onclick="switchLbTab('fuel',this)"><i class="mdi mdi-gas-station"></i> Fuel</button>
-                    <button class="lb-tab" id="lbTabMaintenance" onclick="switchLbTab('maintenance',this)" style="display:none;"><i class="mdi mdi-wrench"></i> Maintenance</button>
+                    <button class="lb-tab active" id="lbTabEntries" onclick="switchLbTab('entries',this)"><i class="mdi mdi-clipboard-list"></i> <span data-i18n="dashboard.logbook.entries">Entries</span></button>
+                    <button class="lb-tab" id="lbTabFuel" onclick="switchLbTab('fuel',this)"><i class="mdi mdi-gas-station"></i> <span data-i18n="dashboard.logbook.fuel">Fuel</span></button>
+                    <button class="lb-tab" id="lbTabMaintenance" onclick="switchLbTab('maintenance',this)" style="display:none;"><i class="mdi mdi-wrench"></i> <span data-i18n="backend.alerts.types.maintenance">Maintenance</span></button>
                 </div>
                 <div class="lb-tab-actions">
-                    <button id="lbToggleFormBtn" class="btn btn-primary" onclick="openEntryModal()"><i class="mdi mdi-plus"></i> New Entry</button>
-                    <button id="lbAddFuelBtn" class="btn btn-primary" onclick="openFuelLogModal()" style="display:none;"><i class="mdi mdi-plus"></i> Add Fill-up</button>
+                    <button id="lbToggleFormBtn" class="btn btn-primary" onclick="openEntryModal()"><i class="mdi mdi-plus"></i> <span data-i18n="dashboard.logbook.newEntry">New Entry</span></button>
+                    <button id="lbAddFuelBtn" class="btn btn-primary" onclick="openFuelLogModal()" style="display:none;"><i class="mdi mdi-plus"></i> <span data-i18n="dashboard.logbook.addFillUp">Add Fill-up</span></button>
                 </div>
             </div>
 
@@ -864,16 +865,16 @@
                         <table id="lbEntriesTable" class="devices-table lb-table lb-entries-table">
                             <thead>
                                 <tr>
-                                    <th style="white-space:nowrap;">Date</th>
-                                    <th>Description</th>
-                                    <th style="white-space:nowrap;">Odometer</th>
-                                    <th style="white-space:nowrap;">Price</th>
-                                    <th>Docs</th>
+                                    <th style="white-space:nowrap;" data-i18n="dashboard.logbook.date">Date</th>
+                                    <th data-i18n="common.description">Description</th>
+                                    <th style="white-space:nowrap;" data-i18n="management.devices.odometer">Odometer</th>
+                                    <th style="white-space:nowrap;" data-i18n="dashboard.logbook.price">Price</th>
+                                    <th data-i18n="dashboard.logbook.docs">Docs</th>
                                     <th style="width:90px;"></th>
                                 </tr>
                             </thead>
                             <tbody id="logbookTableBody">
-                                <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">Loading&#8230;</td></tr>
+                                <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);" data-i18n="common.loading">Loading…</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -886,17 +887,17 @@
                         <table id="lbFuelTable" class="devices-table lb-table lb-fuel-table">
                             <thead>
                                 <tr>
-                                    <th style="white-space:nowrap;">Date</th>
-                                    <th style="text-align:right;">Litres</th>
-                                    <th style="text-align:right;white-space:nowrap;">Trip Distance</th>
-                                    <th style="text-align:right;white-space:nowrap;">Price/L</th>
-                                    <th style="text-align:right;">Total</th>
+                                    <th style="white-space:nowrap;" data-i18n="dashboard.logbook.date">Date</th>
+                                    <th style="text-align:right;" data-i18n="dashboard.logbook.litres">Litres</th>
+                                    <th style="text-align:right;white-space:nowrap;" data-i18n="dashboard.logbook.tripDistance">Trip Distance</th>
+                                    <th style="text-align:right;white-space:nowrap;" data-i18n="dashboard.logbook.pricePerL">Price/L</th>
+                                    <th style="text-align:right;" data-i18n="dashboard.logbook.total">Total</th>
                                     <th style="text-align:right;white-space:nowrap;">L/100km</th>
                                     <th style="width:60px;"></th>
                                 </tr>
                             </thead>
                             <tbody id="lbFuelBody">
-                                <tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted);">Loading&#8230;</td></tr>
+                                <tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted);" data-i18n="common.loading">Loading…</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -904,13 +905,13 @@
 
                 <!-- Maintenance tab -->
                 <div id="lbPanelMaintenance" style="display:none;">
-                    <div style="margin-bottom:1rem;font-size:0.8rem;color:var(--text-muted);">
-                        Maintenance schedules are configured as alerts in <strong>Device Management</strong>.
+                    <div style="margin-bottom:1rem;font-size:0.8rem;color:var(--text-muted);" data-i18n="dashboard.logbook.maintenanceInfo">
+                        Maintenance schedules are configured as alerts in Device Management.
                         Use "Log Service" to advance the next due date/mileage after completing a service.
                         Changes are saved when you click Save on the device.
                     </div>
                     <div id="lbMaintenanceList" style="display:flex;flex-direction:column;gap:0.75rem;">
-                        <p style="color:var(--text-muted);">No maintenance alerts configured.</p>
+                        <p style="color:var(--text-muted);" data-i18n="dashboard.logbook.noMaintenance">No maintenance alerts configured.</p>
                     </div>
                 </div>
 
@@ -923,43 +924,43 @@
     <div class="modal" id="lbFuelModal">
         <div class="modal-content" style="max-width:440px; padding:0; display:flex; flex-direction:column; max-height:90vh; overflow:hidden;">
             <div class="modal-header" style="padding:1.25rem 1.5rem 0.75rem; flex-shrink:0;">
-                <h2 class="modal-title" id="lbFuelModalTitle">Add Fill-up</h2>
+                <h2 class="modal-title" id="lbFuelModalTitle" data-i18n="dashboard.logbook.addFillUp">Add Fill-up</h2>
                 <button type="button" class="modal-close" onclick="closeFuelLogModal()"><i class="mdi mdi-close"></i></button>
             </div>
             <div style="padding:1.25rem 1.5rem; display:flex; flex-direction:column; gap:0.75rem; overflow-y:auto; flex:1;">
                 <input type="hidden" id="lbFuelLogId">
                 <div class="form-group">
-                    <label class="form-label">Date *</label>
+                    <label class="form-label" data-i18n="dashboard.logbook.dateRequired">Date *</label>
                     <input type="datetime-local" id="lbFuelDate" class="form-input">
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
                     <div class="form-group" style="margin:0;">
-                        <label class="form-label">Litres *</label>
+                        <label class="form-label" data-i18n="dashboard.logbook.litresRequired">Litres *</label>
                         <input type="number" id="lbFuelLiters" class="form-input" placeholder="0.00" step="0.01" min="0" oninput="_calcFuelModalLive()">
                     </div>
                     <div class="form-group" style="margin:0;">
-                        <label class="form-label" id="lbFuelPriceLabel">Price per litre</label>
+                        <label class="form-label" id="lbFuelPriceLabel" data-i18n="dashboard.logbook.pricePerLitre">Price per litre</label>
                         <input type="number" id="lbFuelPrice" class="form-input" placeholder="0.00" step="0.01" min="0">
                     </div>
                 </div>
 
                 <div class="form-group">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.25rem;">
-                        <label class="form-label" style="margin:0;">Trip Distance (km)</label>
+                        <label class="form-label" style="margin:0;" data-i18n="dashboard.logbook.tripDistanceKm">Trip Distance (km)</label>
                         <div id="lbFuelCalcPreview" style="font-size:0.8rem; font-family:var(--font-mono); font-weight:600; color:var(--accent-primary);"></div>
                     </div>
                     <input type="number" id="lbFuelTripDistance" class="form-input" placeholder="e.g. 450" step="0.1" min="0" oninput="_calcFuelModalLive()">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Notes</label>
-                    <input type="text" id="lbFuelNotes" class="form-input" placeholder="Optional notes">
+                    <label class="form-label" data-i18n="management.driverModal.notes">Notes</label>
+                    <input type="text" id="lbFuelNotes" class="form-input" placeholder="Optional notes" data-i18n-placeholder="dashboard.geofence.notesPlaceholder">
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-danger" id="lbFuelDeleteBtn" onclick="deleteFuelLog()" style="display:none;"><i class="mdi mdi-delete"></i></button>
                 <div style="margin-left:auto; display:flex; gap:0.5rem;">
-                    <button type="button" class="btn btn-secondary" onclick="closeFuelLogModal()">Cancel</button>
-                    <button type="button" class="btn btn-primary" onclick="saveFuelLog()">Save</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeFuelLogModal()" data-i18n="common.cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="saveFuelLog()" data-i18n="common.save">Save</button>
                 </div>
             </div>
         </div>
@@ -969,31 +970,31 @@
     <div class="modal" id="lbEntryModal">
         <div class="modal-content" style="max-width:500px; padding:0; display:flex; flex-direction:column; max-height:90vh; overflow:hidden;">
             <div class="modal-header" style="padding:1.25rem 1.5rem 0.75rem; flex-shrink:0;">
-                <h2 class="modal-title" id="lbEntryModalTitle">New Entry</h2>
+                <h2 class="modal-title" id="lbEntryModalTitle" data-i18n="dashboard.logbook.newEntry">New Entry</h2>
                 <button type="button" class="modal-close" onclick="closeEntryModal()"><i class="mdi mdi-close"></i></button>
             </div>
             <div style="padding:1.25rem 1.5rem; display:flex; flex-direction:column; gap:0.75rem; overflow-y:auto; flex:1;">
                 <div class="form-group">
-                    <label class="form-label">Description <span style="color:var(--accent-danger)">*</span></label>
+                    <label class="form-label"><span data-i18n="common.description">Description</span> <span style="color:var(--accent-danger)">*</span></label>
                     <input type="text" id="lbEntryDescription" class="form-input"
                            placeholder="e.g. Tire change — front axle, Oil change 5W-40…">
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
                     <div class="form-group" style="margin:0;">
-                        <label class="form-label">Date <span style="color:var(--accent-danger)">*</span></label>
+                        <label class="form-label"><span data-i18n="dashboard.logbook.date">Date</span> <span style="color:var(--accent-danger)">*</span></label>
                         <input type="datetime-local" id="lbEntryDate" class="form-input">
                     </div>
                     <div class="form-group" style="margin:0;">
-                        <label class="form-label">Odometer (km)</label>
-                        <input type="number" id="lbEntryOdometer" class="form-input" min="0" step="0.1" placeholder="Auto-filled">
+                        <label class="form-label" data-i18n="dashboard.logbook.odometerKm">Odometer (km)</label>
+                        <input type="number" id="lbEntryOdometer" class="form-input" min="0" step="0.1" placeholder="Auto-filled" data-i18n-placeholder="dashboard.logbook.autoFilled">
                     </div>
                 </div>
                 <div class="form-group">
-                    <label class="form-label"><span id="lbEntryPriceLabel">Price</span> <span style="color:var(--text-muted);font-weight:400;">optional</span></label>
+                    <label class="form-label"><span id="lbEntryPriceLabel" data-i18n="dashboard.logbook.price">Price</span> <span style="color:var(--text-muted);font-weight:400;" data-i18n="common.optional">optional</span></label>
                     <input type="number" id="lbEntryPrice" class="form-input" min="0" step="0.01" placeholder="0.00">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Documents <span style="color:var(--text-muted);font-weight:400;">optional</span></label>
+                    <label class="form-label"><span data-i18n="dashboard.logbook.documents">Documents</span> <span style="color:var(--text-muted);font-weight:400;" data-i18n="common.optional">optional</span></label>
                     <input type="file" id="lbEntryFiles" class="form-input" multiple
                            accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
                            style="padding:0.4rem 0.75rem; cursor:pointer;">
@@ -1005,8 +1006,8 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-danger" id="lbEntryDeleteBtn" onclick="_lbEntryDelete()" style="display:none;"><i class="mdi mdi-delete"></i></button>
                 <div style="margin-left:auto; display:flex; gap:0.5rem;">
-                    <button type="button" class="btn btn-secondary" onclick="closeEntryModal()">Cancel</button>
-                    <button type="button" class="btn btn-primary" id="lbEntrySaveBtn" onclick="submitLogbookEntry()"><i class="mdi mdi-content-save"></i> Save</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeEntryModal()" data-i18n="common.cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="lbEntrySaveBtn" onclick="submitLogbookEntry()"><i class="mdi mdi-content-save"></i> <span data-i18n="common.save">Save</span></button>
                 </div>
             </div>
         </div>
@@ -1018,6 +1019,7 @@
 
     <!-- Custom Scripts -->
     <script src="js/config.js"></script>
+    <script src="js/i18n.js"></script>
     <script src="js/app-lock.js"></script>
     <script src="js/units.js"></script>
     <script src="js/ui-utils.js"></script>
@@ -1215,8 +1217,8 @@
                 <div style="display:flex;align-items:center;gap:0.6rem;">
                     <i class="mdi mdi-robot-excited-outline ai-copilot-header-icon" style="font-size:1.4rem;color:var(--accent-primary);"></i>
                     <div>
-                        <h2 class="modal-title">AI Fleet Copilot</h2>
-                        <div style="font-size:0.75rem;color:var(--text-muted);">Ask questions about your vehicles, alerts & telemetry</div>
+                        <h2 class="modal-title" data-i18n="dashboard.aiCopilot.title">AI Fleet Copilot</h2>
+                        <div style="font-size:0.75rem;color:var(--text-muted);" data-i18n="dashboard.aiCopilot.subtitle">Ask questions about your vehicles, alerts & telemetry</div>
                     </div>
                 </div>
                 <button type="button" class="modal-close" onclick="closeAiCopilotModal()" style="flex-shrink:0;"><i class="mdi mdi-close"></i></button>
@@ -1228,18 +1230,18 @@
                         <i class="mdi mdi-robot-excited"></i>
                     </div>
                     <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;padding:0.75rem 1rem;font-size:0.88rem;color:var(--text-primary);max-width:85%;line-height:1.5;">
-                        Hello! I'm your AI Fleet Copilot. How can I help you analyze your fleet telemetry today?
+                        <span data-i18n="dashboard.aiCopilot.greeting">Hello! I'm your AI Fleet Copilot. How can I help you analyze your fleet telemetry today?</span>
                         <div class="ai-chip-group" style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.75rem;">
-                            <button class="btn btn-secondary tbl-btn" onclick="sendAiCopilotChip('Which vehicles spent > 30 mins idling today?')" style="font-size:0.78rem;">🚚 Idling Summary</button>
-                            <button class="btn btn-secondary tbl-btn" onclick="sendAiCopilotChip('Show all speeding alerts from this week')" style="font-size:0.78rem;">⚠️ Speeding Alerts</button>
-                            <button class="btn btn-secondary tbl-btn" onclick="sendAiCopilotChip('List active drivers and vehicle assignments')" style="font-size:0.78rem;">👤 Drivers & Vehicles</button>
+                            <button class="btn btn-secondary tbl-btn" onclick="sendAiCopilotChip('Which vehicles spent > 30 mins idling today?')" style="font-size:0.78rem;" data-i18n="dashboard.aiCopilot.chipIdling">🚚 Idling Summary</button>
+                            <button class="btn btn-secondary tbl-btn" onclick="sendAiCopilotChip('Show all speeding alerts from this week')" style="font-size:0.78rem;" data-i18n="dashboard.aiCopilot.chipSpeeding">⚠️ Speeding Alerts</button>
+                            <button class="btn btn-secondary tbl-btn" onclick="sendAiCopilotChip('List active drivers and vehicle assignments')" style="font-size:0.78rem;" data-i18n="dashboard.aiCopilot.chipDrivers">👤 Drivers & Vehicles</button>
                         </div>
                     </div>
                 </div>
             </div>
 
             <div style="padding:0.85rem 1rem;border-top:1px solid var(--border-color);background:var(--bg-card);display:flex;gap:0.5rem;align-items:flex-end;">
-                <textarea id="aiCopilotInput" class="form-input" rows="1" placeholder="Ask a question about your fleet..." oninput="autoResizeAiCopilotInput(this)" onkeydown="onAiCopilotInputKeyDown(event)" style="font-size:0.88rem;resize:none;overflow-y:hidden;line-height:1.4;max-height:140px;min-height:38px;padding:0.45rem 0.75rem;flex:1;"></textarea>
+                <textarea id="aiCopilotInput" class="form-input" rows="1" placeholder="Ask a question about your fleet..." data-i18n-placeholder="dashboard.aiCopilot.inputPlaceholder" oninput="autoResizeAiCopilotInput(this)" onkeydown="onAiCopilotInputKeyDown(event)" style="font-size:0.88rem;resize:none;overflow-y:hidden;line-height:1.4;max-height:140px;min-height:38px;padding:0.45rem 0.75rem;flex:1;"></textarea>
                 <button class="btn btn-primary" id="aiCopilotSendBtn" onclick="sendAiCopilotMessage()" style="padding:0.55rem 1rem;height:38px;flex-shrink:0;"><i class="mdi mdi-send"></i></button>
             </div>
         </div>

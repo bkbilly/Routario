@@ -65,6 +65,8 @@ class IdlingAlert(BaseAlert):
                 "type":           AlertType.IDLING,
                 "severity":       Severity.INFO,
                 "message":        f"Idle Alert: Vehicle idling for {int(elapsed_minutes)} min.",
+                "message_key":    "backend.alerts.messages.idling",
+                "message_params": {"minutes": int(elapsed_minutes)},
                 "alert_metadata": {"config_key": "idle_timeout_minutes"},
             }
         return None

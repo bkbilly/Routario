@@ -164,6 +164,8 @@ class MaintenanceAlert(BaseAlert):
                     "type":           AlertType.MAINTENANCE,
                     "severity":       Severity.WARNING,
                     "message":        f"Maintenance: {label} is due now! (at {int(due_km)} km)",
+                    "message_key":    "backend.alerts.messages.maintenance_km_due",
+                    "message_params": {"label": label, "due_km": int(due_km)},
                     "alert_metadata": {
                         "maintenance_type": mtype,
                         "due_km":           int(due_km),
@@ -178,6 +180,8 @@ class MaintenanceAlert(BaseAlert):
                     "type":           AlertType.MAINTENANCE,
                     "severity":       Severity.INFO,
                     "message":        f"Maintenance: {label} due in {int(remaining)} km (at {int(due_km)} km).",
+                    "message_key":    "backend.alerts.messages.maintenance_km_soon",
+                    "message_params": {"label": label, "remaining": int(remaining), "due_km": int(due_km)},
                     "alert_metadata": {
                         "maintenance_type": mtype,
                         "due_km":           int(due_km),
@@ -233,6 +237,8 @@ class MaintenanceAlert(BaseAlert):
                     "type":     AlertType.MAINTENANCE,
                     "severity": Severity.WARNING,
                     "message":  f"Maintenance: {label} is due today! (scheduled {due_str})",
+                    "message_key": "backend.alerts.messages.maintenance_date_due",
+                    "message_params": {"label": label, "due_date": due_str},
                     "alert_metadata": {
                         "maintenance_type": mtype,
                         "due_date":         due_str,
@@ -246,6 +252,8 @@ class MaintenanceAlert(BaseAlert):
                     "type":     AlertType.MAINTENANCE,
                     "severity": Severity.INFO,
                     "message":  f"Maintenance: {label} due in {days_remaining} day(s) (on {due_str}).",
+                    "message_key": "backend.alerts.messages.maintenance_date_soon",
+                    "message_params": {"label": label, "days": days_remaining, "due_date": due_str},
                     "alert_metadata": {
                         "maintenance_type": mtype,
                         "due_date":         due_str,

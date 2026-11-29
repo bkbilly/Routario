@@ -132,6 +132,7 @@ class PushNotificationService:
         alert_id: Optional[int] = None,
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
+        title_override: Optional[str] = None,
     ) -> tuple[bool, Optional[str]]:
         if not self._enabled:
             return False, "Push notifications disabled: VAPID keys not configured on server"
@@ -153,6 +154,7 @@ class PushNotificationService:
                 badge=badge,
                 user_id=user_id,
                 db_service=db_service,
+                title_override=title_override,
                 latitude=latitude,
                 longitude=longitude,
                 sub_id=sub_id,

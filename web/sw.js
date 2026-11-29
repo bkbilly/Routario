@@ -23,6 +23,7 @@ const STATIC_ASSETS = [
   '/css/device-management.css',
   '/css/user-settings.css',
   '/js/config.js',
+  '/js/i18n.js',
   '/js/ui-utils.js',
   '/js/dashboard-state.js',
   '/js/dashboard.js',

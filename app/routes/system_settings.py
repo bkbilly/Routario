@@ -94,10 +94,13 @@ async def get_system_settings(
     except Exception as e:
         logger.warning("Could not read system_settings table: %s", e)
 
+    from core.i18n import t
+    user_lang = getattr(current_user, "language", "en") or "en"
     categories: Dict[str, List[Dict[str, Any]]] = {}
 
     for key, meta in SYSTEM_SETTINGS_METADATA.items():
         cat = meta.get("category", "General")
+        cat_label = t(f"backend.systemSettings.categories.{cat}", lang=user_lang, default=cat)
         is_secret = meta.get("secret", False)
         is_readonly = meta.get("readonly", False)
 
@@ -112,10 +115,11 @@ async def get_system_settings(
 
         item = {
             "key": key,
-            "label": meta.get("label", key),
+            "label": t(f"backend.systemSettings.fields.{key}.label", lang=user_lang, default=meta.get("label", key)),
             "type": meta.get("type", "str"),
             "category": cat,
-            "description": meta.get("description", ""),
+            "category_label": cat_label,
+            "description": t(f"backend.systemSettings.fields.{key}.description", lang=user_lang, default=meta.get("description", "")),
             "secret": is_secret,
             "readonly": is_readonly,
             "value": display_val,

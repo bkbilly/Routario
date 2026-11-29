@@ -638,45 +638,46 @@
             drawer.id = 'alertsModal';
             document.body.appendChild(drawer);
         }
+        const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
         drawer.innerHTML = `
             <div class="modal-content alerts-drawer-panel">
                 <div class="modal-header alerts-modal-header">
                     <div style="display:flex; align-items:center; gap:0.6rem;">
                         <i class="mdi mdi-bell-outline" style="font-size:1.25rem; color:var(--accent-primary);"></i>
-                        <h2 class="modal-title">Alerts</h2>
+                        <h2 class="modal-title" data-i18n="alerts.title">${_tr('alerts.title', 'Alerts')}</h2>
                     </div>
                     <div class="alerts-modal-actions">
-                        <button type="button" class="alerts-clear-btn" id="alertClearAllBtn" title="Mark all alerts as read">
-                            <i class="mdi mdi-broom"></i> Clear All
+                        <button type="button" class="alerts-clear-btn" id="alertClearAllBtn" title="${_tr('alerts.markAllRead', 'Mark all alerts as read')}" data-i18n-title="alerts.markAllRead">
+                            <i class="mdi mdi-broom"></i> <span data-i18n="alerts.clearAll">${_tr('alerts.clearAll', 'Clear All')}</span>
                         </button>
-                        <button type="button" class="alerts-drawer-close-btn" id="alertsDrawerCloseBtn" title="Close">
+                        <button type="button" class="alerts-drawer-close-btn" id="alertsDrawerCloseBtn" title="${_tr('common.close', 'Close')}" data-i18n-title="common.close">
                             <i class="mdi mdi-close"></i>
                         </button>
                     </div>
                 </div>
                 <div class="alerts-tabs" role="tablist">
                     <button type="button" class="alerts-tab active" id="alertsTabUnread" role="tab" aria-selected="true">
-                        <span>Unread</span>
+                        <span data-i18n="alerts.unread">${_tr('alerts.unread', 'Unread')}</span>
                         <span class="alerts-tab-count" id="alertsTabUnreadCount">0</span>
                     </button>
                     <button type="button" class="alerts-tab" id="alertsTabHistory" role="tab" aria-selected="false">
                         <i class="mdi mdi-history"></i>
-                        <span>History</span>
+                        <span data-i18n="alerts.history">${_tr('alerts.history', 'History')}</span>
                     </button>
                 </div>
                 <div class="alerts-filters">
                     <div class="alerts-search-wrap">
                         <i class="mdi mdi-magnify"></i>
-                        <input type="text" id="alertsSearchInput" class="alerts-search-input" placeholder="Filter by vehicle, type, or message...">
-                        <button type="button" id="alertsSearchClearBtn" class="alerts-search-clear" title="Clear search" style="display:none;">
+                        <input type="text" id="alertsSearchInput" class="alerts-search-input" placeholder="${_tr('alerts.searchPlaceholder', 'Filter by vehicle, type, or message...')}" data-i18n-placeholder="alerts.searchPlaceholder">
+                        <button type="button" id="alertsSearchClearBtn" class="alerts-search-clear" title="${_tr('alerts.clearSearch', 'Clear search')}" data-i18n-title="alerts.clearSearch" style="display:none;">
                             <i class="mdi mdi-close-circle"></i>
                         </button>
                     </div>
                     <div class="alerts-severity-pills" id="alertsSeverityPills">
-                        <button type="button" class="alerts-sev-pill active" data-severity="all">All</button>
-                        <button type="button" class="alerts-sev-pill sev-critical" data-severity="critical">Critical</button>
-                        <button type="button" class="alerts-sev-pill sev-warning" data-severity="warning">Warning</button>
-                        <button type="button" class="alerts-sev-pill sev-info" data-severity="info">Info</button>
+                        <button type="button" class="alerts-sev-pill active" data-severity="all" data-i18n="common.all">${_tr('common.all', 'All')}</button>
+                        <button type="button" class="alerts-sev-pill sev-critical" data-severity="critical" data-i18n="alerts.severity.critical">${_tr('alerts.severity.critical', 'Critical')}</button>
+                        <button type="button" class="alerts-sev-pill sev-warning" data-severity="warning" data-i18n="alerts.severity.warning">${_tr('alerts.severity.warning', 'Warning')}</button>
+                        <button type="button" class="alerts-sev-pill sev-info" data-severity="info" data-i18n="alerts.severity.info">${_tr('alerts.severity.info', 'Info')}</button>
                     </div>
                 </div>
                 <div class="alerts-drawer-body">
@@ -686,7 +687,7 @@
                     <div id="alertsHistorySection" style="display:none;">
                         <div class="alerts-list" id="alertsHistoryList"></div>
                         <div id="alertsHistoryLoadMore" style="display:none; text-align:center; padding-top:0.75rem;">
-                            <button type="button" class="alerts-clear-btn" id="alertsHistoryLoadMoreBtn">Load More</button>
+                            <button type="button" class="alerts-clear-btn" id="alertsHistoryLoadMoreBtn" data-i18n="alerts.loadMore">${_tr('alerts.loadMore', 'Load More')}</button>
                         </div>
                     </div>
                 </div>
@@ -873,7 +874,7 @@
                 return true;
             });
             if (filtered.length === 0) {
-                list.innerHTML = '<div style="text-align:center; padding:2rem 1rem; color:var(--text-muted); font-size:0.875rem;">No alerts match the current filter.</div>';
+                list.innerHTML = `<div style="text-align:center; padding:2rem 1rem; color:var(--text-muted); font-size:0.875rem;">${_tr('alerts.noMatch', 'No alerts match the current filter.')}</div>`;
                 return;
             }
             filtered.forEach(a => list.appendChild(_buildAlertItem(a)));
@@ -947,7 +948,7 @@
         }
 
         async function clearAllAlerts() {
-            if (!alertsData.length || !confirm('Mark all alerts as read?')) return;
+            if (!alertsData.length || !confirm(_tr('alerts.confirmMarkAllRead', 'Mark all alerts as read?'))) return;
             if (typeof handleAlertsClearedLocally === 'function') handleAlertsClearedLocally(true);
             try {
                 await apiFetch(`${API_BASE}/alerts/read-all`, { method: 'POST' });

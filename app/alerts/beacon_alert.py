@@ -141,6 +141,8 @@ class BeaconAlert(BaseAlert):
             "type":     AlertType.UNAUTHORIZED_DRIVER,
             "severity": Severity.WARNING,
             "message":  message,
+            "message_key": "backend.alerts.messages.beacon_specific" if beacon_id else "backend.alerts.messages.beacon_any",
+            "message_params": {"beacon": beacon_id or "", "timeout": timeout_seconds},
             "alert_metadata": {
                 "config_key":              "beacon_driver_id",
                 "expected_beacon_id":      beacon_id or "(any)",

@@ -1674,11 +1674,12 @@ function _setReportLoading(isLoading) {
     const graphCard = document.getElementById('sensorGraphCard');
     const pagination = document.getElementById('reportPagination');
 
+    const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
     if (btn) {
         btn.disabled = isLoading;
         btn.innerHTML = isLoading
-            ? '<i class="mdi mdi-loading mdi-spin"></i> Generating'
-            : '<i class="mdi mdi-chart-bar"></i> Generate';
+            ? `<i class="mdi mdi-loading mdi-spin"></i> <span data-i18n="reports.generating">${_tr('reports.generating', 'Generating')}</span>`
+            : `<i class="mdi mdi-chart-bar"></i> <span data-i18n="reports.generate">${_tr('reports.generate', 'Generate')}</span>`;
     }
     const truncBanner = document.getElementById('reportTruncationBanner');
     if (truncBanner) truncBanner.style.display = 'none';
@@ -1688,10 +1689,10 @@ function _setReportLoading(isLoading) {
         if (pagination) pagination.style.display = 'none';
         summary.style.display = 'none';
         exportWrap.style.display = 'none';
-        noData.innerHTML = '<i class="mdi mdi-loading mdi-spin"></i> Generating report...';
+        noData.innerHTML = `<i class="mdi mdi-loading mdi-spin"></i> ${_tr('reports.generatingReport', 'Generating report...')}`;
         noData.style.display = '';
     } else {
-        noData.textContent = 'No data found for the selected period.';
+        noData.textContent = _tr('reports.noData', 'No data found for the selected period.');
     }
 }
 
@@ -3577,20 +3578,23 @@ function _renderScheduleList(list = _schedules) {
         return typeof av === 'number' ? (av - bv) * dir : String(av).localeCompare(String(bv)) * dir;
     });
 
+    const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
     head.innerHTML = `<tr>
-        ${_schedTh('name',      'Name')}
-        ${_schedTh('type',      'Type')}
-        ${_schedTh('frequency', 'Frequency')}
-        ${_schedTh('next_run',  'Next Run')}
-        ${_schedTh('runs',      'Runs')}
-        ${_schedTh('status',    'Status')}
-        <th>Actions</th>
+        ${_schedTh('name',      _tr('common.name', 'Name'))}
+        ${_schedTh('type',      _tr('dashboard.geofence.type', 'Type'))}
+        ${_schedTh('frequency', _tr('reports.schedules.frequency', 'Frequency'))}
+        ${_schedTh('next_run',  _tr('reports.schedules.nextRun', 'Next Run'))}
+        ${_schedTh('runs',      _tr('reports.schedules.runs', 'Runs'))}
+        ${_schedTh('status',    _tr('common.status', 'Status'))}
+        <th>${_tr('common.actions', 'Actions')}</th>
     </tr>`;
 
     if (!sorted.length) {
         tbody.innerHTML = '';
         const q = (document.getElementById('schedSearch')?.value || '').trim();
-        noData.textContent = q ? 'No schedules match your search.' : 'No schedules yet. Use the gear menu to create one.';
+        noData.textContent = q
+            ? _tr('reports.schedules.noMatch', 'No schedules match your search.')
+            : _tr('reports.schedules.noData', 'No schedules yet. Use the gear menu to create one.');
         noData.style.display = '';
         return;
     }
@@ -3598,8 +3602,8 @@ function _renderScheduleList(list = _schedules) {
 
     tbody.innerHTML = sorted.map(s => {
         const badge   = s.is_active
-            ? '<span class="sched-badge sched-badge-active">Active</span>'
-            : '<span class="sched-badge sched-badge-inactive">Paused</span>';
+            ? `<span class="sched-badge sched-badge-active">${_tr('reports.schedules.active', 'Active')}</span>`
+            : `<span class="sched-badge sched-badge-inactive">${_tr('reports.schedules.paused', 'Paused')}</span>`;
         const typeStr = _reportLabel(s.report_type);
         const next    = s.next_run ? _fmtDatetimeSplit(s.next_run) : '—';
         const runs    = `${s.run_count} / ${s.keep_runs}`;

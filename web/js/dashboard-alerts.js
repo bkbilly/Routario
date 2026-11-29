@@ -41,7 +41,8 @@ function _placeAlertHighlight(lat, lng, alertObj, iconHtml, title) {
     if (device) rows.push(`<span class="vp-label">Device</span><span class="vp-value">${(VEHICLE_ICONS[device.vehicle_type] || VEHICLE_ICONS['other']).emoji} ${device.name}</span>`);
     rows.push(`<span class="vp-label">Time</span><span class="vp-value vp-mono">${datePart}<br>${timePart}</span>`);
     if (meta?.rule_condition) rows.push(`<span class="vp-label">Condition</span><span class="vp-value vp-mono">${meta.rule_condition}</span>`);
-    if (alertObj.address)     rows.push(`<span class="vp-label">Address</span><span class="vp-value">${alertObj.address}</span>`);
+    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
+    if (alertObj.address)     rows.push(`<span class="vp-label">${_tr('common.address', null, 'Address')}</span><span class="vp-value">${alertObj.address}</span>`);
 
     alertHighlightMarker.bindPopup(`
         <div class="vp-popup" style="min-width:180px;">
@@ -131,6 +132,7 @@ function applyDeviceAlertHighlights(alertsList = window.loadedAlerts || []) {
         });
     }
 
+    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
     document.querySelectorAll('.device-card').forEach(card => {
         const deviceId = parseInt(card.id.replace('device-card-', ''), 10);
         const count    = alertCountByDevice[deviceId] || 0;
@@ -140,8 +142,9 @@ function applyDeviceAlertHighlights(alertsList = window.loadedAlerts || []) {
         if (count > 0 && infoEl) {
             const row = existing || document.createElement('div');
             row.className = 'device-info-row device-alert-row';
-            row.innerHTML = `<span class="info-label">Alerts</span>
-                <span class="info-value device-alert-count">${count > 99 ? '99+' : count} unread</span>`;
+            const countText = count > 99 ? '99+' : String(count);
+            row.innerHTML = `<span class="info-label" data-i18n="alerts.title">${_tr('alerts.title', null, 'Alerts')}</span>
+                <span class="info-value device-alert-count">${_tr('alerts.unreadCount', { count: countText }, `${countText} unread`)}</span>`;
             if (!existing) infoEl.appendChild(row);
         } else if (existing) {
             existing.remove();
