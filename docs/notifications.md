@@ -231,6 +231,15 @@ Generate a VAPID key pair and configure them in your environment — see [Config
 
 ---
 
+## VoIP / SIP Phone Call Alerts
+
+For critical alerts, Routario can place automated SIP voice calls and speak the alert message using Text-to-Speech (gTTS, eSpeak, or Gemini TTS).
+
+- Configure your SIP server and TTS engine in **User Settings → System Settings** (or via `VOIP_*` environment variables).
+- Enable **Voice Call** per alert rule in Device Management, and set each recipient's phone number on their user profile.
+
+---
+
 ## Adding Custom Notification Channels
 
 See [Extending Routario → Adding a Notification Channel](extending.md#adding-a-notification-channel).

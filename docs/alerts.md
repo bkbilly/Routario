@@ -37,6 +37,21 @@ Fires when a vehicle exceeds the actual posted speed limit of the road it is on,
 
 ---
 
+### 🚗 Vehicle Proximity Alert
+
+Fires when this vehicle comes within or moves farther than a configured distance from another vehicle in your fleet.
+
+| Parameter | Default | Description |
+|---|---|---|
+| Target Vehicle | — | The other vehicle to measure distance against. |
+| Trigger On | `both` | Fire when the vehicle **Comes Close (`enter`)**, **Moves Away (`exit`)**, or **Both**. |
+| Distance Threshold (m) | `500` | Distance threshold in meters (`10` – `100000`). |
+| Activation Duration (s) | `0` | How long the condition must persist before triggering. Set to `0` to alert immediately. |
+
+State is tracked independently per target vehicle so multiple proximity rules can monitor different vehicles on the same device.
+
+---
+
 ### 📍 Geofence Alert
 
 Fires when a vehicle enters or exits a drawn geofence area (polygon or circle).
@@ -62,13 +77,15 @@ Fires when a device reports an SOS/panic event triggered by the hardware SOS but
 
 ### 🪫 Low Battery Alert
 
-Fires when the configured voltage sensor drops below a threshold.
+Fires when the configured voltage sensor or EV State of Charge (`%`) drops below a threshold.
 
 | Parameter | Default | Description |
 |---|---|---|
-| Battery Type | `lead_acid` | Preset threshold helper: Lead Acid, AGM, or Lithium (LiFePO4). |
-| Voltage Threshold (V) | `12.2` | Alert fires below this voltage. The preset can be adjusted manually. |
+| Battery Type | `lead_acid` | Preset threshold helper: Lead Acid, AGM, Lithium (LiFePO4), or EV Battery (`%`). |
+| Voltage Threshold (V) | `12.2` | Alert fires below this voltage (for voltage-based battery types). |
 | Voltage Sensor | `external_voltage` | Sensor key to read from position data, for example `external_voltage` or `battery_voltage`. |
+| State of Charge Threshold (%) | `20` | Alert fires below this percentage when Battery Type is **EV Battery (`%`)**. |
+| SoC Sensor | `soc` | Sensor key for EV state of charge (falls back to `state_of_charge`, `battery_level_percent`, or `battery_level` when using `soc`). |
 
 Values reported in millivolts are normalized to volts automatically.
 
@@ -206,7 +223,7 @@ Alert rules are configured per device in **Device Management**:
 | Severity | Colour | Typical Use |
 |---|---|---|
 | `critical` | 🔴 Red | SOS, power cut, device tamper |
-| `warning` | 🟡 Amber | Speeding, geofence, towing, low battery, maintenance due, unauthorized driver |
+| `warning` | 🟡 Amber | Speeding, geofence, proximity, towing, low battery, maintenance due, unauthorized driver |
 | `info` | 🔵 Blue | Ignition on/off, device online/offline, maintenance approaching |
 
 ---

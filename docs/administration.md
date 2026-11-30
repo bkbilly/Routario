@@ -146,6 +146,8 @@ Available key scopes:
 
 API keys are shown only once when created. Stored keys are hashed, can be expired, and can be revoked.
 
+API keys (`Authorization: Bearer rt_...`) can also be used to authenticate external AI assistants against Routario's **MCP (`/mcp`)** Streamable HTTP endpoint.
+
 ---
 
 ## Single Sign-On
@@ -311,3 +313,47 @@ Navigate to **User Settings → System Settings → Offline Map Layers**:
 - **Enable / Disable** — Toggle which offline layers appear in the dashboard Leaflet layer picker.
 - **Set Default** — Select the default base layer loaded when opening the map.
 - **Live Preview** — Test and inspect tiles in an interactive preview modal before enabling.
+
+---
+
+## Plugin System & Store
+
+Super admins can extend Routario from **Management → Plugins**:
+
+- **Plugin repositories** — browse and install plugins from configured repositories.
+- **ZIP upload** — upload custom `.zip` plugin packages directly from the settings menu.
+- **Lifecycle control** — enable, disable, or uninstall plugins (with dependency/usage checks for linked devices, alerts, or reports).
+
+---
+
+## SIM Card & IoT Management
+
+Manage cellular SIM cards assigned to GPS trackers under **Management → SIM Cards**:
+
+- **Inventory** — track ICCID, MSISDN, assigned vehicle, and active status.
+- **Carrier sync** — connect **1NCE**, **Things Mobile**, or **IoTSIM.gr** credentials to fetch live data usage and SIM status.
+
+---
+
+## In-App System Updates
+
+Super admins can check for new releases, inspect version status, and trigger platform updates directly from **User Settings → System**.
+
+---
+
+## MCP Server (`/mcp`)
+
+Routario exposes a Streamable HTTP **Model Context Protocol (MCP)** endpoint at `/mcp` (JSON-RPC 2.0) authenticated with any scoped `rt_...` API key or JWT Bearer token:
+
+```json
+{
+  "mcpServers": {
+    "routario": {
+      "url": "https://your-routario-server/mcp",
+      "headers": {
+        "Authorization": "Bearer rt_your_api_key_here"
+      }
+    }
+  }
+}
+```

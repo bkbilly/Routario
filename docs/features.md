@@ -13,6 +13,8 @@ The main dashboard provides a real-time bird's-eye view of your entire fleet:
 - **Multiple tile layers** — switch between OpenStreetMap, dark, satellite, hybrid, and ESRI imagery.
 - **Offline map tile server** — host your own offline raster and vector maps (.mbtiles, .pmtiles, .gpkg, .zip) for 100% air-gapped tracking with zero external service dependencies.
 - **Jump to device** — clicking a device on the sidebar or map flies the view to its current position.
+- **Map context menu & ruler** — right-click (or long-press on mobile) anywhere on the map to measure distances with the interactive **Map Ruler**, **Find Nearest Vehicle**, **Zoom to All Vehicles**, copy coordinates, or open the location in Google Maps / Street View.
+- **Mobile one-handed zoom** — double-tap and drag down/up on touch devices to zoom smoothly, just like Google Maps.
 
 ---
 
@@ -29,7 +31,8 @@ The main dashboard provides a real-time bird's-eye view of your entire fleet:
 
 ## Device Management
 
-- **Add / edit / delete devices** — configure name, IMEI, license plate, protocol, icon colour, and per-device alerts from a single modal.
+- **Add / edit / delete devices** — configure name, IMEI, license plate, protocol, vehicle icon, powertrain type (**Fuel**, **Electric (EV)**, **Hybrid**), and per-device alerts from a single modal.
+- **Driver check-in tokens** — generate, rotate, or revoke per-vehicle `web+routario://checkin/...` QR/NFC tokens.
 - **Odometer tracking** — cumulative distance is calculated from GPS data and shown per device.
 - **Device commands** — send predefined or custom commands to supported devices (reboot, set interval, set output, request position, etc.) and track delivery status: `pending` → `sent` → `acked`.
 - **Raw data viewer** — inspect every position record with full sensor payloads for diagnostics.
@@ -55,7 +58,8 @@ Routario evaluates alert rules continuously as positions arrive. Supported alert
 - **Geofence** — enter/exit events for polygons and circles
 - **Ignition** — on/off events from the device
 - **SOS** — hardware panic button trigger
-- **Low battery** — voltage threshold with battery chemistry presets
+- **Low battery** — voltage threshold with battery chemistry presets or EV State of Charge (`%`) monitoring
+- **Vehicle proximity** — alerts when a vehicle comes close to or moves away from another vehicle for a configurable duration
 - **Idling** — engine running but vehicle stationary
 - **Towing / Shock** — hardware sensor trigger
 - **Maintenance Due** — odometer- or date-based service intervals with advance warnings
@@ -87,6 +91,7 @@ Routario ships as a full PWA, installable on any device directly from the browse
 - **Offline support** — the shell and static assets are cached so the app loads even with an intermittent connection.
 - **Browser push notifications** — receive alert notifications even when the tab is in the background, powered by the Web Push API and VAPID keys.
 - **App shortcuts** — jump directly to the Dashboard or Device Management from the home screen icon's long-press menu.
+- **Protocol handler (`web+routario://`)** — scanning a vehicle check-in QR code or tapping an NFC tag launches the installed PWA directly without exposing your server URL.
 
 !!! tip "Best experience"
     Install Routario as a PWA for native-style push notifications that arrive even when the browser is closed.
@@ -102,8 +107,8 @@ The dashboard maintains a persistent WebSocket connection. Whenever a device sen
 ## Driver Management
 
 - **Driver profiles** — create drivers with name, contact details, and notes.
-- **Vehicle assignment** — assign a driver to a vehicle; position history stores the assigned driver at each point.
-- **Trip attribution** — history and reports link trips to the stored driver attribution. When a driver changes during a trip, the trip report uses the final stored trip driver.
+- **Vehicle assignment & QR/NFC check-in** — assign drivers manually, via auto-assignment rules, or by scanning a vehicle's `web+routario://checkin/...` QR code or NFC tag (managed from **Management → Drivers → ⚙ → Check-In QR / NFC** or the device modal).
+- **Eco-driving & trip attribution** — history and reports link trips to the stored driver attribution with 0–100 eco scores and harsh acceleration/braking/cornering tracking.
 
 ---
 
@@ -188,8 +193,28 @@ Users can create support tickets from the management area when they need help wi
 Per-vehicle records across three tabs:
 
 - **Service entries** — log repairs, tyre changes, inspections, and any other work with date, odometer reading, cost, description, and file attachments (invoices, photos).
-- **Fuel fill-ups** — record each refuel with litres, cost, and odometer to track consumption over time.
+- **Fuel & EV charging logs** — adapts automatically to each vehicle's powertrain (**Fuel** in `L` and `L/100km`, **Electric (EV)** in `kWh` and `kWh/100km`, or **Hybrid** with both fuel and charging entries).
 - **Maintenance intervals** — define service schedules by distance (km) or time (days); completed services automatically advance the next due date and odometer target.
+
+---
+
+## AI Copilot & MCP Server
+
+- **AI Fleet Copilot** — ask natural-language questions about live vehicle status, trips, alerts, and fleet costs from the dashboard.
+- **MCP Server (`/mcp`)** — Streamable HTTP Model Context Protocol endpoint (JSON-RPC 2.0) authenticated via `rt_...` API keys or JWT tokens, allowing external AI assistants (Claude, ChatGPT, IDE agents) to query vehicles, trips, alerts, geofences, fuel/EV logs, drivers, and reports.
+
+---
+
+## SIM Card & IoT Management
+
+- **SIM inventory** — track ICCID, MSISDN, status, and vehicle assignment per SIM card.
+- **Provider integrations** — built-in sync with **1NCE**, **Things Mobile**, and **IoTSIM.gr** for live data usage and connectivity status.
+
+---
+
+## Plugin System & Store
+
+- **Extensible architecture** — install, enable, disable, or remove custom protocols, alerts, reports, and integrations from configured plugin repositories or `.zip` uploads.
 
 ---
 

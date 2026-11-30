@@ -170,3 +170,33 @@ npx web-push generate-vapid-keys
 | `ENABLE_NOTIFICATIONS` | `true` | Enable external alert notifications |
 | `ENABLE_COMMAND_QUEUE` | `true` | Enable device command queuing and delivery |
 | `OFFLINE_CHECK_INTERVAL_SECONDS` | `300` | How often to check for offline devices (seconds) |
+
+---
+
+## AI Copilot & LLM
+
+Can be configured via environment variables or **User Settings → System Settings**:
+
+| Variable | Default | Description |
+|---|---|---|
+| `LLM_ENABLED` | `false` | Enable the AI Copilot and LLM report generation |
+| `LLM_ACTIVE_PROVIDER` | `gemini` | Active LLM provider |
+| `LLM_GEMINI_API_KEY` | — | Gemini API key |
+| `LLM_GEMINI_MODEL` | `gemini-2.5-flash-lite` | Model name for AI Copilot queries |
+| `LLM_TEMPERATURE` | `0.2` | Sampling temperature |
+
+---
+
+## VoIP & SIP Voice Calls
+
+Can be configured via environment variables or **User Settings → System Settings**:
+
+| Variable | Default | Description |
+|---|---|---|
+| `VOIP_ENABLED` | `false` | Enable automated SIP voice call alerts |
+| `VOIP_SERVER` | — | SIP PBX host or IP |
+| `VOIP_PORT` | `5060` | SIP signaling port |
+| `VOIP_USERNAME` | — | SIP account username |
+| `VOIP_PASSWORD` | — | SIP account password |
+| `VOIP_FROM_EXTENSION` | — | Outbound caller ID / extension (optional) |
+| `VOIP_TTS_ENGINE` | `gtts` | Text-to-Speech engine (`gtts`, `espeak`, `gemini`) |
