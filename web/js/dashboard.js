@@ -63,6 +63,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (typeof handlePendingAlertFromUrl === 'function') {
         handlePendingAlertFromUrl();
     }
+    if (typeof _handleProtocolCheckinFromUrl === 'function') {
+        _handleProtocolCheckinFromUrl();
+    }
     startPeriodicUpdate();
 
 
@@ -71,6 +74,89 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     initHeaderToolsResponsive();
 });
+
+async function _handleProtocolCheckinFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('checkin');
+    if (!raw) return;
+
+    params.delete('checkin');
+    const qs = params.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${qs ? '?' + qs : ''}${window.location.hash}`);
+
+    await _submitDriverCheckin(raw);
+}
+
+async function _submitDriverCheckin(rawToken, driverId = null, action = 'toggle') {
+    try {
+        const body = { token: rawToken, action };
+        if (driverId != null) body.driver_id = driverId;
+        const res = await apiFetch(`${API_BASE}/drivers/checkin`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            if (typeof showAlert === 'function') showAlert(data.detail || 'Check-in failed', 'error', 4000);
+            return;
+        }
+        if (data.status === 'needs_driver') {
+            _openCheckinDriverPicker(rawToken, data);
+            return;
+        }
+        if (typeof loadDevices === 'function') {
+            loadDevices();
+        }
+        const msg = data.status === 'checked_out'
+            ? `Checked out from ${data.device_name}`
+            : `Checked in to ${data.device_name} (${data.driver_name})`;
+        if (typeof showAlert === 'function') showAlert(msg, 'success', 4000);
+    } catch (err) {
+        if (typeof showAlert === 'function') showAlert(err.message || 'Check-in failed', 'error', 4000);
+    }
+}
+
+function _openCheckinDriverPicker(rawToken, data) {
+    document.getElementById('protocolCheckinPickerModal')?.remove();
+    const modal = document.createElement('div');
+    modal.id = 'protocolCheckinPickerModal';
+    modal.className = 'modal active';
+    modal.style.zIndex = '3000';
+    const options = (data.drivers || [])
+        .map(d => `<option value="${d.id}"${d.id === data.current_driver_id ? ' selected' : ''}>${_esc(d.name)}</option>`)
+        .join('');
+    modal.innerHTML = `
+        <div class="modal-content" style="max-width:380px;">
+            <div class="modal-header">
+                <h2 class="modal-title"><i class="mdi mdi-qrcode-scan"></i> Vehicle Check-In</h2>
+                <button type="button" class="modal-close" onclick="this.closest('.modal').remove()"><i class="mdi mdi-close"></i></button>
+            </div>
+            <div style="padding:1rem 1.25rem;display:flex;flex-direction:column;gap:0.75rem;">
+                <div style="font-size:0.9rem;color:var(--text-secondary);">
+                    Select driver for <strong>${_esc(data.device_name || 'Vehicle')}</strong>:
+                </div>
+                <select id="protocolCheckinDriverSelect" class="form-input">
+                    ${options}
+                </select>
+            </div>
+            <div class="modal-footer" style="display:flex;gap:0.5rem;justify-content:flex-end;">
+                ${data.current_driver_id ? `<button type="button" class="btn btn-secondary" id="protocolCheckinOutBtn">Check Out</button>` : ''}
+                <button type="button" class="btn btn-primary" id="protocolCheckinConfirmBtn">Check In</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    document.getElementById('protocolCheckinConfirmBtn')?.addEventListener('click', () => {
+        const dId = parseInt(document.getElementById('protocolCheckinDriverSelect').value, 10);
+        modal.remove();
+        if (dId) _submitDriverCheckin(rawToken, dId, 'checkin');
+    });
+    document.getElementById('protocolCheckinOutBtn')?.addEventListener('click', () => {
+        modal.remove();
+        _submitDriverCheckin(rawToken, data.current_driver_id, 'checkout');
+    });
+}
 
 function syncHeaderToolsPlacement() {
     const header = document.querySelector('.header');

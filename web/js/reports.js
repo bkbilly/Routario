@@ -3848,6 +3848,10 @@ async function toggleRuntimeLogDebugMode() {
     }
 }
 
+window.addEventListener('settingsnav:ready', () => {
+    _injectNavScheduleAction();
+});
+
 function _injectNavScheduleAction() {
     const el = document.getElementById('snAddAction');
     if (!el) return;

@@ -6114,3 +6114,154 @@ body.light-theme .cluster-pie-inner {
 .history-eco-pin.pin-speeding { background: linear-gradient(135deg, #a855f7, #7e22ce); }
 .history-eco-pin.pin-fatigue { background: linear-gradient(135deg, #dc2626, #7f1d1d); }
 
+/* ── Map Right-Click Context Menu & Ruler ───────────────────────────── */
+.map-context-menu {
+    position: fixed;
+    z-index: 2500;
+    min-width: 220px;
+    background: var(--bg-secondary, #1e293b);
+    color: var(--text-primary, #f1f5f9);
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    padding: 0.35rem;
+    font-size: 0.85rem;
+    backdrop-filter: blur(10px);
+}
+.map-context-coords {
+    padding: 0.4rem 0.65rem;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.75rem;
+    color: var(--text-muted, #94a3b8);
+    border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+    margin-bottom: 0.25rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+.map-context-coords:hover {
+    color: var(--text-primary, #f1f5f9);
+}
+.map-context-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border: none;
+    background: transparent;
+    color: var(--text-primary, #f1f5f9);
+    text-align: left;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.84rem;
+    transition: background 0.12s ease;
+}
+.map-context-item:hover {
+    background: var(--bg-hover, rgba(255, 255, 255, 0.08));
+}
+.map-context-item i {
+    font-size: 1.05rem;
+    color: var(--accent-primary, #3b82f6);
+    width: 18px;
+    text-align: center;
+}
+.map-context-item.danger i,
+.map-context-item.danger {
+    color: var(--accent-danger, #ef4444);
+}
+.map-context-sep {
+    height: 1px;
+    background: var(--border-color, rgba(255, 255, 255, 0.08));
+    margin: 0.25rem 0;
+}
+
+.map-ruler-hud {
+    position: fixed;
+    top: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2100;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.45rem 0.75rem;
+    background: var(--bg-secondary, #1e293b);
+    color: var(--text-primary, #f1f5f9);
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.14));
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    font-size: 0.85rem;
+    white-space: nowrap;
+    backdrop-filter: blur(10px);
+}
+.map-ruler-hud .ruler-total {
+    font-family: var(--font-mono, monospace);
+    font-weight: 700;
+    color: var(--accent-primary, #3b82f6);
+    margin-right: auto;
+}
+.map-ruler-hud button {
+    flex-shrink: 0;
+    border: none;
+    background: var(--bg-hover, rgba(255, 255, 255, 0.1));
+    color: var(--text-primary, #f1f5f9);
+    border-radius: 8px;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+.map-ruler-hud button:hover {
+    background: var(--accent-primary, #3b82f6);
+    color: #fff;
+}
+.map-ruler-hud button.ruler-clear:hover {
+    background: var(--accent-danger, #ef4444);
+}
+#map.ruler-active {
+    cursor: crosshair !important;
+}
+#map,
+.leaflet-container {
+    -webkit-tap-highlight-color: transparent;
+}
+.map-ruler-tooltip {
+    background: var(--bg-secondary, #1e293b) !important;
+    color: var(--text-primary, #f1f5f9) !important;
+    border: 1px solid var(--accent-primary, #3b82f6) !important;
+    border-radius: 6px !important;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.75rem !important;
+    font-weight: 600;
+    padding: 2px 6px !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3) !important;
+}
+.map-ruler-tooltip::before {
+    display: none !important;
+}
+@media (max-width: 640px) {
+    .map-ruler-hud {
+        top: 68px;
+        left: 12px;
+        right: 12px;
+        transform: none;
+        max-width: none;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+    }
+    .map-ruler-hud #mapRulerHint {
+        display: none;
+    }
+    .map-ruler-hud button {
+        padding: 0.38rem 0.7rem;
+    }
+    .map-context-item {
+        padding: 0.65rem 0.75rem;
+    }
+}
+

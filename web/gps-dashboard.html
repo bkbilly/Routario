@@ -847,12 +847,12 @@
             <div class="lb-tab-bar">
                 <div class="lb-tabs-scroll">
                     <button class="lb-tab active" id="lbTabEntries" onclick="switchLbTab('entries',this)"><i class="mdi mdi-clipboard-list"></i> <span data-i18n="dashboard.logbook.entries">Entries</span></button>
-                    <button class="lb-tab" id="lbTabFuel" onclick="switchLbTab('fuel',this)"><i class="mdi mdi-gas-station"></i> <span data-i18n="dashboard.logbook.fuel">Fuel</span></button>
+                    <button class="lb-tab" id="lbTabFuel" onclick="switchLbTab('fuel',this)"><i class="mdi mdi-gas-station" id="lbTabFuelIcon"></i> <span id="lbTabFuelLabel" data-i18n="dashboard.logbook.fuel">Fuel</span></button>
                     <button class="lb-tab" id="lbTabMaintenance" onclick="switchLbTab('maintenance',this)" style="display:none;"><i class="mdi mdi-wrench"></i> <span data-i18n="backend.alerts.types.maintenance">Maintenance</span></button>
                 </div>
                 <div class="lb-tab-actions">
                     <button id="lbToggleFormBtn" class="btn btn-primary" onclick="openEntryModal()"><i class="mdi mdi-plus"></i> <span data-i18n="dashboard.logbook.newEntry">New Entry</span></button>
-                    <button id="lbAddFuelBtn" class="btn btn-primary" onclick="openFuelLogModal()" style="display:none;"><i class="mdi mdi-plus"></i> <span data-i18n="dashboard.logbook.addFillUp">Add Fill-up</span></button>
+                    <button id="lbAddFuelBtn" class="btn btn-primary" onclick="openFuelLogModal()" style="display:none;"><i class="mdi mdi-plus"></i> <span id="lbAddFuelBtnLabel" data-i18n="dashboard.logbook.addFillUp">Add Fill-up</span></button>
                 </div>
             </div>
 
@@ -888,11 +888,11 @@
                             <thead>
                                 <tr>
                                     <th style="white-space:nowrap;" data-i18n="dashboard.logbook.date">Date</th>
-                                    <th style="text-align:right;" data-i18n="dashboard.logbook.litres">Litres</th>
+                                    <th style="text-align:right;" id="lbFuelAmountHeader" data-i18n="dashboard.logbook.litres">Litres</th>
                                     <th style="text-align:right;white-space:nowrap;" data-i18n="dashboard.logbook.tripDistance">Trip Distance</th>
-                                    <th style="text-align:right;white-space:nowrap;" data-i18n="dashboard.logbook.pricePerL">Price/L</th>
+                                    <th style="text-align:right;white-space:nowrap;" id="lbFuelPriceHeader" data-i18n="dashboard.logbook.pricePerL">Price/L</th>
                                     <th style="text-align:right;" data-i18n="dashboard.logbook.total">Total</th>
-                                    <th style="text-align:right;white-space:nowrap;">L/100km</th>
+                                    <th style="text-align:right;white-space:nowrap;" id="lbFuelConsHeader">L/100km</th>
                                     <th style="width:60px;"></th>
                                 </tr>
                             </thead>
@@ -929,13 +929,20 @@
             </div>
             <div style="padding:1.25rem 1.5rem; display:flex; flex-direction:column; gap:0.75rem; overflow-y:auto; flex:1;">
                 <input type="hidden" id="lbFuelLogId">
+                <div class="form-group" id="lbFuelTypeGroup" style="display:none;margin:0;">
+                    <label class="form-label" data-i18n="dashboard.logbook.entryType">Type</label>
+                    <select id="lbFuelEnergyType" class="form-input" onchange="_syncFuelModalLabels()">
+                        <option value="fuel">⛽ Fuel Fill-up</option>
+                        <option value="ev">⚡ EV Charge</option>
+                    </select>
+                </div>
                 <div class="form-group">
                     <label class="form-label" data-i18n="dashboard.logbook.dateRequired">Date *</label>
                     <input type="datetime-local" id="lbFuelDate" class="form-input">
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
                     <div class="form-group" style="margin:0;">
-                        <label class="form-label" data-i18n="dashboard.logbook.litresRequired">Litres *</label>
+                        <label class="form-label" id="lbFuelAmountLabel" data-i18n="dashboard.logbook.litresRequired">Litres *</label>
                         <input type="number" id="lbFuelLiters" class="form-input" placeholder="0.00" step="0.01" min="0" oninput="_calcFuelModalLive()">
                     </div>
                     <div class="form-group" style="margin:0;">

@@ -49,7 +49,8 @@ class LogbookReport(Report):
                 "default": "maintenance",
                 "options": [
                     {"value": "maintenance", "label": "Maintenance"},
-                    {"value": "fuel", "label": "Fuel"},
+                    {"value": "fuel", "label": "Fuel & Charging"},
+                    {"value": "charging", "label": "EV Charging"},
                 ],
             },
         ),
@@ -73,7 +74,7 @@ class LogbookReport(Report):
         end_date = normalize_utc(end_date)
 
         logbook_type = (options or {}).get("logbook_type") or "maintenance"
-        if logbook_type not in {"maintenance", "fuel"}:
+        if logbook_type not in {"maintenance", "fuel", "charging"}:
             logbook_type = "maintenance"
 
         device_map = await filtered_device_map(session, current_user, device_ids)
@@ -82,8 +83,8 @@ class LogbookReport(Report):
 
         rows: list[dict] = []
 
-        if logbook_type == "fuel":
-            fuel_result = await session.execute(
+        if logbook_type in ("fuel", "charging"):
+            fuel_query = (
                 select(FuelLog)
                 .where(
                     FuelLog.device_id.in_(device_map.keys()),
@@ -92,6 +93,9 @@ class LogbookReport(Report):
                 )
                 .order_by(FuelLog.date.asc())
             )
+            if logbook_type == "charging":
+                fuel_query = fuel_query.where(FuelLog.energy_type == "ev")
+            fuel_result = await session.execute(fuel_query)
             logs = fuel_result.scalars().all()
             calc_map: dict[int, tuple[float | None, float | None]] = {}
             prev_log_map: dict[int, FuelLog] = {}
@@ -122,17 +126,19 @@ class LogbookReport(Report):
                 device = device_map.get(log.device_id)
                 total_cost = (log.liters or 0) * (log.price_per_liter or 0) if log.price_per_liter is not None else None
                 dist_km, l_100 = calc_map.get(log.id, (None, None))
+                is_ev = getattr(log, "energy_type", "fuel") == "ev"
                 rows.append({
                     "vehicle": device.name if device else f"Vehicle {log.device_id}",
                     "license_plate": device.license_plate if device else None,
                     "date": log.date.isoformat() if log.date else None,
-                    "description": "Fuel fill-up",
+                    "description": "EV charge" if is_ev else "Fuel fill-up",
+                    "energy_type": "EV (kWh)" if is_ev else "Fuel (L)",
                     "odometer_km": log.odometer_km,
                     "distance_km": dist_km,
                     "liters": log.liters,
                     "price_per_liter": log.price_per_liter,
                     "cost": round_value(total_cost, 2) if total_cost is not None else None,
-                    "status": "Full tank" if log.full_tank else "Partial",
+                    "status": "Full charge" if (is_ev and log.full_tank) else ("Partial charge" if is_ev else ("Full tank" if log.full_tank else "Partial")),
                     "l_100km": l_100,
                     "notes": log.notes,
                 })
@@ -229,18 +235,28 @@ class LogbookReport(Report):
                         "documents": [],
                     })
 
-        total_fuel = sum(float(r["liters"] or 0) for r in rows)
+        total_fuel = sum(
+            float(r["liters"] or 0)
+            for r in rows
+            if r.get("energy_type") != "EV (kWh)"
+        )
+        total_kwh = sum(
+            float(r["liters"] or 0)
+            for r in rows
+            if r.get("energy_type") == "EV (kWh)"
+        )
         total_cost = sum(float(r["cost"] or 0) for r in rows)
         due_count = sum(1 for r in rows if r["status"] == "Due")
         soon_count = sum(1 for r in rows if r["status"] == "Due Soon")
         summary = [
             {"label": "Entries", "value": len(rows)},
         ]
-        if logbook_type == "fuel":
-            summary += [
-                {"label": "Fuel (L)", "value": round_value(total_fuel, 1)},
-                {"label": "Total Cost", "value": round_value(total_cost, 2)},
-            ]
+        if logbook_type in ("fuel", "charging"):
+            if logbook_type == "fuel" and (total_fuel > 0 or total_kwh == 0):
+                summary.append({"label": "Fuel (L)", "value": round_value(total_fuel, 1)})
+            if total_kwh > 0 or logbook_type == "charging":
+                summary.append({"label": "EV Energy (kWh)", "value": round_value(total_kwh, 1)})
+            summary.append({"label": "Total Cost", "value": round_value(total_cost, 2)})
         else:
             summary += [
                 {"label": "Maintenance Due", "value": due_count, "tone": "danger" if due_count else "success"},
@@ -255,13 +271,23 @@ class LogbookReport(Report):
             {"key": "odometer_km", "label": "Odometer / Due", "type": "number", "decimals": 0, "suffix": " km"},
             {"key": "documents", "label": "Documents", "type": "text", "hidden": True, "csv": False},
         ]
-        if logbook_type == "fuel":
+        if logbook_type == "charging":
             columns += [
                 {"key": "distance_km", "label": "Distance", "type": "number", "decimals": 0, "suffix": " km"},
-                {"key": "liters", "label": "Liters", "type": "number", "decimals": 1},
+                {"key": "liters", "label": "Energy (kWh)", "type": "number", "decimals": 1},
                 {"key": "cost", "label": "Cost", "type": "number", "decimals": 2},
-                {"key": "price_per_liter", "label": "Price/L", "type": "number", "decimals": 2},
-                {"key": "l_100km", "label": "L/100km", "type": "number", "decimals": 1},
+                {"key": "price_per_liter", "label": "Price/kWh", "type": "number", "decimals": 2},
+                {"key": "l_100km", "label": "kWh/100km", "type": "number", "decimals": 1},
+                {"key": "notes", "label": "Notes", "type": "text", "max_width": 260},
+            ]
+        elif logbook_type == "fuel":
+            columns += [
+                {"key": "energy_type", "label": "Type", "type": "text"},
+                {"key": "distance_km", "label": "Distance", "type": "number", "decimals": 0, "suffix": " km"},
+                {"key": "liters", "label": "L / kWh", "type": "number", "decimals": 1},
+                {"key": "cost", "label": "Cost", "type": "number", "decimals": 2},
+                {"key": "price_per_liter", "label": "Unit Price", "type": "number", "decimals": 2},
+                {"key": "l_100km", "label": "L|kWh/100km", "type": "number", "decimals": 1},
                 {"key": "notes", "label": "Notes", "type": "text", "max_width": 260},
             ]
         else:

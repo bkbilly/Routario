@@ -45,6 +45,7 @@ async def create_fuel_log(
         log = FuelLog(
             device_id=device_id,
             date=data.date.replace(tzinfo=None) if data.date.tzinfo else data.date,
+            energy_type=data.energy_type if data.energy_type in ("fuel", "ev") else "fuel",
             liters=data.liters,
             odometer_km=data.odometer_km,
             trip_distance_km=data.trip_distance_km,
@@ -74,6 +75,8 @@ async def update_fuel_log(
         log = await _get_log_or_404(session, device_id, log_id)
         if data.date is not None:
             log.date = data.date.replace(tzinfo=None) if data.date.tzinfo else data.date
+        if data.energy_type is not None and data.energy_type in ("fuel", "ev"):
+            log.energy_type = data.energy_type
         if data.liters is not None:
             log.liters = data.liters
         if data.odometer_km is not None:

@@ -709,3 +709,130 @@ window.onDriverModeChange = onDriverModeChange;
 window.onDriverClearChange = onDriverClearChange;
 window.onDriverVehiclesAllChange = onDriverVehiclesAllChange;
 window._adjustDriverRuleHeight = _adjustDriverRuleHeight;
+
+async function openDriverCheckinQrManager() {
+    await _loadDevices();
+    document.getElementById('driverCheckinQrModal')?.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'driverCheckinQrModal';
+    modal.className = 'modal active';
+    modal.style.zIndex = '2500';
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.remove();
+    });
+
+    const rowsHtml = _devices.filter(d => d.is_active !== false).map(d => {
+        const uri = d.checkin_token ? `web+routario://checkin/${d.checkin_token}` : '';
+        return `
+        <div class="drv-qr-row" data-device-id="${d.id}" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.65rem 0;border-bottom:1px solid var(--border-color);">
+            <div style="min-width:0;flex:1;">
+                <div style="font-weight:600;">${_esc(d.name)} ${d.license_plate ? `<span style="color:var(--text-muted);font-weight:400;">(${_esc(d.license_plate)})</span>` : ''}</div>
+                <div class="drv-qr-uri" style="font-family:var(--font-mono,monospace);font-size:0.74rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${uri ? _esc(uri) : 'No check-in token generated'}</div>
+            </div>
+            <div style="display:flex;gap:0.35rem;flex-shrink:0;">
+                ${uri
+                    ? `<button type="button" class="btn btn-secondary btn-small" onclick="_drvCopyCheckinUri(${d.id})" title="Copy NFC URI"><i class="mdi mdi-content-copy"></i> NFC</button>
+                       <button type="button" class="btn btn-secondary btn-small" onclick="_drvShowCheckinQr(${d.id})" title="Show QR Code"><i class="mdi mdi-qrcode"></i> QR</button>
+                       <button type="button" class="btn btn-danger btn-small" onclick="_drvRevokeCheckin(${d.id})" title="Revoke token"><i class="mdi mdi-delete"></i></button>`
+                    : `<button type="button" class="btn btn-primary btn-small" onclick="_drvGenerateCheckin(${d.id})"><i class="mdi mdi-qrcode-plus"></i> Generate</button>`
+                }
+            </div>
+        </div>`;
+    }).join('') || '<p style="color:var(--text-muted);">No active vehicles found.</p>';
+
+    modal.innerHTML = `
+        <div class="modal-content" style="height:auto;max-height:calc(100vh - 2rem);width:min(620px, 94vw);max-width:620px;display:flex;flex-direction:column;">
+            <div class="modal-header">
+                <h2 class="modal-title"><i class="mdi mdi-qrcode-scan"></i> Vehicle Check-In QR / NFC</h2>
+                <button type="button" class="modal-close" onclick="this.closest('.modal').remove()"><i class="mdi mdi-close"></i></button>
+            </div>
+            <div style="padding:0.9rem 1.25rem;overflow-y:auto;flex:1;">
+                <p style="font-size:0.82rem;color:var(--text-muted);margin:0 0 0.75rem;">
+                    Each vehicle uses <code>web+routario://checkin/...</code> so scanning opens your installed PWA without exposing your server URL.
+                </p>
+                ${rowsHtml}
+            </div>
+        </div>`;
+    document.body.appendChild(modal);
+}
+
+async function _drvGenerateCheckin(deviceId) {
+    try {
+        const res = await apiFetch(`${API_BASE}/devices/${deviceId}/checkin-token`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed');
+        const dev = _devices.find(d => d.id === deviceId);
+        if (dev) dev.checkin_token = data.token;
+        openDriverCheckinQrManager();
+    } catch (e) {
+        showAlert(e.message || 'Failed to generate token', 'error');
+    }
+}
+
+async function _drvRevokeCheckin(deviceId) {
+    if (!confirm('Revoke this vehicle check-in token? Existing QR codes and NFC tags will stop working.')) return;
+    try {
+        const res = await apiFetch(`${API_BASE}/devices/${deviceId}/checkin-token`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Failed to revoke token');
+        const dev = _devices.find(d => d.id === deviceId);
+        if (dev) dev.checkin_token = null;
+        showAlert('Check-in token removed', 'info');
+        openDriverCheckinQrManager();
+    } catch (e) {
+        showAlert(e.message || 'Failed to revoke token', 'error');
+    }
+}
+
+function _drvCopyCheckinUri(deviceId) {
+    const dev = _devices.find(d => d.id === deviceId);
+    if (!dev?.checkin_token) return;
+    const uri = `web+routario://checkin/${dev.checkin_token}`;
+    navigator.clipboard?.writeText(uri).then(() => showAlert(`Copied ${uri}`, 'success')).catch(() => {});
+}
+
+function _drvShowCheckinQr(deviceId) {
+    const dev = _devices.find(d => d.id === deviceId);
+    if (!dev?.checkin_token) return;
+    const uri = `web+routario://checkin/${dev.checkin_token}`;
+    const prev = document.getElementById('drvSingleQrModal');
+    if (prev) prev.remove();
+    const pop = document.createElement('div');
+    pop.id = 'drvSingleQrModal';
+    pop.className = 'modal active';
+    pop.style.zIndex = '2600';
+    pop.addEventListener('click', (e) => {
+        if (e.target === pop) pop.remove();
+    });
+    pop.innerHTML = `
+        <div class="modal-content" style="height:auto;max-height:calc(100dvh - 2rem);width:min(420px, 92vw);max-width:420px;text-align:center;display:flex;flex-direction:column;">
+            <div class="modal-header" style="flex-shrink:0;">
+                <h2 class="modal-title">${_esc(dev.name)}</h2>
+                <button type="button" class="modal-close" onclick="this.closest('.modal').remove()"><i class="mdi mdi-close"></i></button>
+            </div>
+            <div style="padding:1.25rem;display:flex;flex-direction:column;align-items:center;gap:0.75rem;overflow:hidden;">
+                <div id="drvSingleQrTarget" style="background:#fff;padding:12px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;width:min(280px, 70vw, calc(100dvh - 210px));height:min(280px, 70vw, calc(100dvh - 210px));max-width:100%;"></div>
+                <div style="font-family:var(--font-mono,monospace);font-size:0.75rem;word-break:break-all;color:var(--text-muted);">${_esc(uri)}</div>
+            </div>
+        </div>`;
+    document.body.appendChild(pop);
+    if (window.QRCode) {
+        new QRCode(document.getElementById('drvSingleQrTarget'), {
+            text: uri, width: 280, height: 280, colorDark: '#0f172a', colorLight: '#ffffff',
+        });
+    }
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const single = document.getElementById('drvSingleQrModal');
+    if (single) { single.remove(); return; }
+    const mgr = document.getElementById('driverCheckinQrModal');
+    if (mgr) { mgr.remove(); }
+});
+
+window.openDriverCheckinQrManager = openDriverCheckinQrManager;
+window._drvGenerateCheckin = _drvGenerateCheckin;
+window._drvRevokeCheckin = _drvRevokeCheckin;
+window._drvCopyCheckinUri = _drvCopyCheckinUri;
+window._drvShowCheckinQr = _drvShowCheckinQr;

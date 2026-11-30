@@ -648,6 +648,7 @@
         } else {
             document.body.insertBefore(nav, document.body.firstChild);
         }
+        window.dispatchEvent(new CustomEvent('settingsnav:ready'));
 
         const btn      = document.getElementById('snGearBtn');
         const dropdown = document.getElementById('snDropdown');

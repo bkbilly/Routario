@@ -23,6 +23,7 @@ let editingAlertUid      = null;
 let uidCounter           = 0;
 let cachedGeofenceOptions = [];  // { value, label } for current device
 let cachedDriverOptions   = [];  // { value, label } — loaded once per modal open
+let cachedDeviceOptions   = [];  // { value, label } — other devices for proximity alerts
 let ALERT_TYPES     = {};
 let protocolInfo = {};
 let smtpEnabled          = false;
@@ -388,6 +389,25 @@ async function _loadDriverOptions(targetCompanyId = undefined) {
     } catch { return [{ value: '', label: '— Any driver —' }]; }
 }
 
+function _loadDeviceOptions(excludeDeviceId = editingDeviceId, targetCompanyId = undefined) {
+    const compId = targetCompanyId !== undefined ? targetCompanyId : _getCurrentDeviceCompanyId();
+    const list = Array.isArray(allDevices) ? allDevices : [];
+    const filtered = list.filter(d => {
+        if (excludeDeviceId != null && _sameId(d.id, excludeDeviceId)) return false;
+        if (d.is_active === false) return false;
+        if (compId != null && d.company_id != null && !_sameId(d.company_id, compId)) return false;
+        return true;
+    });
+    return filtered.map(d => {
+        const iconCfg = typeof VEHICLE_ICONS !== 'undefined'
+            ? (VEHICLE_ICONS[d.vehicle_type] || VEHICLE_ICONS.other)
+            : null;
+        const icon = iconCfg?.emoji || '📍';
+        const name = d.name || `Device #${d.id}`;
+        return { value: String(d.id), label: `${icon} ${name}`, name };
+    });
+}
+
 // ── Device Table ──────────────────────────────────────────────────
 function sortDevices(col) {
     ({ col: sortCol, dir: sortDir } = RoutarioTables.toggleNumericSort(sortCol, sortDir, col));
@@ -499,6 +519,7 @@ async function _ensureAlertOptionsLoaded(deviceId) {
                 renderAlertsTable();
             });
         }
+        cachedDeviceOptions = _loadDeviceOptions(deviceId, compId);
     }
 }
 
@@ -570,6 +591,10 @@ function openAddDeviceModal() {
     });
 
     populateVehicleTypeSelect(document.getElementById('vehicleType'), DEFAULT_TYPE);
+    const addFuelTypeEl = document.getElementById('deviceFuelType');
+    if (addFuelTypeEl) { addFuelTypeEl.value = 'fuel'; addFuelTypeEl.disabled = false; }
+    const checkinSec = document.getElementById('deviceCheckinSection');
+    if (checkinSec) checkinSec.style.display = 'none';
 
     const panel = document.getElementById('integrationFieldsPanel');
     if (panel) { panel.style.display = 'none'; panel.innerHTML = ''; }
@@ -664,12 +689,15 @@ function openDeviceModal(deviceId, startTab = 'general') {
         protocolEl.disabled = true;
     }
 
-    ['deviceName', 'licensePlate', 'vehicleType', 'currentOdometer', 'offlineTimeoutHours', 'tripMergeGapMinutes', 'deviceHasCamera', 'deviceDisabled'].forEach(id => {
+    ['deviceName', 'licensePlate', 'vehicleType', 'deviceFuelType', 'currentOdometer', 'offlineTimeoutHours', 'tripMergeGapMinutes', 'deviceHasCamera', 'deviceDisabled'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = !canEditDevice;
     });
 
     populateVehicleTypeSelect(document.getElementById('vehicleType'), d.vehicle_type || DEFAULT_TYPE);
+    const fuelTypeEl = document.getElementById('deviceFuelType');
+    if (fuelTypeEl) fuelTypeEl.value = d.fuel_type || 'fuel';
+    _renderDeviceCheckinSection(d);
 
     restoreIntegrationFields(d);
     if (!d.config?.integration?.provider) onProtocolChange();
@@ -882,6 +910,7 @@ async function handleSubmit(event) {
             imei,
             protocol:      providerId,
             vehicle_type:  document.getElementById('vehicleType').value    || DEFAULT_TYPE,
+            fuel_type:     document.getElementById('deviceFuelType')?.value || 'fuel',
             license_plate:     document.getElementById('licensePlate').value || null,
             custom_attributes: readCustomAttributes(),
             config:        newConfig,
@@ -1466,6 +1495,7 @@ async function exportDeviceProfile() {
     const imei = document.getElementById('deviceImei')?.value?.trim() || d?.imei || null;
     const protocol = document.getElementById('deviceProtocol')?.value || d?.protocol || DEFAULT_PROTOCOL;
     const vehicleType = document.getElementById('vehicleType')?.value || d?.vehicle_type || DEFAULT_TYPE;
+    const fuelType = document.getElementById('deviceFuelType')?.value || d?.fuel_type || 'fuel';
     const licensePlate = document.getElementById('licensePlate')?.value?.trim() || d?.license_plate || null;
     const customAttributes = readCustomAttributes();
 
@@ -1490,6 +1520,7 @@ async function exportDeviceProfile() {
             company_id: companyId,
             company_name: companyName,
             vehicle_type: vehicleType,
+            fuel_type: fuelType,
             license_plate: licensePlate,
             odometer: currentOdoDist,
             custom_attributes: customAttributes,
@@ -1704,6 +1735,9 @@ function importAlertProfileFile(event) {
             // 1. If general options exist in profile, apply them to the form inputs
             if (dev.vehicle_type && document.getElementById('vehicleType')) {
                 document.getElementById('vehicleType').value = dev.vehicle_type;
+            }
+            if (dev.fuel_type && document.getElementById('deviceFuelType')) {
+                document.getElementById('deviceFuelType').value = dev.fuel_type;
             }
             if (dev.license_plate !== undefined && document.getElementById('licensePlate')) {
                 document.getElementById('licensePlate').value = dev.license_plate || '';
@@ -2038,8 +2072,9 @@ function renderAlertsTable() {
                 const val = row.params?.[f.key];
                 if (val == null || val === '') return null;
                 let display = val;
-                if (f.field_type === 'select' || f.field_type === 'driver_select') {
+                if (f.field_type === 'select' || f.field_type === 'driver_select' || f.field_type === 'device_select') {
                     const options = f.field_type === 'driver_select' ? cachedDriverOptions
+                        : f.field_type === 'device_select' ? cachedDeviceOptions
                         : f.key === 'geofence_id' ? cachedGeofenceOptions
                         : (f.options || []);
                     const opt = options.find(o => String(o.value) === String(val));
@@ -2330,6 +2365,17 @@ function _matchesAlertRuleRow(item, row) {
         return false;
     }
 
+    if (alertKey === 'proximity_alert') {
+        const isProxType = ['proximity_alert', 'proximity_enter', 'proximity_exit', 'proximity'].includes(itemType) || meta.config_key === 'proximity_alert';
+        if (!isProxType) return false;
+
+        const rowTargetId = row.params?.target_device_id != null ? String(row.params.target_device_id) : '';
+        const metaTargetId = meta.target_device_id != null ? String(meta.target_device_id) : (meta.params?.target_device_id != null ? String(meta.params.target_device_id) : '');
+        if (rowTargetId && metaTargetId) return rowTargetId === metaTargetId;
+        if (!rowTargetId) return true;
+        return false;
+    }
+
     if (alertKey === 'maintenance_alert') {
         const isMaint = ['maintenance_alert', 'maintenance'].includes(itemType) || meta.config_key === 'maintenance_alert';
         if (!isMaint) return false;
@@ -2414,6 +2460,7 @@ async function loadAlertRuleHistoryData() {
             'idle_timeout_minutes': 'idle_timeout_minutes,idling',
             'towing_threshold_meters': 'towing_threshold_meters,towing',
             'geofence_alert': 'geofence_alert,geofence_enter,geofence_exit',
+            'proximity_alert': 'proximity_alert,proximity_enter,proximity_exit',
             'maintenance_alert': 'maintenance_alert,maintenance',
             'low_battery': 'low_battery',
             'offline_detection': 'offline_detection,offline',
@@ -2654,6 +2701,12 @@ async function triggerTestAlertForCurrentRule() {
                 ruleParams.geofence_name = foundGf.label;
             }
         }
+        if (row.alertKey === 'proximity_alert' || ruleParams.target_device_id) {
+            const foundDev = cachedDeviceOptions.find(o => String(o.value) === String(ruleParams.target_device_id));
+            if (foundDev && (foundDev.name || foundDev.label)) {
+                ruleParams.target_device_name = foundDev.name || foundDev.label;
+            }
+        }
 
         const payload = {
             device_id: editingDeviceId,
@@ -2801,6 +2854,20 @@ async function openAlertEditor(uid) {
             fields: def.fields.map(f =>
                 f.field_type === 'driver_select'
                     ? { ...f, field_type: 'select', options: driverOptions }
+                    : f
+            ),
+        };
+    }
+
+    // Patch device_select fields dynamically before rendering
+    if (def?.fields?.some(f => f.field_type === 'device_select')) {
+        const deviceOptions = _loadDeviceOptions(editingDeviceId);
+        cachedDeviceOptions = deviceOptions;
+        def = {
+            ...def,
+            fields: def.fields.map(f =>
+                f.field_type === 'device_select'
+                    ? { ...f, field_type: 'select', options: deviceOptions }
                     : f
             ),
         };
@@ -4039,4 +4106,111 @@ async function deleteClip(clipId) {
     } else {
         showAlert({ title: 'Error', message: 'Failed to delete clip.', type: 'error' });
     }
+}
+
+// ── Driver Check-In (QR / NFC Protocol Handler) ───────────────────────────────
+
+function _renderDeviceCheckinSection(device) {
+    const sec = document.getElementById('deviceCheckinSection');
+    if (!sec) return;
+    if (!device || !device.id) {
+        sec.style.display = 'none';
+        return;
+    }
+    sec.style.display = '';
+    const emptyEl = document.getElementById('deviceCheckinEmpty');
+    const activeEl = document.getElementById('deviceCheckinActive');
+    const qrTarget = document.getElementById('deviceCheckinQr');
+    const uriInput = document.getElementById('deviceCheckinUri');
+
+    const token = device.checkin_token;
+    if (!token) {
+        if (emptyEl) emptyEl.style.display = '';
+        if (activeEl) activeEl.style.display = 'none';
+        if (qrTarget) qrTarget.innerHTML = '';
+        if (uriInput) uriInput.value = '';
+        return;
+    }
+
+    const uri = `web+routario://checkin/${token}`;
+    if (emptyEl) emptyEl.style.display = 'none';
+    if (activeEl) activeEl.style.display = '';
+    if (uriInput) uriInput.value = uri;
+    if (qrTarget) {
+        qrTarget.innerHTML = '';
+        if (window.QRCode) {
+            const qrSize = window.innerWidth >= 640 ? 160 : 120;
+            new QRCode(qrTarget, {
+                text: uri,
+                width: qrSize,
+                height: qrSize,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M,
+            });
+        }
+    }
+}
+
+async function generateDeviceCheckinToken(rotate = false) {
+    if (!editingDeviceId) return;
+    if (rotate && !confirm('Rotate check-in token? Existing printed QR codes and NFC tags for this vehicle will stop working.')) {
+        return;
+    }
+    try {
+        const res = await apiFetch(`${API_BASE}/devices/${editingDeviceId}/checkin-token?rotate=${rotate ? 'true' : 'false'}`, {
+            method: 'POST',
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to generate token');
+        const dev = allDevices.find(d => _sameId(d.id, editingDeviceId));
+        if (dev) dev.checkin_token = data.token;
+        _renderDeviceCheckinSection(dev || { id: editingDeviceId, checkin_token: data.token });
+        showAlert('Check-in token ready', 'success');
+    } catch (e) {
+        showAlert(e.message || 'Failed to generate check-in token', 'error');
+    }
+}
+
+async function revokeDeviceCheckinToken() {
+    if (!editingDeviceId || !confirm('Revoke this vehicle check-in token?')) return;
+    try {
+        const res = await apiFetch(`${API_BASE}/devices/${editingDeviceId}/checkin-token`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Failed to revoke token');
+        const dev = allDevices.find(d => _sameId(d.id, editingDeviceId));
+        if (dev) dev.checkin_token = null;
+        _renderDeviceCheckinSection(dev || { id: editingDeviceId, checkin_token: null });
+        showAlert('Check-in token revoked', 'info');
+    } catch (e) {
+        showAlert(e.message || 'Failed to revoke token', 'error');
+    }
+}
+
+function copyDeviceCheckinUri() {
+    const val = document.getElementById('deviceCheckinUri')?.value;
+    if (!val) return;
+    navigator.clipboard?.writeText(val).then(() => {
+        showAlert('Copied web+routario URI for NFC/QR', 'success');
+    }).catch(() => {});
+}
+
+function printDeviceCheckinQr() {
+    const qrContainer = document.getElementById('deviceCheckinQr');
+    const imgOrCanvas = qrContainer?.querySelector('img, canvas');
+    if (!imgOrCanvas) return;
+    const dataUrl = imgOrCanvas.tagName === 'IMG' ? imgOrCanvas.src : imgOrCanvas.toDataURL('image/png');
+    const dev = allDevices.find(d => _sameId(d.id, editingDeviceId));
+    const name = dev?.name || 'Vehicle';
+    const plate = dev?.license_plate ? ` (${dev.license_plate})` : '';
+    const win = window.open('', '_blank', 'width=420,height=520');
+    if (!win) return;
+    win.document.write(`<!DOCTYPE html><html><head><title>Check-In QR - ${_esc(name)}</title>
+        <style>body{font-family:system-ui,sans-serif;text-align:center;padding:32px;color:#0f172a;}
+        .card{border:2px solid #cbd5e1;border-radius:16px;padding:24px;display:inline-block;}
+        h2{margin:0 0 8px;}p{margin:8px 0 0;color:#475569;font-size:13px;}</style></head>
+        <body><div class="card"><h2>${_esc(name)}${_esc(plate)}</h2>
+        <img src="${dataUrl}" width="220" height="220" alt="Check-In QR">
+        <p>Scan to Check In / Check Out</p></div>
+        <script>window.onload=()=>window.print();<\/script></body></html>`);
+    win.document.close();
 }

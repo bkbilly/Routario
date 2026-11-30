@@ -16,6 +16,11 @@ function urlBase64ToUint8Array(base64String) {
 
 async function initPWA() {
   await registerServiceWorker();
+  try {
+    if (typeof navigator.registerProtocolHandler === 'function' && window.isSecureContext) {
+      navigator.registerProtocolHandler('web+routario', `${window.location.origin}/gps-dashboard.html?checkin=%s`);
+    }
+  } catch (_) {}
   renderInstallBanner();
 
   const btn = document.getElementById('notifEnableBtn');

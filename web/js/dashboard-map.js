@@ -117,6 +117,7 @@ function initMap() {
         wheelPxPerZoomLevel: 120,
         worldCopyJump: true,
         preferCanvas: true,
+        tapHold: true,
     });
 
     // Seamlessly normalize map longitude across world copies so markers/overlays are always visible
@@ -161,7 +162,12 @@ function initMap() {
             if (typeof syncSidebarActiveHighlight === 'function') syncSidebarActiveHighlight();
         }, 0);
     });
-    map.on('click', () => {
+    map.on('click', (e) => {
+        if (typeof _closeMapContextMenu === 'function') _closeMapContextMenu();
+        if (typeof _rulerActive !== 'undefined' && _rulerActive) {
+            _addRulerPoint(e.latlng);
+            return;
+        }
         closeAllMapFlyouts();
         if (window.innerWidth <= 768) {
             if (popupWasOpen) return;
@@ -174,6 +180,26 @@ function initMap() {
         }
 
     });
+
+    map.on('contextmenu', (e) => {
+        if (typeof _openMapContextMenu === 'function') {
+            _openMapContextMenu(e);
+        }
+    });
+
+    map.on('mousemove', (e) => {
+        if (typeof _updateRulerPreview === 'function' && _rulerActive) {
+            _updateRulerPreview(e.latlng);
+        }
+    });
+
+    map.on('movestart', () => {
+        if (typeof _closeMapContextMenu === 'function') _closeMapContextMenu();
+    });
+
+    if (typeof _initDoubleTapDragZoom === 'function') {
+        _initDoubleTapDragZoom(map);
+    }
 
     clusterGroup = L.markerClusterGroup({
         disableClusteringAtZoom: 14,
@@ -1608,4 +1634,460 @@ function _flashLocateBtn(type) {
         btn.style.color       = '';
         btn.style.borderColor = '';
     }, 1000);
+}
+
+// ── Map Right-Click Context Menu & Interactive Ruler ──────────────────────────
+
+let _mapContextMenuEl = null;
+let _mapContextMenuOpenedAt = 0;
+let _rulerActive = false;
+let _rulerPoints = [];
+let _rulerMarkers = [];
+let _rulerPolyline = null;
+let _rulerPreviewLine = null;
+let _rulerHudEl = null;
+
+function _tMap(key, fallback) {
+    return typeof t === 'function' ? t(key, fallback) : fallback;
+}
+
+function _formatRulerDist(meters) {
+    if (typeof fmtDist === 'function') return fmtDist(meters / 1000);
+    return meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${Math.round(meters)} m`;
+}
+
+function _closeMapContextMenu() {
+    if (_mapContextMenuEl) {
+        _mapContextMenuEl.remove();
+        _mapContextMenuEl = null;
+    }
+}
+
+function _copyCoordsToClipboard(lat, lng) {
+    const text = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    const notify = () => {
+        if (typeof showAlert === 'function') {
+            showAlert(`${_tMap('dashboard.mapMenu.copiedCoords', 'Copied coordinates')}: ${text}`, 'success', 2000);
+        }
+    };
+    if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(notify).catch(() => {});
+    } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        notify();
+    }
+}
+
+function _findNearestVehicleFromPoint(latlng) {
+    if (!Array.isArray(devices) || !devices.length) {
+        if (typeof showAlert === 'function') showAlert(_tMap('dashboard.mapMenu.noVehicles', 'No vehicles available'), 'info', 2500);
+        return;
+    }
+    let best = null;
+    let bestDist = Infinity;
+    for (const d of devices) {
+        const st = markerState[d.id];
+        const vLat = st?.lat ?? d.state?.last_latitude;
+        const vLng = st?.lng ?? d.state?.last_longitude;
+        if (vLat == null || vLng == null) continue;
+        const dist = map.distance(latlng, L.latLng(vLat, vLng));
+        if (dist < bestDist) {
+            bestDist = dist;
+            best = { device: d, lat: vLat, lng: vLng };
+        }
+    }
+    if (!best) {
+        if (typeof showAlert === 'function') showAlert(_tMap('dashboard.mapMenu.noVehicles', 'No vehicles with location found'), 'info', 2500);
+        return;
+    }
+    const targetZoom = Math.max(map.getZoom(), 15);
+    const targetLatLng = typeof applyLatLngOffset === 'function'
+        ? applyLatLngOffset([best.lat, best.lng], targetZoom)
+        : [best.lat, best.lng];
+    map.flyTo(targetLatLng, targetZoom, { duration: 0.6 });
+    const marker = markers[best.device.id];
+    if (marker && typeof marker.openPopup === 'function') {
+        setTimeout(() => marker.openPopup(), 350);
+    }
+    if (typeof showAlert === 'function') {
+        showAlert(`${best.device.name}: ${_formatRulerDist(bestDist)}`, 'info', 3500);
+    }
+}
+
+function _openMapContextMenu(e) {
+    if (e.originalEvent) e.originalEvent.preventDefault();
+    _closeMapContextMenu();
+    _mapContextMenuOpenedAt = Date.now();
+
+    const latlng = e.latlng.wrap();
+    const touch = e.originalEvent?.touches?.[0] || e.originalEvent?.changedTouches?.[0];
+    const clientX = e.originalEvent?.clientX ?? touch?.clientX ?? 100;
+    const clientY = e.originalEvent?.clientY ?? touch?.clientY ?? 100;
+    const coordStr = `${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}`;
+
+    const menu = document.createElement('div');
+    menu.className = 'map-context-menu';
+    menu.innerHTML = `
+        <div class="map-context-coords" data-action="copy" title="Copy coordinates">
+            <span>${coordStr}</span>
+            <i class="mdi mdi-content-copy"></i>
+        </div>
+        <button type="button" class="map-context-item" data-action="ruler">
+            <i class="mdi mdi-ruler"></i>
+            <span>${_tMap('dashboard.mapMenu.measureDistance', 'Measure Distance (Ruler)')}</span>
+        </button>
+        <button type="button" class="map-context-item" data-action="fit-all">
+            <i class="mdi mdi-fit-to-screen-outline"></i>
+            <span>${_tMap('dashboard.mapMenu.fitAllVehicles', 'Zoom to All Vehicles')}</span>
+        </button>
+        <button type="button" class="map-context-item" data-action="nearest">
+            <i class="mdi mdi-crosshairs-gps"></i>
+            <span>${_tMap('dashboard.mapMenu.nearestVehicle', 'Find Nearest Vehicle')}</span>
+        </button>
+        <button type="button" class="map-context-item" data-action="center">
+            <i class="mdi mdi-image-filter-center-focus"></i>
+            <span>${_tMap('dashboard.mapMenu.centerHere', 'Center Map Here')}</span>
+        </button>
+        <div class="map-context-sep"></div>
+        <button type="button" class="map-context-item" data-action="gmaps">
+            <i class="mdi mdi-google-maps"></i>
+            <span>${_tMap('dashboard.mapMenu.openGoogleMaps', 'Open in Google Maps')}</span>
+        </button>
+        <button type="button" class="map-context-item" data-action="streetview">
+            <i class="mdi mdi-street-view"></i>
+            <span>${_tMap('dashboard.mapMenu.streetView', 'Open Street View')}</span>
+        </button>
+        ${_rulerActive ? `
+        <div class="map-context-sep"></div>
+        <button type="button" class="map-context-item danger" data-action="clear-ruler">
+            <i class="mdi mdi-close-circle-outline"></i>
+            <span>${_tMap('dashboard.mapMenu.clearRuler', 'Clear Ruler')}</span>
+        </button>` : ''}
+    `;
+
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    const left = Math.min(clientX, window.innerWidth - rect.width - 8);
+    const top  = Math.min(clientY, window.innerHeight - rect.height - 8);
+    menu.style.left = `${Math.max(8, left)}px`;
+    menu.style.top  = `${Math.max(8, top)}px`;
+
+    menu.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        _closeMapContextMenu();
+        if (action === 'copy') {
+            _copyCoordsToClipboard(latlng.lat, latlng.lng);
+        } else if (action === 'ruler') {
+            startMapRuler(latlng);
+        } else if (action === 'fit-all') {
+            if (typeof stopFollowingVehicle === 'function' && typeof followedDeviceId !== 'undefined' && followedDeviceId != null) {
+                stopFollowingVehicle();
+            }
+            fitMapToMarkers();
+        } else if (action === 'nearest') {
+            _findNearestVehicleFromPoint(latlng);
+        } else if (action === 'center') {
+            map.panTo(latlng);
+        } else if (action === 'gmaps') {
+            window.open(`https://www.google.com/maps?q=${latlng.lat},${latlng.lng}`, '_blank', 'noopener');
+        } else if (action === 'streetview') {
+            window.open(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latlng.lat},${latlng.lng}`, '_blank', 'noopener');
+        } else if (action === 'clear-ruler') {
+            clearMapRuler();
+        }
+    });
+
+    _mapContextMenuEl = menu;
+}
+
+function startMapRuler(initialLatLng = null) {
+    if (!_rulerActive) {
+        _rulerActive = true;
+        document.getElementById('map')?.classList.add('ruler-active');
+        _rulerPolyline = L.polyline([], {
+            color: '#3b82f6',
+            weight: 3,
+            opacity: 0.9,
+        }).addTo(map);
+        _rulerPreviewLine = L.polyline([], {
+            color: '#3b82f6',
+            weight: 2,
+            dashArray: '6, 6',
+            opacity: 0.65,
+        }).addTo(map);
+        _ensureRulerHud();
+    }
+    if (initialLatLng) {
+        _addRulerPoint(initialLatLng);
+    }
+}
+
+function _addRulerPoint(latlng) {
+    const pt = latlng.wrap ? latlng.wrap() : L.latLng(latlng);
+    _rulerPoints.push(pt);
+    _rulerPolyline.setLatLngs(_rulerPoints);
+
+    const totalMeters = _computeRulerMeters(_rulerPoints);
+    const marker = L.circleMarker(pt, {
+        radius: 5,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#3b82f6',
+        fillOpacity: 1,
+    }).addTo(map);
+
+    if (_rulerPoints.length > 1) {
+        const segMeters = map.distance(_rulerPoints[_rulerPoints.length - 2], pt);
+        marker.bindTooltip(
+            `${_formatRulerDist(totalMeters)} (+${_formatRulerDist(segMeters)})`,
+            { permanent: true, direction: 'top', offset: [0, -6], className: 'map-ruler-tooltip' }
+        );
+    } else {
+        marker.bindTooltip(
+            _tMap('dashboard.mapMenu.rulerStart', 'Start'),
+            { permanent: true, direction: 'top', offset: [0, -6], className: 'map-ruler-tooltip' }
+        );
+    }
+    _rulerMarkers.push(marker);
+    _updateRulerHud(totalMeters);
+}
+
+function _updateRulerPreview(cursorLatLng) {
+    if (!_rulerActive || !_rulerPreviewLine) return;
+    if (!_rulerPoints.length) {
+        _rulerPreviewLine.setLatLngs([]);
+        return;
+    }
+    const last = _rulerPoints[_rulerPoints.length - 1];
+    _rulerPreviewLine.setLatLngs([last, cursorLatLng]);
+    const total = _computeRulerMeters(_rulerPoints) + map.distance(last, cursorLatLng);
+    _updateRulerHud(total);
+}
+
+function _computeRulerMeters(pts) {
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+        total += map.distance(pts[i - 1], pts[i]);
+    }
+    return total;
+}
+
+function undoMapRulerPoint() {
+    if (!_rulerPoints.length) return;
+    _rulerPoints.pop();
+    const m = _rulerMarkers.pop();
+    if (m) map.removeLayer(m);
+    if (_rulerPolyline) _rulerPolyline.setLatLngs(_rulerPoints);
+    if (_rulerPreviewLine && !_rulerPoints.length) _rulerPreviewLine.setLatLngs([]);
+    _updateRulerHud(_computeRulerMeters(_rulerPoints));
+}
+
+function clearMapRuler() {
+    _rulerActive = false;
+    _rulerPoints = [];
+    document.getElementById('map')?.classList.remove('ruler-active');
+    _rulerMarkers.forEach(m => map.removeLayer(m));
+    _rulerMarkers = [];
+    if (_rulerPolyline) { map.removeLayer(_rulerPolyline); _rulerPolyline = null; }
+    if (_rulerPreviewLine) { map.removeLayer(_rulerPreviewLine); _rulerPreviewLine = null; }
+    if (_rulerHudEl) { _rulerHudEl.remove(); _rulerHudEl = null; }
+}
+
+function _ensureRulerHud() {
+    if (_rulerHudEl) return;
+    const hud = document.createElement('div');
+    hud.className = 'map-ruler-hud';
+    hud.innerHTML = `
+        <i class="mdi mdi-ruler" style="color:var(--accent-primary);"></i>
+        <span class="ruler-total" id="mapRulerTotal">0 m</span>
+        <span style="color:var(--text-muted);font-size:0.75rem;" id="mapRulerHint">${_tMap('dashboard.mapMenu.rulerHint', 'Click map to add points')}</span>
+        <button type="button" onclick="undoMapRulerPoint()" title="Undo last point"><i class="mdi mdi-undo"></i></button>
+        <button type="button" class="ruler-clear" onclick="clearMapRuler()"><i class="mdi mdi-close"></i> ${_tMap('common.close', 'Close')}</button>
+    `;
+    document.body.appendChild(hud);
+    _rulerHudEl = hud;
+}
+
+function _updateRulerHud(totalMeters) {
+    const el = document.getElementById('mapRulerTotal');
+    if (el) el.textContent = _formatRulerDist(totalMeters);
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        _closeMapContextMenu();
+        if (_rulerActive) clearMapRuler();
+    }
+});
+
+document.addEventListener('click', (e) => {
+    if (Date.now() - _mapContextMenuOpenedAt < 350) return;
+    if (_mapContextMenuEl && !_mapContextMenuEl.contains(e.target)) {
+        _closeMapContextMenu();
+    }
+});
+
+// ── Google Maps-style Double-Tap & Drag Zoom (Mobile) ─────────────────────────
+
+function _initDoubleTapDragZoom(mapInstance) {
+    const container = mapInstance?.getContainer?.();
+    if (!container) return;
+
+    let lastTapTime = 0;
+    let lastTapX = 0;
+    let lastTapY = 0;
+    let tapStartTime = 0;
+    let tapStartX = 0;
+    let tapStartY = 0;
+
+    let candidateSecondTap = false;
+    let activeDragZoom = false;
+    let startZoom = 0;
+    let startY = 0;
+    let startCenter = null;
+    let anchorContainerPoint = null;
+    let lastTargetCenter = null;
+    let lastTargetZoom = 0;
+    let origZoomSnap = mapInstance.options.zoomSnap;
+    let draggingWasEnabled = true;
+    let dblClickWasEnabled = true;
+
+    const MAX_TAP_DURATION_MS = 260;
+    const DOUBLE_TAP_WINDOW_MS = 320;
+    const MAX_TAP_DRIFT_PX = 14;
+    const MAX_DOUBLE_TAP_GAP_PX = 36;
+    const DRAG_ACTIVATION_PX = 6;
+    const PX_PER_ZOOM_LEVEL = 75;
+
+    function finishDragZoom() {
+        if (activeDragZoom) {
+            if (lastTargetCenter != null) {
+                mapInstance.setView(lastTargetCenter, lastTargetZoom, { animate: false });
+            }
+            mapInstance.options.zoomSnap = origZoomSnap;
+            if (draggingWasEnabled && mapInstance.dragging) {
+                mapInstance.dragging.enable();
+            }
+            if (dblClickWasEnabled && mapInstance.doubleClickZoom) {
+                setTimeout(() => mapInstance.doubleClickZoom.enable(), 60);
+            }
+        }
+        candidateSecondTap = false;
+        activeDragZoom = false;
+        startCenter = null;
+        anchorContainerPoint = null;
+        lastTargetCenter = null;
+    }
+
+    container.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) {
+            finishDragZoom();
+            lastTapTime = 0;
+            return;
+        }
+        // Ignore touches on UI controls / popups / buttons
+        if (e.target.closest('.leaflet-control, .leaflet-popup, button, a, input, select')) {
+            return;
+        }
+
+        const t = e.touches[0];
+        const now = Date.now();
+        const dt = now - lastTapTime;
+        const dist = Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY);
+
+        if (dt > 0 && dt <= DOUBLE_TAP_WINDOW_MS && dist <= MAX_DOUBLE_TAP_GAP_PX) {
+            candidateSecondTap = true;
+            activeDragZoom = false;
+            startY = t.clientY;
+            startZoom = mapInstance.getZoom();
+            startCenter = mapInstance.getCenter();
+            anchorContainerPoint = mapInstance.mouseEventToContainerPoint(t);
+            lastTargetCenter = startCenter;
+            lastTargetZoom = startZoom;
+            lastTapTime = 0;
+        } else {
+            candidateSecondTap = false;
+            tapStartTime = now;
+            tapStartX = t.clientX;
+            tapStartY = t.clientY;
+        }
+    }, { passive: true });
+
+    container.addEventListener('touchmove', (e) => {
+        if (!candidateSecondTap || e.touches.length !== 1) return;
+
+        const t = e.touches[0];
+        const dy = t.clientY - startY;
+
+        if (!activeDragZoom) {
+            if (Math.abs(dy) < DRAG_ACTIVATION_PX) return;
+            activeDragZoom = true;
+            origZoomSnap = mapInstance.options.zoomSnap;
+            mapInstance.options.zoomSnap = 0;
+            draggingWasEnabled = mapInstance.dragging ? mapInstance.dragging.enabled() : false;
+            dblClickWasEnabled = mapInstance.doubleClickZoom ? mapInstance.doubleClickZoom.enabled() : false;
+            if (draggingWasEnabled) mapInstance.dragging.disable();
+            if (dblClickWasEnabled) mapInstance.doubleClickZoom.disable();
+            startY = t.clientY;
+        }
+
+        e.preventDefault();
+        // Dragging down (dy > 0) zooms IN; dragging up (dy < 0) zooms OUT
+        const zoomDelta = (t.clientY - startY) / PX_PER_ZOOM_LEVEL;
+        const minZ = mapInstance.getMinZoom();
+        const maxZ = mapInstance.getMaxZoom();
+        const nextZoom = Math.min(maxZ, Math.max(minZ, startZoom + zoomDelta));
+
+        const scale = mapInstance.getZoomScale(nextZoom, startZoom);
+        const viewHalf = mapInstance.getSize().divideBy(2);
+        const anchorOffset = anchorContainerPoint.subtract(viewHalf);
+        const newCenterPoint = mapInstance.project(startCenter, startZoom).add(anchorOffset.multiplyBy(1 - 1 / scale));
+        const newCenter = mapInstance.unproject(newCenterPoint, startZoom);
+
+        lastTargetCenter = newCenter;
+        lastTargetZoom = nextZoom;
+
+        if (typeof mapInstance._animateZoom === 'function') {
+            mapInstance._animateZoom(newCenter, nextZoom, false, true);
+        } else {
+            mapInstance.setView(newCenter, nextZoom, { animate: false });
+        }
+    }, { passive: false });
+
+    container.addEventListener('touchend', (e) => {
+        if (activeDragZoom) {
+            finishDragZoom();
+            return;
+        }
+        if (candidateSecondTap) {
+            candidateSecondTap = false;
+            return;
+        }
+        if (e.changedTouches.length === 1 && tapStartTime > 0) {
+            const t = e.changedTouches[0];
+            const elapsed = Date.now() - tapStartTime;
+            const moveDist = Math.hypot(t.clientX - tapStartX, t.clientY - tapStartY);
+            if (elapsed <= MAX_TAP_DURATION_MS && moveDist <= MAX_TAP_DRIFT_PX) {
+                lastTapTime = Date.now();
+                lastTapX = t.clientX;
+                lastTapY = t.clientY;
+            } else {
+                lastTapTime = 0;
+            }
+            tapStartTime = 0;
+        }
+    }, { passive: true });
+
+    container.addEventListener('touchcancel', () => {
+        finishDragZoom();
+        lastTapTime = 0;
+        tapStartTime = 0;
+    }, { passive: true });
 }

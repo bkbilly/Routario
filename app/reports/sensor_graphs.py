@@ -18,6 +18,12 @@ SENSOR_META = {
     "ignition": {"label": "Ignition", "unit": "", "decimals": 0, "type": "bool_on"},
     "battery": {"label": "Battery", "unit": "%", "decimals": 0, "type": "number"},
     "battery_level": {"label": "Battery", "unit": "%", "decimals": 0, "type": "number"},
+    "battery_level_percent": {"label": "Battery Level", "unit": "%", "decimals": 0, "type": "number"},
+    "soc": {"label": "State of Charge", "unit": "%", "decimals": 0, "type": "number"},
+    "state_of_charge": {"label": "State of Charge", "unit": "%", "decimals": 0, "type": "number"},
+    "charging": {"label": "Charging", "unit": "", "decimals": 0, "type": "bool_on"},
+    "ev_range": {"label": "EV Range", "unit": "km", "decimals": 0, "type": "number"},
+    "battery_temp": {"label": "Battery Temp", "unit": "°C", "decimals": 1, "type": "number"},
     "battery_voltage": {"label": "Battery Voltage", "unit": "V", "decimals": 2, "type": "number"},
     "external_voltage": {"label": "External Voltage", "unit": "V", "decimals": 2, "type": "number"},
     "temperature": {"label": "Temperature", "unit": "°C", "decimals": 1, "type": "number"},
@@ -133,7 +139,10 @@ class SensorGraphsReport(Report):
             discovered_sensor_keys = {"speed", "battery", "ignition", "altitude"}
 
         # Priority ordering for standard sensors
-        priority = ["speed", "battery", "battery_level", "ignition", "altitude", "fuel", "fuel_level", "temperature", "rpm", "odometer"]
+        priority = [
+            "speed", "soc", "state_of_charge", "battery_level_percent", "battery", "battery_level",
+            "ev_range", "charging", "ignition", "altitude", "fuel", "fuel_level", "temperature", "rpm", "odometer",
+        ]
         available_sensors = sorted(
             [{"key": k, **get_sensor_meta(k)} for k in discovered_sensor_keys],
             key=lambda x: (priority.index(x["key"]) if x["key"] in priority else 99, x["label"].casefold())

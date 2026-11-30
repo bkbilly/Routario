@@ -24,6 +24,8 @@ class AlertType(str, Enum):
     IDLING = "idling"
     GEOFENCE_ENTER = "geofence_enter"
     GEOFENCE_EXIT = "geofence_exit"
+    PROXIMITY_ENTER = "proximity_enter"
+    PROXIMITY_EXIT = "proximity_exit"
     OFFLINE = "offline"
     TOWING = "towing"
     MAINTENANCE = "maintenance"
@@ -144,6 +146,7 @@ class DeviceCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     protocol: str = "teltonika"
     vehicle_type: Optional[str] = "car"
+    fuel_type: Optional[str] = "fuel"
     license_plate: Optional[str] = None
     custom_attributes: Optional[Dict[str, str]] = Field(default_factory=dict)
     company_id: Optional[int] = None
@@ -173,7 +176,9 @@ class DeviceResponse(BaseModel):
     name: str
     protocol: str
     vehicle_type: Optional[str]
+    fuel_type: Optional[str] = "fuel"
     license_plate: Optional[str]
+    checkin_token: Optional[str] = None
     custom_attributes: Optional[Dict[str, Any]] = None
     is_active: bool
     created_at: datetime
@@ -677,6 +682,7 @@ class DriverResponse(BaseModel):
 
 class FuelLogCreate(BaseModel):
     date: datetime
+    energy_type: str = "fuel"
     liters: float = Field(..., gt=0)
     odometer_km: Optional[float] = None
     trip_distance_km: Optional[float] = None
@@ -686,6 +692,7 @@ class FuelLogCreate(BaseModel):
 
 class FuelLogUpdate(BaseModel):
     date: Optional[datetime] = None
+    energy_type: Optional[str] = None
     liters: Optional[float] = Field(None, gt=0)
     odometer_km: Optional[float] = None
     trip_distance_km: Optional[float] = None
@@ -698,6 +705,7 @@ class FuelLogResponse(BaseModel):
     id: int
     device_id: int
     date: datetime
+    energy_type: str = "fuel"
     liters: float
     odometer_km: Optional[float] = None
     trip_distance_km: Optional[float] = None

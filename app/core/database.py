@@ -176,6 +176,9 @@ class DatabaseService:
             "ALTER TABLE fuel_logs ADD COLUMN currency VARCHAR(3) DEFAULT 'EUR'",
             "ALTER TABLE fuel_logs ADD COLUMN exchange_rate FLOAT DEFAULT 1.0",
             "ALTER TABLE fuel_logs ADD COLUMN trip_distance_km FLOAT",
+            "ALTER TABLE fuel_logs ADD COLUMN energy_type VARCHAR(10) DEFAULT 'fuel'",
+            "ALTER TABLE devices ADD COLUMN fuel_type VARCHAR(20) DEFAULT 'fuel'",
+            "ALTER TABLE devices ADD COLUMN checkin_token VARCHAR(64)",
             "ALTER TABLE logbook_entries ADD COLUMN currency VARCHAR(3) DEFAULT 'EUR'",
             "ALTER TABLE logbook_entries ADD COLUMN exchange_rate FLOAT DEFAULT 1.0",
             "ALTER TABLE users ADD COLUMN company_id INTEGER",
@@ -1111,6 +1114,7 @@ class DatabaseService:
                 name=device_data.name,
                 protocol=device_data.protocol,
                 vehicle_type=device_data.vehicle_type,
+                fuel_type=device_data.fuel_type or "fuel",
                 license_plate=device_data.license_plate,
                 custom_attributes=device_data.custom_attributes or {},
                 config=device_data.config.model_dump(),
@@ -1224,6 +1228,7 @@ class DatabaseService:
             device.imei              = device_data.imei
             device.protocol          = device_data.protocol
             device.vehicle_type      = device_data.vehicle_type
+            device.fuel_type         = device_data.fuel_type or "fuel"
             device.license_plate     = device_data.license_plate
             device.custom_attributes = device_data.custom_attributes or {}
             device.config            = device_data.config.model_dump()

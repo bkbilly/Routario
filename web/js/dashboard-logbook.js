@@ -37,12 +37,89 @@ function _lbCurrentOdometer(device, fallback = '') {
     return Number.isFinite(num) ? num : fallback;
 }
 
+function _lbDeviceFuelType() {
+    const dev = devices.find(d => d.id === _logbookDeviceId);
+    const ft = dev?.fuel_type || 'fuel';
+    return ['fuel', 'ev', 'hybrid'].includes(ft) ? ft : 'fuel';
+}
+
+function _lbModalEnergyType() {
+    const ft = _lbDeviceFuelType();
+    if (ft === 'ev') return 'ev';
+    if (ft === 'hybrid') {
+        const val = document.getElementById('lbFuelEnergyType')?.value;
+        return val === 'ev' ? 'ev' : 'fuel';
+    }
+    return 'fuel';
+}
+
+function _lbApplyFuelTabLabels() {
+    const ft = _lbDeviceFuelType();
+    const tFn = (k, fb) => (typeof t === 'function' ? t(k, fb) : fb);
+    const iconEl = document.getElementById('lbTabFuelIcon');
+    const tabLbl = document.getElementById('lbTabFuelLabel');
+    const btnLbl = document.getElementById('lbAddFuelBtnLabel');
+    const amtHdr = document.getElementById('lbFuelAmountHeader');
+    const prcHdr = document.getElementById('lbFuelPriceHeader');
+    const conHdr = document.getElementById('lbFuelConsHeader');
+
+    if (ft === 'ev') {
+        if (iconEl) iconEl.className = 'mdi mdi-ev-station';
+        if (tabLbl) tabLbl.textContent = tFn('dashboard.logbook.charging', 'Charging');
+        if (btnLbl) btnLbl.textContent = tFn('dashboard.logbook.addCharge', 'Add Charge');
+        if (amtHdr) amtHdr.textContent = tFn('dashboard.logbook.kwh', 'kWh');
+        if (prcHdr) prcHdr.textContent = tFn('dashboard.logbook.pricePerKwhShort', 'Price/kWh');
+        if (conHdr) conHdr.textContent = 'kWh/100km';
+    } else if (ft === 'hybrid') {
+        if (iconEl) iconEl.className = 'mdi mdi-ev-plug-type2';
+        if (tabLbl) tabLbl.textContent = tFn('dashboard.logbook.fuelAndCharging', 'Fuel & Charging');
+        if (btnLbl) btnLbl.textContent = tFn('dashboard.logbook.addEnergyLog', 'Add Log');
+        if (amtHdr) amtHdr.textContent = tFn('dashboard.logbook.amount', 'Amount');
+        if (prcHdr) prcHdr.textContent = tFn('dashboard.logbook.unitPrice', 'Unit Price');
+        if (conHdr) conHdr.textContent = tFn('dashboard.logbook.consumption', 'Consumption');
+    } else {
+        if (iconEl) iconEl.className = 'mdi mdi-gas-station';
+        if (tabLbl) tabLbl.textContent = tFn('dashboard.logbook.fuel', 'Fuel');
+        if (btnLbl) btnLbl.textContent = tFn('dashboard.logbook.addFillUp', 'Add Fill-up');
+        if (amtHdr) amtHdr.textContent = tFn('dashboard.logbook.litres', 'Litres');
+        if (prcHdr) prcHdr.textContent = tFn('dashboard.logbook.pricePerL', 'Price/L');
+        if (conHdr) conHdr.textContent = 'L/100km';
+    }
+}
+
+function _syncFuelModalLabels() {
+    const isEv = _lbModalEnergyType() === 'ev';
+    const isNew = !document.getElementById('lbFuelLogId')?.value;
+    const tFn = (k, fb) => (typeof t === 'function' ? t(k, fb) : fb);
+    const titleEl = document.getElementById('lbFuelModalTitle');
+    const amtLbl = document.getElementById('lbFuelAmountLabel');
+    if (titleEl) {
+        titleEl.textContent = isEv
+            ? (isNew ? tFn('dashboard.logbook.addCharge', 'Add Charge') : tFn('dashboard.logbook.editCharge', 'Edit Charge'))
+            : (isNew ? tFn('dashboard.logbook.addFillUp', 'Add Fill-up') : tFn('dashboard.logbook.editFillUp', 'Edit Fill-up'));
+    }
+    if (amtLbl) {
+        amtLbl.textContent = isEv
+            ? tFn('dashboard.logbook.kwhRequired', 'Energy (kWh) *')
+            : tFn('dashboard.logbook.litresRequired', 'Litres *');
+    }
+    _lbApplyCurrencyLabels();
+    _calcFuelModalLive();
+}
+
 function _lbApplyCurrencyLabels() {
     const cur = typeof userCurrency === 'function' ? userCurrency() : 'EUR';
     const entryLabel = document.getElementById('lbEntryPriceLabel');
     const fuelLabel = document.getElementById('lbFuelPriceLabel');
+    const isEv = _lbModalEnergyType() === 'ev';
+    const tFn = (k, fb) => (typeof t === 'function' ? t(k, fb) : fb);
     if (entryLabel) entryLabel.textContent = `Price (${cur})`;
-    if (fuelLabel) fuelLabel.textContent = `Price per litre (${cur})`;
+    if (fuelLabel) {
+        const base = isEv
+            ? tFn('dashboard.logbook.pricePerKwh', 'Price per kWh')
+            : tFn('dashboard.logbook.pricePerLitre', 'Price per litre');
+        fuelLabel.textContent = `${base} (${cur})`;
+    }
 }
 
 window.addEventListener('routario:currencychange', () => {
@@ -93,6 +170,7 @@ function openLogbookModal(deviceId) {
     const name   = device ? device.name : `Device ${deviceId}`;
 
     document.getElementById('logbookModalTitle').textContent = `${icon} ${name}`;
+    _lbApplyFuelTabLabels();
     _lbApplyCurrencyLabels();
     closeEntryModal();
     document.getElementById('logbookModal').classList.add('active');
@@ -366,13 +444,20 @@ function _renderFuelTable() {
     const summary = document.getElementById('lbFuelSummary');
     if (!tbody) return;
 
+    const ft = _lbDeviceFuelType();
+
     if (_fuelLogs.length === 0) {
-        tbody.innerHTML = `<tr class="table-state-row"><td colspan="7" style="padding:2rem;text-align:center;color:var(--text-muted);">No fill-ups recorded. Click <strong>Add Fill-up</strong> to start.</td></tr>`;
+        const emptyMsg = ft === 'ev'
+            ? 'No charges recorded. Click <strong>Add Charge</strong> to start.'
+            : ft === 'hybrid'
+                ? 'No fuel or charging logs recorded. Click <strong>Add Log</strong> to start.'
+                : 'No fill-ups recorded. Click <strong>Add Fill-up</strong> to start.';
+        tbody.innerHTML = `<tr class="table-state-row"><td colspan="7" style="padding:2rem;text-align:center;color:var(--text-muted);">${emptyMsg}</td></tr>`;
         if (summary) summary.textContent = '';
         return;
     }
 
-    // L/100km & distance between consecutive fill-ups
+    // Consumption & distance between consecutive logs
     const sorted = [..._fuelLogs].sort((a, b) => new Date(a.date) - new Date(b.date));
     const consumption = {};
     const distances = {};
@@ -396,28 +481,51 @@ function _renderFuelTable() {
         prevLog = log;
     }
 
-    const totalLitres = sorted.reduce((s, l) => s + l.liters, 0);
-    const totalCost   = sorted.reduce((s, l) => s + (l.liters * (l.price_per_liter || 0)), 0);
-    const avgVals     = Object.values(consumption).map(Number).filter(Boolean);
-    const avgCons     = avgVals.length ? (avgVals.reduce((a,b) => a+b) / avgVals.length).toFixed(1) : null;
-    if (summary) summary.innerHTML =
-        `<strong>${totalLitres.toFixed(1)} L</strong> total` +
-        (totalCost > 0 ? ` · <strong>${_lbMoney(totalCost)}</strong> total cost` : '') +
-        (totalDist > 0 ? ` · <strong>${Math.round(totalDist).toLocaleString()} km</strong> distance` : '') +
-        (avgCons ? ` · <strong>${avgCons} L/100km</strong> avg consumption` : '');
+    const fuelLogsOnly = sorted.filter(l => (l.energy_type || 'fuel') !== 'ev');
+    const evLogsOnly   = sorted.filter(l => l.energy_type === 'ev');
+    const totalFuel    = fuelLogsOnly.reduce((s, l) => s + l.liters, 0);
+    const totalKwh     = evLogsOnly.reduce((s, l) => s + l.liters, 0);
+    const totalCost    = sorted.reduce((s, l) => s + (l.liters * (l.price_per_liter || 0)), 0);
+
+    const fuelAvgVals = fuelLogsOnly.map(l => Number(consumption[l.id])).filter(Boolean);
+    const evAvgVals   = evLogsOnly.map(l => Number(consumption[l.id])).filter(Boolean);
+    const avgFuelCons = fuelAvgVals.length ? (fuelAvgVals.reduce((a, b) => a + b) / fuelAvgVals.length).toFixed(1) : null;
+    const avgEvCons   = evAvgVals.length ? (evAvgVals.reduce((a, b) => a + b) / evAvgVals.length).toFixed(1) : null;
+
+    if (summary) {
+        const parts = [];
+        if (ft === 'ev') {
+            parts.push(`<strong>${totalKwh.toFixed(1)} kWh</strong> total`);
+        } else if (ft === 'hybrid') {
+            if (totalFuel > 0) parts.push(`<strong>${totalFuel.toFixed(1)} L</strong> fuel`);
+            if (totalKwh > 0) parts.push(`<strong>${totalKwh.toFixed(1)} kWh</strong> EV`);
+            if (!parts.length) parts.push(`<strong>0.0</strong> total`);
+        } else {
+            parts.push(`<strong>${totalFuel.toFixed(1)} L</strong> total`);
+        }
+        if (totalCost > 0) parts.push(`<strong>${_lbMoney(totalCost)}</strong> total cost`);
+        if (totalDist > 0) parts.push(`<strong>${Math.round(totalDist).toLocaleString()} km</strong> distance`);
+        if (avgFuelCons && ft !== 'ev') parts.push(`<strong>${avgFuelCons} L/100km</strong> avg fuel`);
+        if (avgEvCons && ft !== 'fuel') parts.push(`<strong>${avgEvCons} kWh/100km</strong> avg EV`);
+        summary.innerHTML = parts.join(' · ');
+    }
 
     tbody.innerHTML = [..._fuelLogs]
         .sort((a, b) => new Date(b.date) - new Date(a.date))
         .map(log => {
+            const isEv     = (log.energy_type || (ft === 'ev' ? 'ev' : 'fuel')) === 'ev';
             const dtObj    = new Date(log.date);
             const date     = typeof formatDateValue === 'function' ? formatDateValue(dtObj) : dtObj.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
             const time     = typeof formatTimeValue === 'function' ? formatTimeValue(dtObj) : dtObj.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-            const cons     = consumption[log.id] ? `${consumption[log.id]}` : '—';
+            const unitSuffix = ft === 'hybrid' ? (isEv ? ' kWh' : ' L') : '';
+            const consUnit   = ft === 'hybrid' ? (isEv ? ' kWh/100km' : ' L/100km') : '';
+            const cons     = consumption[log.id] ? `${consumption[log.id]}${consUnit}` : '—';
             const distStr  = distances[log.id] ? `+${Math.round(distances[log.id]).toLocaleString()} km` : '—';
             const total    = log.price_per_liter ? _lbMoneySnapshot(log.liters * log.price_per_liter, log) : '—';
+            const typeBadge = ft === 'hybrid' ? `<span style="margin-right:0.3rem;">${isEv ? '⚡' : '⛽'}</span>` : '';
             return `<tr class="lb-row" ondblclick="openFuelLogModal(${log.id})">
                 <td class="lb-datetime-col"><span class="lb-date-val">${date}</span><span class="lb-time-val">${time}</span></td>
-                <td style="text-align:right;font-family:var(--font-mono);">${log.liters.toFixed(2)}</td>
+                <td style="text-align:right;font-family:var(--font-mono);">${typeBadge}${log.liters.toFixed(2)}${unitSuffix}</td>
                 <td style="text-align:right;font-family:var(--font-mono);color:var(--accent-primary);">${distStr}</td>
                 <td style="text-align:right;color:var(--text-secondary);">${log.price_per_liter != null ? _lbMoneySnapshot(log.price_per_liter, log, 2) : '—'}</td>
                 <td style="text-align:right;color:var(--text-secondary);">${total}</td>
@@ -437,9 +545,15 @@ function openFuelLogModal(logId = null) {
     _editingFuelLogId = logId || null;
     const log = logId ? _fuelLogs.find(l => l.id === logId) : null;
     const isNew = !log;
+    const ft = _lbDeviceFuelType();
 
-    document.getElementById('lbFuelModalTitle').textContent = isNew ? 'Add Fill-up' : 'Edit Fill-up';
-    _lbApplyCurrencyLabels();
+    const typeGroup = document.getElementById('lbFuelTypeGroup');
+    const typeSelect = document.getElementById('lbFuelEnergyType');
+    if (typeGroup) typeGroup.style.display = ft === 'hybrid' ? '' : 'none';
+    if (typeSelect) {
+        typeSelect.value = log?.energy_type || (ft === 'ev' ? 'ev' : 'fuel');
+    }
+
     document.getElementById('lbFuelLogId').value        = log?.id || '';
     document.getElementById('lbFuelLiters').value       = log?.liters ?? '';
     document.getElementById('lbFuelPrice').value        = log?.price_per_liter != null ? _lbMoneyInput(log.price_per_liter, 2) : '';
@@ -452,7 +566,7 @@ function openFuelLogModal(logId = null) {
     document.getElementById('lbFuelDate').value = dt;
 
     document.getElementById('lbFuelDeleteBtn').style.display = isNew ? 'none' : 'inline-flex';
-    _calcFuelModalLive();
+    _syncFuelModalLabels();
     document.getElementById('lbFuelModal').classList.add('active');
 }
 
@@ -464,7 +578,8 @@ function _calcFuelModalLive() {
 
     if (litres > 0 && tripDist > 0) {
         const cons = ((litres / tripDist) * 100).toFixed(1);
-        previewEl.textContent = `⚡ ~${cons} L/100km`;
+        const unit = _lbModalEnergyType() === 'ev' ? 'kWh/100km' : 'L/100km';
+        previewEl.textContent = `⚡ ~${cons} ${unit}`;
     } else {
         previewEl.textContent = '';
     }
@@ -486,6 +601,7 @@ async function saveFuelLog() {
 
     const payload = {
         date:             new Date(dateVal).toISOString(),
+        energy_type:      _lbModalEnergyType(),
         liters,
         trip_distance_km: !isNaN(tripDistVal) && tripDistVal > 0 ? tripDistVal : null,
         price_per_liter:  _lbMoneyFromInput('lbFuelPrice'),

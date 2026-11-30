@@ -125,6 +125,8 @@ function getAlertIconClass(alert) {
         speed:                  'mdi-speedometer',
         geofence_enter:         'mdi-map-marker-check',
         geofence_exit:          'mdi-map-marker-minus',
+        proximity_enter:        'mdi-map-marker-distance',
+        proximity_exit:         'mdi-car-arrow-right',
         geofence:               'mdi-map-marker-radius',
         geofencing:             'mdi-map-marker-radius',
         offline:                'mdi-wifi-off',

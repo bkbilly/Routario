@@ -1987,4 +1987,11 @@ body.light-theme .cmp-chip {
     flex-shrink: 0;
 }
 
+#drvSingleQrTarget img,
+#drvSingleQrTarget canvas {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain;
+}
+
 

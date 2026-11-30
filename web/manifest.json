@@ -35,6 +35,12 @@
     }
   ],
   "categories": ["navigation", "utilities"],
+  "protocol_handlers": [
+    {
+      "protocol": "web+routario",
+      "url": "/gps-dashboard.html?checkin=%s"
+    }
+  ],
   "shortcuts": [
     {
       "name": "Dashboard",

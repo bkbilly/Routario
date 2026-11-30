@@ -958,3 +958,45 @@ async def check_protocol_command_support(
     caller: User = Depends(require_permission("send_commands")),
 ):
     return _command_support_for_protocol(protocol)
+
+
+@router.post("/{device_id}/checkin-token")
+async def create_or_rotate_checkin_token(
+    device_id: int,
+    rotate: bool = False,
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("edit_devices")),
+):
+    """Return or generate a per-device check-in token for QR / NFC (`web+routario://checkin/<token>`)."""
+    import secrets
+    db = get_db()
+    async with db.get_session() as session:
+        device = await session.get(Device, device_id)
+        if not device:
+            raise HTTPException(status_code=404, detail="Device not found")
+        if rotate or not device.checkin_token:
+            device.checkin_token = "rtchk_" + secrets.token_urlsafe(18)
+            await session.flush()
+        token = device.checkin_token
+    return {
+        "device_id": device_id,
+        "token": token,
+        "uri": f"web+routario://checkin/{token}",
+    }
+
+
+@router.delete("/{device_id}/checkin-token")
+async def revoke_checkin_token(
+    device_id: int,
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("edit_devices")),
+):
+    """Revoke the device's check-in token."""
+    db = get_db()
+    async with db.get_session() as session:
+        device = await session.get(Device, device_id)
+        if not device:
+            raise HTTPException(status_code=404, detail="Device not found")
+        device.checkin_token = None
+        await session.flush()
+    return {"status": "ok", "device_id": device_id}

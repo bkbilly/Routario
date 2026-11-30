@@ -13,9 +13,12 @@ from typing import List, Optional
 import json
 
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
+from pydantic import BaseModel
 from sqlalchemy import select, update
+from sqlalchemy.orm import selectinload
 
 from core.auth import get_current_user, require_permission, require_admin
+from core.permissions import user_has_permission
 from core.config import get_settings, apply_setting_to_runtime
 from core.database import get_db
 from models import Driver, Device, DeviceState, User, SystemSetting
@@ -283,6 +286,142 @@ async def assign_driver(
         pass
 
     return {"status": "ok", "driver_id": driver_id}
+
+
+class DriverCheckinRequest(BaseModel):
+    token: str
+    driver_id: Optional[int] = None
+    action: str = "toggle"  # "checkin" | "checkout" | "toggle"
+
+
+def _extract_checkin_token(raw: str) -> str:
+    val = (raw or "").strip()
+    prefix = "web+routario://checkin/"
+    if val.lower().startswith(prefix):
+        val = val[len(prefix):]
+    return val.strip("/").strip()
+
+
+@router.post("/checkin")
+async def driver_checkin_by_token(
+    req: DriverCheckinRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Check in / check out of a vehicle using its QR/NFC `web+routario://checkin/<token>` token."""
+    token = _extract_checkin_token(req.token)
+    if not token:
+        raise HTTPException(status_code=400, detail="Missing check-in token")
+
+    db = get_db()
+    async with db.get_session() as session:
+        res = await session.execute(
+            select(Device)
+            .where(Device.checkin_token == token)
+            .options(selectinload(Device.users))
+        )
+        device = res.scalar_one_or_none()
+        if not device:
+            raise HTTPException(status_code=404, detail="Invalid or revoked check-in token")
+        if not device.is_active:
+            raise HTTPException(status_code=400, detail="Device is disabled")
+
+        # Verify user access to this device
+        has_access = (
+            current_user.is_admin
+            or (current_user.is_company_admin and current_user.company_id is not None and device.company_id == current_user.company_id)
+            or any(u.id == current_user.id for u in (device.users or []))
+        )
+        if not has_access:
+            raise HTTPException(status_code=403, detail="You do not have access to this vehicle")
+
+        state = await session.get(DeviceState, device.id)
+        can_pick_driver = current_user.is_admin or current_user.is_company_admin or user_has_permission(current_user, "manage_drivers")
+
+        driver = None
+        if req.driver_id is not None:
+            if not can_pick_driver:
+                raise HTTPException(status_code=403, detail="Not allowed to select another driver")
+            driver = await session.get(Driver, req.driver_id)
+            if not driver:
+                raise HTTPException(status_code=404, detail="Driver not found")
+            if not current_user.is_admin and driver.company_id != current_user.company_id:
+                raise HTTPException(status_code=403, detail="Access denied")
+        else:
+            d_res = await session.execute(select(Driver).where(Driver.user_id == current_user.id))
+            driver = d_res.scalar_one_or_none()
+
+        if not driver:
+            if can_pick_driver:
+                q = select(Driver).order_by(Driver.name.asc())
+                if not current_user.is_admin and current_user.company_id is not None:
+                    q = q.where(Driver.company_id == current_user.company_id)
+                all_drivers = (await session.execute(q)).scalars().all()
+                return {
+                    "status": "needs_driver",
+                    "device_id": device.id,
+                    "device_name": device.name,
+                    "current_driver_id": state.current_driver_id if state else None,
+                    "drivers": [{"id": d.id, "name": d.name} for d in all_drivers],
+                }
+            raise HTTPException(status_code=404, detail="No driver profile linked to your account")
+
+        action = (req.action or "toggle").lower()
+        current_id = state.current_driver_id if state else None
+        if action == "checkout" or (action == "toggle" and current_id == driver.id):
+            new_driver_id = None
+            result_action = "checked_out"
+        else:
+            new_driver_id = driver.id
+            result_action = "checked_in"
+
+        if state:
+            state.current_driver_id = new_driver_id
+            if state.active_trip_id and new_driver_id is not None:
+                trip = await session.get(Trip, state.active_trip_id)
+                if trip:
+                    trip.driver_id = new_driver_id
+                    trip.driver_name = driver.name
+                    trip.driver_avatar_url = driver.avatar_url
+        else:
+            state = DeviceState(device_id=device.id, current_driver_id=new_driver_id)
+            session.add(state)
+        await session.flush()
+
+        device_id = device.id
+        device_name = device.name
+        driver_name = driver.name if new_driver_id is not None else None
+        driver_avatar_url = driver.avatar_url if new_driver_id is not None else None
+
+    try:
+        from main import get_ws_manager, redis_pubsub
+        from models.schemas import WSMessageType
+        from datetime import timezone
+        ws = get_ws_manager()
+        message = {
+            "type": WSMessageType.POSITION_UPDATE.value,
+            "device_id": device_id,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "data": {
+                "current_driver_id": new_driver_id,
+                "current_driver_name": driver_name,
+                "current_driver_avatar_url": driver_avatar_url,
+            },
+        }
+        if redis_pubsub.available:
+            await redis_pubsub.publish(f"device:{device_id}", message)
+        else:
+            await ws._broadcast_direct(device_id, message)
+        await ws._send_to_user(current_user.id, json.dumps(message))
+    except Exception:
+        pass
+
+    return {
+        "status": result_action,
+        "device_id": device_id,
+        "device_name": device_name,
+        "driver_id": new_driver_id,
+        "driver_name": driver_name or driver.name,
+    }
 
 
 @router.post("/{driver_id}/avatar")

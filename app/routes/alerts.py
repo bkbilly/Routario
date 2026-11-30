@@ -260,12 +260,16 @@ async def trigger_test_alert(
             t = p.get("idle_timeout_minutes") or p.get("duration") or 10
             msg = f"Idle Alert: Vehicle idling for {int(t)} min."
         elif k in ("low_battery", "battery"):
-            v = p.get("voltage_threshold") or p.get("voltage") or 11.8
-            try:
-                v_f = float(v)
-                msg = f"Low Battery: {v_f - 0.4:.2f}V (threshold {v_f:.1f}V)"
-            except Exception:
-                msg = f"Low Battery detected for vehicle {device.name}."
+            if str(p.get("battery_type") or "").lower() == "ev_soc":
+                soc_thr = float(p.get("soc_threshold") or 20)
+                msg = f"Low EV Battery: {max(1, int(soc_thr - 5))}% (threshold {int(soc_thr)}%)"
+            else:
+                v = p.get("voltage_threshold") or p.get("voltage") or 11.8
+                try:
+                    v_f = float(v)
+                    msg = f"Low Battery: {v_f - 0.4:.2f}V (threshold {v_f:.1f}V)"
+                except Exception:
+                    msg = f"Low Battery detected for vehicle {device.name}."
         elif k in ("offline", "disconnect"):
             h = p.get("offline_timeout_hours") or 2
             msg = f"Device offline for over {h}h."
@@ -293,6 +297,25 @@ async def trigger_test_alert(
             ev_type = str(p.get("event_type") or "enter").lower()
             ev_verb = "Entered" if ev_type in ("enter", "both") else "Exited"
             msg = f"Geofence {ev_verb}: {gf_name}"
+        elif k in ("proximity", "proximity_alert"):
+            target_id = p.get("target_device_id")
+            target_name = p.get("target_device_name")
+            if not target_name and target_id:
+                try:
+                    t_dev = await db.get_device_by_id(int(target_id))
+                    if t_dev:
+                        target_name = t_dev.name
+                except Exception:
+                    pass
+            if not target_name:
+                target_name = f"Vehicle #{target_id}" if target_id else "Target Vehicle"
+            p["target_device_name"] = target_name
+            dist_m = int(float(p.get("distance_meters") or 500))
+            ev_type = str(p.get("event_type") or "enter").lower()
+            if ev_type == "exit":
+                msg = f"Proximity Alert: {device.name} moved away from {target_name} ({dist_m + 120}m > {dist_m}m)."
+            else:
+                msg = f"Proximity Alert: {device.name} came within {dist_m}m of {target_name} ({max(10, dist_m // 2)}m)."
         elif k == "device_event":
             raw_label = p.get("event_label") or p.get("sensor_key") or "Device Event"
             label = raw_label.replace("_", " ").title()
@@ -331,7 +354,11 @@ async def trigger_test_alert(
     from models.schemas import AlertCreate, AlertType, Severity
 
     try:
-        type_enum = AlertType(req.alert_type)
+        if k in ("proximity", "proximity_alert"):
+            ev_type = str((req.params or {}).get("event_type") or "enter").lower()
+            type_enum = AlertType.PROXIMITY_EXIT if ev_type == "exit" else AlertType.PROXIMITY_ENTER
+        else:
+            type_enum = AlertType(req.alert_type)
     except Exception:
         type_enum = AlertType.CUSTOM
 
@@ -360,6 +387,10 @@ async def trigger_test_alert(
             alert_meta["geofence_name"] = req.params["geofence_name"]
         if "geofence_id" in req.params:
             alert_meta["geofence_id"] = req.params["geofence_id"]
+        if "target_device_name" in req.params:
+            alert_meta["target_device_name"] = req.params["target_device_name"]
+        if "target_device_id" in req.params:
+            alert_meta["target_device_id"] = req.params["target_device_id"]
 
     dev_state = await db.get_device_state(device.id)
     lat = dev_state.last_latitude if dev_state else None

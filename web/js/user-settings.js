@@ -174,6 +174,10 @@ function closeSettingsGearMenu() {
     document.getElementById('snGearBtn')?.classList.remove('active');
 }
 
+window.addEventListener('settingsnav:ready', () => {
+    updateSettingsGearAction();
+});
+
 function updateSettingsGearAction(name = currentSettingsTab) {
     const el = document.getElementById('snSettingsAction');
     if (!el) return;
