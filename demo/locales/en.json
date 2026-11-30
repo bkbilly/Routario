@@ -1,0 +1,1230 @@
+{
+  "_meta": {
+    "code": "en",
+    "name": "English",
+    "native_name": "English"
+  },
+  "pages": {
+    "login": "Login - Routario",
+    "dashboard": "Routario",
+    "management": "Management - Routario",
+    "reports": "Fleet Reports - Routario",
+    "userSettings": "User Settings - Routario",
+    "deviceManagement": "Device Management - Routario",
+    "companyManagement": "Company Management - Routario",
+    "drivers": "Drivers - Routario"
+  },
+  "common": {
+    "all": "All",
+    "save": "Save",
+    "saving": "Saving",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "search": "Search",
+    "searchPlaceholder": "Search...",
+    "export": "Export",
+    "name": "Name",
+    "description": "Description",
+    "color": "Color",
+    "vehicle": "Vehicle",
+    "company": "Company",
+    "email": "Email",
+    "created": "Created",
+    "action": "Action",
+    "actions": "Actions",
+    "status": "Status",
+    "distance": "Distance",
+    "duration": "Duration",
+    "loading": "Loading...",
+    "optional": "(Optional)",
+    "systemDefault": "System Default",
+    "yes": "Yes",
+    "no": "No",
+    "roles": {
+      "superAdmin": "Super Admin",
+      "companyAdmin": "Company Admin",
+      "user": "User"
+    },
+    "add": "Add",
+    "remove": "Remove",
+    "upload": "Upload",
+    "default": "Default",
+    "you": "you",
+    "stop": "Stop",
+    "prev": "Prev",
+    "next": "Next",
+    "driver": "Driver",
+    "time": {
+      "never": "Never",
+      "justNow": "Just now",
+      "yearAgoOne": "{count} year ago",
+      "yearAgoMany": "{count} years ago",
+      "monthAgoOne": "{count} month ago",
+      "monthAgoMany": "{count} months ago",
+      "weekAgoOne": "{count} week ago",
+      "weekAgoMany": "{count} weeks ago",
+      "dayAgoOne": "{count} day ago",
+      "dayAgoMany": "{count} days ago",
+      "hourAgoOne": "{count} hour ago",
+      "hourAgoMany": "{count} hours ago",
+      "minuteAgoOne": "{count} minute ago",
+      "minuteAgoMany": "{count} minutes ago"
+    },
+    "address": "Address"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "management": "Management",
+    "reports": "Fleet Reports",
+    "userSettings": "User Settings",
+    "voicePtt": "Voice PTT",
+    "routes": "Routes",
+    "aiCopilot": "AI Copilot",
+    "clearCache": "Clear Cache",
+    "signOut": "Sign Out"
+  },
+  "auth": {
+    "welcomeBack": "Welcome Back",
+    "signInSubtitle": "Sign in to your GPS Fleet Tracker",
+    "verifyingLink": "Verifying sign-in link…",
+    "verifyingWait": "Please wait while we authenticate your session.",
+    "usernameOrEmail": "Username or Email",
+    "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "mfaCode": "Authenticator or Recovery Code",
+    "signIn": "Sign In",
+    "signInMagicLink": "Sign in with Email Link",
+    "signInPasskey": "Sign in with passkey",
+    "signInSso": "Sign in with SSO",
+    "invalidCredentials": "Invalid credentials",
+    "accountEmail": "Account Email Address",
+    "sendSignInLink": "Send Sign-In Link",
+    "backToPassword": "Back to username & password"
+  },
+  "dashboard": {
+    "sort": {
+      "title": "Sort order",
+      "name": "Name",
+      "recent": "Recent",
+      "status": "Status"
+    },
+    "filter": {
+      "allVehicles": "All vehicles"
+    },
+    "devices": {
+      "noneAssigned": "No devices assigned to this user.",
+      "logbook": "Logbook",
+      "logbookTitle": "Service logbook",
+      "share": "Share",
+      "shareTitle": "Share live location",
+      "history": "History",
+      "ignOnTooltip": "Ignition is ON — engine running",
+      "ignOffTooltip": "Ignition is OFF — engine stopped",
+      "statusMovingTooltip": "Vehicle is moving",
+      "statusIdleTooltip": "Engine on but not moving",
+      "statusStoppedTooltip": "Engine off, vehicle parked",
+      "statusOfflineTooltip": "No data received for over {hours}h"
+    },
+    "status": {
+      "moving": "Moving",
+      "idle": "Idle",
+      "idling": "Idling",
+      "stopped": "Stopped",
+      "offline": "Offline",
+      "pending": "Pending"
+    },
+    "map": {
+      "following": "Following",
+      "stopFollowing": "Stop following"
+    },
+    "mapMenu": {
+      "measureDistance": "Measure Distance (Ruler)",
+      "fitAllVehicles": "Zoom to All Vehicles",
+      "nearestVehicle": "Find Nearest Vehicle",
+      "centerHere": "Center Map Here",
+      "openGoogleMaps": "Open in Google Maps",
+      "streetView": "Open Street View",
+      "clearRuler": "Clear Ruler",
+      "copiedCoords": "Copied coordinates",
+      "noVehicles": "No vehicles with location found",
+      "rulerStart": "Start",
+      "rulerHint": "Click map to add points"
+    },
+    "geofence": {
+      "detailsTitle": "Geofence Details",
+      "type": "Type",
+      "vertices": "Vertices",
+      "editHint": "Drag vertex markers on the map to reshape. Tap Save to commit changes.",
+      "drawPolygon": "⬡ Draw Zone (Polygon)",
+      "drawPolyline": "〰 Draw Path (Polyline)",
+      "navigationPath": "Navigation Path",
+      "showOtherUsers": "Show other users' geofences",
+      "saveTitle": "Save Geofence",
+      "nameRequired": "Name *",
+      "notesPlaceholder": "Optional notes",
+      "colorHelp": "Choose the zone outline and fill colour",
+      "owner": "Owner",
+      "corridorWidth": "Corridor width (metres)",
+      "corridorHelp": "Alert triggers within this distance of the line"
+    },
+    "routes": {
+      "newRoute": "New Route",
+      "loading": "Loading routes...",
+      "routeName": "Route Name",
+      "mapHint": "Click the map to add a stop. Drag markers to adjust points.",
+      "stops": "Stops",
+      "stopsHint": "Add at least two stops with valid coordinates.",
+      "showOnMap": "Show on Map",
+      "saveRoute": "Save Route",
+      "detailsTitle": "Route Details"
+    },
+    "history": {
+      "detailsTitle": "History Details",
+      "trips": "Trips",
+      "details": "Details",
+      "changeDateRange": "Change Date Range",
+      "quickSelect": "Quick Select",
+      "today": "Today",
+      "oneHour": "1 Hour",
+      "oneDay": "1 Day",
+      "startTime": "Start Time",
+      "endTime": "End Time",
+      "loading": "Loading history…",
+      "fetching": "Fetching positions…",
+      "loadHistory": "Load History"
+    },
+    "popup": {
+      "unknownDevice": "Unknown Device",
+      "ignitionOn": "ON",
+      "ignitionOff": "OFF",
+      "ignition": "Ignition",
+      "speed": "Speed",
+      "satellites": "Satellites",
+      "altitude": "Altitude",
+      "heading": "Heading: {deg}°",
+      "lastGps": "Last GPS: {time}",
+      "moreSensors": "More sensors",
+      "lessSensors": "Less sensors",
+      "viewSpeedHistory": "Click to view Speed history",
+      "viewIgnitionHistory": "Click to view Ignition history",
+      "viewSatellitesHistory": "Click to view Satellites history",
+      "viewAltitudeHistory": "Click to view Altitude history",
+      "viewOdometerHistory": "Click to view Odometer history",
+      "viewSensorHistory": "Click to view {label} history"
+    },
+    "eco": {
+      "title": "Trip Eco & Safety Scorecard"
+    },
+    "sensorHistory": {
+      "title": "Sensor History",
+      "onlyChanges": "Only changes",
+      "fullReport": "Full Sensor Report",
+      "hours24": "24 Hours",
+      "days7": "7 Days",
+      "days30": "30 Days",
+      "dateTime": "Date & Time",
+      "reading": "Reading / Value",
+      "change": "Change",
+      "coordinates": "Coordinates",
+      "loading": "Loading sensor history…"
+    },
+    "share": {
+      "openInMaps": "Open in Maps",
+      "copyCoords": "Copy Coords",
+      "generateLink": "Generate share link",
+      "min5": "5 min",
+      "hour1": "1 hour",
+      "day1": "1 day",
+      "week1": "1 week",
+      "customMin": "Custom (min):",
+      "generateAndCopy": "Generate & Copy Link",
+      "activeLinks": "Active links"
+    },
+    "logbook": {
+      "entries": "Entries",
+      "fuel": "Fuel",
+      "charging": "Charging",
+      "fuelAndCharging": "Fuel & Charging",
+      "newEntry": "New Entry",
+      "addFillUp": "Add Fill-up",
+      "editFillUp": "Edit Fill-up",
+      "addCharge": "Add Charge",
+      "editCharge": "Edit Charge",
+      "addEnergyLog": "Add Log",
+      "entryType": "Type",
+      "amount": "Amount",
+      "unitPrice": "Unit Price",
+      "consumption": "Consumption",
+      "kwh": "kWh",
+      "kwhRequired": "Energy (kWh) *",
+      "pricePerKwhShort": "Price/kWh",
+      "pricePerKwh": "Price per kWh",
+      "date": "Date",
+      "dateRequired": "Date *",
+      "price": "Price",
+      "docs": "Docs",
+      "documents": "Documents",
+      "litres": "Litres",
+      "litresRequired": "Litres *",
+      "tripDistance": "Trip Distance",
+      "tripDistanceKm": "Trip Distance (km)",
+      "pricePerL": "Price/L",
+      "pricePerLitre": "Price per litre",
+      "total": "Total",
+      "odometerKm": "Odometer (km)",
+      "autoFilled": "Auto-filled",
+      "maintenanceInfo": "Maintenance schedules are configured as alerts in Device Management. Use \"Log Service\" to advance the next due date/mileage after completing a service. Changes are saved when you click Save on the device.",
+      "noMaintenance": "No maintenance alerts configured."
+    },
+    "aiCopilot": {
+      "title": "AI Fleet Copilot",
+      "subtitle": "Ask questions about your vehicles, alerts & telemetry",
+      "greeting": "Hello! I'm your AI Fleet Copilot. How can I help you analyze your fleet telemetry today?",
+      "chipIdling": "🚚 Idling Summary",
+      "chipSpeeding": "⚠️ Speeding Alerts",
+      "chipDrivers": "👤 Drivers & Vehicles",
+      "inputPlaceholder": "Ask a question about your fleet..."
+    },
+    "maintenance": {
+      "dayOne": "{count} day",
+      "dayMany": "{count} days",
+      "weekOne": "{count} week",
+      "weekMany": "{count} weeks",
+      "monthOne": "{count} month",
+      "monthMany": "{count} months",
+      "kmLate": "{km} km late",
+      "now": "now",
+      "inKm": "in {km} km",
+      "timeLate": "{time} late",
+      "today": "today",
+      "inTime": "in {time}",
+      "more": "+{count} more"
+    }
+  },
+  "management": {
+    "tabs": {
+      "devices": "Devices",
+      "companies": "Companies",
+      "users": "Users",
+      "drivers": "Drivers",
+      "simCards": "SIM Cards",
+      "notifications": "Notifications",
+      "clips": "Clips",
+      "routes": "Routes",
+      "billing": "Billing",
+      "plugins": "Plugins"
+    },
+    "devices": {
+      "searchPlaceholder": "Search by name, IMEI, plate, protocol, company…",
+      "protocol": "Protocol",
+      "plate": "Plate",
+      "lastSeen": "Last Seen",
+      "odometer": "Odometer",
+      "loading": "Loading devices…"
+    },
+    "companies": {
+      "searchPlaceholder": "Search by name…",
+      "billingPlan": "Billing Plan",
+      "loading": "Loading companies…"
+    },
+    "users": {
+      "searchPlaceholder": "Search by username or email…",
+      "role": "Role",
+      "loading": "Loading users…"
+    },
+    "drivers": {
+      "searchPlaceholder": "Search drivers…",
+      "loading": "Loading drivers…"
+    },
+    "simCards": {
+      "accountLabel": "Account / Label",
+      "provider": "Provider",
+      "phone": "Phone / MSISDN",
+      "expiry": "Expiry",
+      "assignedVehicle": "Assigned Vehicle",
+      "loading": "Loading SIM cards…"
+    },
+    "notifications": {
+      "description": "Configure services to receive alerts, such as Telegram, Discord, or Email.",
+      "appriseLink": "Read Apprise Documentation",
+      "searchPlaceholder": "Search notification channels...",
+      "appriseUrl": "Apprise URL"
+    },
+    "clips": {
+      "allEvents": "All Events",
+      "manual": "Manual",
+      "harshBrake": "Harsh Brake",
+      "harshAccel": "Harsh Accel",
+      "harshCorner": "Harsh Corner",
+      "collision": "Collision",
+      "overspeeding": "Overspeeding",
+      "allCameras": "All Cameras",
+      "front": "Front",
+      "rear": "Rear",
+      "interior": "Interior",
+      "videoClip": "Video Clip"
+    },
+    "routes": {
+      "searchPlaceholder": "Search routes..."
+    },
+    "billing": {
+      "searchPlaceholder": "Search billing plans...",
+      "plan": "Plan",
+      "base": "Base",
+      "included": "Included",
+      "overage": "Overage",
+      "loading": "Loading plans...",
+      "modalTitle": "Billing Plan",
+      "searchCompanies": "Search companies…",
+      "fields": {
+        "basePrice": "Base Price",
+        "includedDevices": "Included Devices",
+        "perDevice": "Per Device",
+        "includedPositions": "Included Positions",
+        "per1000Positions": "Per 1000 Positions",
+        "includedApi": "Included API Calls",
+        "per1000Api": "Per 1000 API Calls",
+        "includedVoip": "Included VoIP Calls",
+        "perVoip": "Per VoIP Call"
+      },
+      "help": {
+        "name": "Internal plan name shown in billing tables and company assignments.",
+        "basePrice": "Fixed monthly amount charged before any usage overages.",
+        "includedDevices": "Active devices included in the base monthly price.",
+        "perDevice": "Monthly charge for each active device above the included amount.",
+        "includedPositions": "Position messages included per month before overage billing starts.",
+        "per1000Positions": "Charge per started block of 1000 extra position messages.",
+        "includedApi": "REST API calls included per month for companies on this plan.",
+        "per1000Api": "Charge per started block of 1000 API calls above the included amount.",
+        "includedVoip": "Outbound VoIP voice calls included per month for companies on this plan.",
+        "perVoip": "Charge for each VoIP voice call above the included amount."
+      }
+    },
+    "deviceModal": {
+      "title": "Device",
+      "tabs": {
+        "general": "General",
+        "alerts": "Alerts",
+        "rawData": "Raw Data",
+        "commands": "Commands"
+      },
+      "exportProfile": "Export Profile",
+      "deviceName": "Device Name *",
+      "protocol": "Protocol *",
+      "imei": "IMEI *",
+      "imeiPlaceholder": "Device identifier",
+      "dashcam": "Dashcam",
+      "hasDashcam": "This device has a dashcam",
+      "deviceStatus": "Device Status",
+      "disableDevice": "Disable device",
+      "disableHelp": "When disabled, this device is hidden from the map, commands are blocked, background polling stops, and incoming data is ignored.",
+      "vehicleType": "Vehicle Type",
+      "powertrain": "Powertrain / Fuel Type",
+      "customAttributes": "Custom Attributes",
+      "addAttribute": "Add attribute",
+      "assignedUsers": "Assigned Users",
+      "selectUsers": "Select users…",
+      "searchUsers": "Search users…",
+      "clearAll": "Clear all",
+      "assignedUsersHelp": "Regular users with access to this device. Admins have access automatically.",
+      "currentOdometer": "Current Odometer (km)",
+      "odometerHelp": "Adjust only if resetting or correcting",
+      "offlineThreshold": "Offline Threshold (hours)",
+      "offlineHelp": "Hours without data before vehicle is considered offline"
+    },
+    "plugins": {
+      "plugin": "Plugin",
+      "components": "Components",
+      "usageTracking": "Usage Tracking",
+      "enabled": "Enabled",
+      "loading": "Loading plugins…"
+    },
+    "alertEditor": {
+      "title": "Edit Alert",
+      "saveAlert": "Save Alert",
+      "notifyUsers": "Notify Users",
+      "severityLevel": "Notification Severity Level",
+      "notifyViaChannels": "Notify Via Channels",
+      "executeCommand": "Execute Device Command",
+      "disabled": "Disabled",
+      "loadingCommands": "Loading commands...",
+      "executeCommandHelp": "Automatically send this command to the device when this alert triggers.",
+      "schedule": "Schedule",
+      "alwaysActiveHint": "(no days = always active)",
+      "activeDays": "Active Days",
+      "until": "Until"
+    },
+    "companyModal": {
+      "companyName": "Company Name *",
+      "appName": "Application Name",
+      "loginSlug": "Login URL Slug",
+      "noBillingPlan": "No billing plan",
+      "branding": "Branding",
+      "appIcon": "App Icon",
+      "appIconHelp": "Used for app icons and favicon",
+      "notificationBadge": "Notification Badge",
+      "badgeHelp": "Upload a 96x96 badge",
+      "searchDevices": "Search devices…"
+    },
+    "driverModal": {
+      "addTitle": "Add Driver",
+      "avatarLabel": "Driver Icon / Avatar",
+      "defaultIcon": "Default driver icon",
+      "uploadIcon": "Upload Icon",
+      "resetDefault": "Reset to Default",
+      "syncedFromUser": "Synchronized from linked user profile",
+      "fullName": "Full Name *",
+      "linkedUserNote": "This driver is linked to a user account. Name is managed via the Users section.",
+      "notes": "Notes",
+      "autoAssign": "Auto-Assignment",
+      "allCompanyVehicles": "All company vehicles"
+    },
+    "simModal": {
+      "addTitle": "Add SIM Card",
+      "providerCredentials": "Provider & Credentials",
+      "testConnection": "Test Connection",
+      "fetchRemote": "Fetch Remote SIMs",
+      "selectRemote": "Select Remote SIM",
+      "phoneMsisdn": "Phone Number / MSISDN",
+      "planName": "Plan Name",
+      "accountAssignment": "Account & Assignment",
+      "balance": "Balance",
+      "remainingData": "Remaining Data (MB)",
+      "expiryDate": "Expiry Date",
+      "unassigned": "— Unassigned —"
+    },
+    "notificationsModal": {
+      "addTitle": "Add Notification Channel",
+      "channelName": "Channel Name",
+      "addChannel": "Add Channel"
+    },
+    "userModal": {
+      "addTitle": "Add User",
+      "avatarLabel": "User Avatar / Icon",
+      "gravatarHint": "Using Gravatar based on email",
+      "uploadImage": "Upload Image",
+      "useGravatar": "Use Gravatar",
+      "username": "Username *",
+      "email": "Email *",
+      "password": "Password *",
+      "role": "Role *",
+      "company": "Company *",
+      "selectCompany": "— Select company —",
+      "driverStatus": "Driver Status",
+      "showAsDriver": "Show user as a driver",
+      "showAsDriverHelp": "When enabled, this user appears in the Drivers management table and can be assigned to vehicles.",
+      "authenticatorCode": "Authenticator Code",
+      "setup": "Setup",
+      "enable": "Enable",
+      "disable": "Disable",
+      "permissions": "Permissions",
+      "devicesFor": "Devices for"
+    }
+  },
+  "reports": {
+    "tabs": {
+      "reports": "Reports",
+      "schedules": "Schedules",
+      "health": "Health",
+      "logs": "Logs"
+    },
+    "backToSchedules": "Back to Schedules",
+    "reportType": "Report Type",
+    "loadingReports": "Loading reports...",
+    "historicalData": "Historical data",
+    "from": "From",
+    "to": "To",
+    "vehicles": "Vehicles",
+    "allVehicles": "All vehicles",
+    "allUsers": "All users",
+    "allDrivers": "All drivers",
+    "viewMode": "View Mode",
+    "viewBoth": "Graph & Table",
+    "viewGraph": "Graph Only",
+    "viewTable": "Table Only",
+    "generate": "Generate",
+    "availableSensors": "Available Sensors",
+    "selectAll": "Select All",
+    "clear": "Clear",
+    "aiPrompt": "AI Custom Prompt",
+    "sensorTimeline": "Sensor Telemetry Timeline",
+    "resetZoom": "Reset Zoom",
+    "billingDetails": "Billing Details",
+    "exportPdf": "Export PDF",
+    "schedules": {
+      "searchPlaceholder": "Search by name, type, frequency…",
+      "noData": "No schedules yet. Use the gear menu to create one.",
+      "noMatch": "No schedules match your search.",
+      "frequency": "Frequency",
+      "nextRun": "Next Run",
+      "runs": "Runs",
+      "active": "Active",
+      "paused": "Paused"
+    },
+    "health": {
+      "searchPlaceholder": "Search health checks...",
+      "check": "Check"
+    },
+    "logs": {
+      "searchPlaceholder": "Search runtime logs...",
+      "time": "Time",
+      "level": "Level",
+      "logger": "Logger",
+      "message": "Message"
+    },
+    "generating": "Generating",
+    "generatingReport": "Generating report...",
+    "noData": "No data found for the selected period."
+  },
+  "settings": {
+    "tabs": {
+      "profile": "Profile",
+      "tickets": "Tickets",
+      "webhooks": "Webhooks",
+      "apiKeys": "API Keys",
+      "backups": "Backups",
+      "system": "System Settings"
+    },
+    "profile": {
+      "description": "Update your account details, display preferences, and sign-in security methods.",
+      "accountHeading": "Account & Password",
+      "clickAvatar": "Click avatar to upload icon",
+      "username": "Username",
+      "email": "Email Address",
+      "phone": "Phone Number",
+      "newPassword": "New Password",
+      "passwordPlaceholder": "Leave blank to keep current password",
+      "saveAccount": "Save Account",
+      "preferencesHeading": "Preferences & Regional",
+      "units": "Unit System",
+      "unitsMetric": "Metric (km, km/h, m)",
+      "unitsImperial": "Imperial (mi, mph, ft)",
+      "currency": "Currency",
+      "language": "Language",
+      "theme": "Theme",
+      "themeDark": "Dark Theme (Default)",
+      "themeLight": "Light Theme",
+      "sidebarLayout": "Sidebar Layout",
+      "sidebarStandard": "Standard (Detailed)",
+      "sidebarCompact": "Compact (Single line)",
+      "timeFormat": "Time Format",
+      "time24h": "24-hour (14:30)",
+      "time12h": "12-hour (2:30 PM)",
+      "dateFormat": "Date Format",
+      "breadcrumbs": "Live Breadcrumb Trail",
+      "breadcrumbsDisabled": "Disabled (Hidden)",
+      "breadcrumbs5": "Short (5 points)",
+      "breadcrumbs10": "Standard (10 points · Default)",
+      "breadcrumbs15": "Medium (15 points)",
+      "breadcrumbs25": "Long (25 points)",
+      "breadcrumbs40": "Extended (40 points)",
+      "savePreferences": "Save Preferences",
+      "mfaHeading": "Multi-Factor Authentication",
+      "mfaEnabled": "MFA is enabled for your account.",
+      "mfaDisabled": "MFA is not enabled for your account.",
+      "saved": "Profile saved",
+      "saveFailed": "Profile save failed"
+    },
+    "passkeys": {
+      "heading": "Passkeys",
+      "add": "Add Passkey",
+      "desc": "Passkeys let you sign in to your Routario account quickly and securely without entering your password.",
+      "unsupported": "Passkeys are not supported by this browser."
+    },
+    "appLock": {
+      "heading": "Biometric & PIN App Lock",
+      "desc": "Require PIN or biometric verification every time the app opens or returns from background.",
+      "noPasskeyNotice": "No passkey registered. App Lock will only use your PIN. Register a passkey above to enable fingerprint unlock.",
+      "autoLockLabel": "Auto-lock when idle or in background",
+      "timeout0": "Immediately (every time app opens or resumes)",
+      "timeout60": "After 1 minute",
+      "timeout300": "After 5 minutes",
+      "timeout900": "After 15 minutes",
+      "changePin": "Change PIN"
+    },
+    "tickets": {
+      "description": "Create tickets and track issue status, assignments, and comments.",
+      "searchPlaceholder": "Search tickets...",
+      "updated": "Updated",
+      "ticket": "Ticket",
+      "priority": "Priority",
+      "comments": "Comments",
+      "createdBy": "Created By",
+      "assignedTo": "Assigned To",
+      "loading": "Loading tickets..."
+    },
+    "webhooks": {
+      "description": "POST live position data to one or more URLs on every device update. Works with Home Assistant, Zapier, n8n, or any HTTP endpoint.",
+      "searchPlaceholder": "Search webhooks...",
+      "url": "URL"
+    },
+    "apiKeys": {
+      "description": "Create scoped REST API keys for integrations. New keys are shown once.",
+      "swaggerLink": "Open Swagger REST API documentation",
+      "searchPlaceholder": "Search API keys...",
+      "prefix": "Prefix",
+      "scopes": "Scopes",
+      "lastUsed": "Last Used"
+    },
+    "backups": {
+      "heading": "Backup & Restore",
+      "description": "Exports and restores are scoped to the current company."
+    }
+  },
+  "alerts": {
+    "title": "Alerts",
+    "empty": "No alerts",
+    "clearAll": "Clear All",
+    "markAllRead": "Mark all alerts as read",
+    "unread": "Unread",
+    "history": "History",
+    "searchPlaceholder": "Filter by vehicle, type, or message...",
+    "clearSearch": "Clear search",
+    "loadMore": "Load More",
+    "noMatch": "No alerts match the current filter.",
+    "confirmMarkAllRead": "Mark all alerts as read?",
+    "severity": {
+      "critical": "Critical",
+      "warning": "Warning",
+      "info": "Info"
+    },
+    "unreadCount": "{count} unread"
+  },
+  "backend": {
+    "alerts": {
+      "types": {
+        "speeding": "Speeding",
+        "idling": "Idling",
+        "geofence_enter": "Geofence Enter",
+        "geofence_exit": "Geofence Exit",
+        "proximity_enter": "Vehicle Proximity (Close)",
+        "proximity_exit": "Vehicle Proximity (Away)",
+        "offline": "Offline",
+        "towing": "Towing",
+        "maintenance": "Maintenance",
+        "low_battery": "Low Battery",
+        "harsh_brake": "Harsh Brake",
+        "harsh_accel": "Harsh Acceleration",
+        "unauthorized_driver": "Unauthorized Driver",
+        "route_waypoint_skipped": "Route Waypoint Skipped",
+        "route_off_route": "Route Deviation",
+        "route_completed": "Route Completed",
+        "custom": "Custom Alert",
+        "notification": "Notification"
+      },
+      "severity": {
+        "info": "INFO",
+        "warning": "WARNING",
+        "high": "HIGH",
+        "critical": "CRITICAL"
+      },
+      "messages": {
+        "speeding": "Speeding: {speed} km/h — road limit {limit} km/h (+{tolerance}% tolerance = {threshold} km/h).",
+        "low_battery": "Low Battery: {voltage}V (threshold {threshold}V)",
+        "low_battery_ev": "Low EV Battery: {soc}% (threshold {threshold}%)",
+        "towing": "Towing Alert: Vehicle moved {distance}m while parked.",
+        "idling": "Idle Alert: Vehicle idling for {minutes} min.",
+        "offline": "Device offline for over {hours}h.",
+        "geofence_enter": "Geofence Entered: {name}",
+        "geofence_exit": "Geofence Exited: {name}",
+        "proximity_enter": "Proximity Alert: {device_name} came within {threshold}m of {target_name} ({distance}m).",
+        "proximity_exit": "Proximity Alert: {device_name} moved away from {target_name} ({distance}m > {threshold}m).",
+        "maintenance_km_due": "Maintenance: {label} is due now! (at {due_km} km)",
+        "maintenance_km_soon": "Maintenance: {label} due in {remaining} km (at {due_km} km).",
+        "maintenance_date_due": "Maintenance: {label} is due today! (scheduled {due_date})",
+        "maintenance_date_soon": "Maintenance: {label} due in {days} day(s) (on {due_date}).",
+        "route_completed": "Route completed: {route}.",
+        "route_point_skipped": "Route point skipped: {point} on {route}.",
+        "route_deviation": "Route deviation: vehicle is {distance}m from {route}.",
+        "no_driver_expected_other": "Expected driver not present — '{driver}' is assigned (speed {speed} km/h).",
+        "no_driver_expected_none": "Expected driver not present — no driver is assigned (speed {speed} km/h).",
+        "no_driver_unassigned": "Vehicle is moving with no driver assigned (speed {speed} km/h).",
+        "beacon_specific": "Unauthorized driver: beacon '{beacon}' not detected for over {timeout}s with ignition on.",
+        "beacon_any": "Unauthorized driver: any authorised beacon not detected for over {timeout}s with ignition on.",
+        "device_event": "{event}: reported by device (value={value}).",
+        "device_event_sustained": "{event}: sustained for {duration}s (value={value}).",
+        "custom_rule_sustained": "{rule} (sustained for {duration}s)"
+      }
+    },
+    "notifications": {
+      "email": {
+        "subject": "{icon} Alert: {device} - {label}",
+        "heading": "Vehicle Alert",
+        "hello": "Hello {username},",
+        "intro": "An alert was triggered for vehicle '{device}':",
+        "vehicle": "Vehicle",
+        "alertRule": "Alert Rule",
+        "severity": "Severity",
+        "message": "Message",
+        "time": "Time",
+        "triggeredAt": "Triggered At",
+        "location": "Location",
+        "thresholdsHeading": "Configured Thresholds & Rule Details",
+        "regards": "Best regards,",
+        "platform": "Routario GPS Telematics Platform"
+      }
+    },
+    "reports": {
+      "summary": {
+        "label": "Fleet Summary",
+        "description": "Totals per vehicle for the selected period — trips, distance, driving time, and top speed."
+      },
+      "trips": {
+        "label": "Trip List",
+        "description": "Individual trips with start/end location, distance, duration, and driver. Click any row to view the route on a map."
+      },
+      "daily": {
+        "label": "Daily Activity",
+        "description": "Trip activity aggregated by day for the whole fleet, each vehicle, or each driver."
+      },
+      "drivers": {
+        "label": "Driver Activity",
+        "description": "Activity per driver for the selected period — trips, distance, driving time, and top speed."
+      },
+      "alerts": {
+        "label": "Alerts",
+        "description": "Alert history for the selected period. Admins can filter by user."
+      },
+      "geofences": {
+        "label": "Geofence Activity",
+        "description": "Geofence enter and exit activity by vehicle, geofence, event, and recipient."
+      },
+      "sensors": {
+        "label": "Vehicle Sensors",
+        "description": "Current sensor readings for all vehicles. Enable historical data to view sensor values over a date range."
+      },
+      "sensor_graphs": {
+        "label": "Sensor Graphs",
+        "description": "Interactive sensor graphs and data tables for up to 5 vehicles across a date range."
+      },
+      "logbook": {
+        "label": "Logbook",
+        "description": "Fuel or maintenance logbook reports for the selected vehicles and period."
+      },
+      "eco_driving": {
+        "label": "Eco-Driving",
+        "description": "Driver safety performance, eco scores (0-100), harsh accelerations, harsh braking, sharp cornering, and speeding metrics."
+      },
+      "sim_cards": {
+        "label": "SIM Cards",
+        "description": "SIM card data usage, cost, and session history for assigned vehicles over the selected period."
+      },
+      "sip_calls": {
+        "label": "SIP Calls",
+        "description": "Outbound VoIP and SIP voice call history, call duration, status, and destination extensions."
+      },
+      "users": {
+        "label": "User Fleet",
+        "description": "Account readiness by user — vehicle access, push status, notification channels, alert backlog, schedules, and key permissions."
+      },
+      "billing": {
+        "label": "Billing",
+        "description": "Draft billing usage and totals by company for the selected billing period."
+      },
+      "audit": {
+        "label": "Audit",
+        "description": "System audit log for super admins."
+      }
+    },
+    "systemSettings": {
+      "categories": {
+        "VoIP & SIP Voice Calls": "VoIP & SIP Voice Calls",
+        "AI Copilot & LLM Engine": "AI Copilot & LLM Engine",
+        "Security & Token Policies": "Security & Token Policies",
+        "History Data & Retention": "History Data & Retention",
+        "Telematics & Trip Rules": "Telematics & Trip Rules",
+        "Email & SMTP Notifications": "Email & SMTP Notifications",
+        "Web Push Notifications": "Web Push Notifications",
+        "Core System & Operations": "Core System & Operations",
+        "Infrastructure Diagnostics": "Infrastructure Diagnostics",
+        "Maps, Geocoding & Routing": "Maps, Geocoding & Routing",
+        "Single Sign-On (SSO)": "Single Sign-On (SSO)"
+      },
+      "fields": {
+        "log_level": {
+          "label": "System Log Level",
+          "description": "Global logging verbosity level"
+        },
+        "offline_check_interval_seconds": {
+          "label": "Offline Check Interval (s)",
+          "description": "Offline device detection check frequency in seconds"
+        },
+        "enable_websockets": {
+          "label": "WebSockets Enabled",
+          "description": "Enable live WebSocket connection server"
+        },
+        "enable_notifications": {
+          "label": "Notifications Enabled",
+          "description": "Enable push notification delivery system"
+        },
+        "enable_command_queue": {
+          "label": "Command Queue Enabled",
+          "description": "Enable background queueing for device commands"
+        },
+        "smtp_enabled": {
+          "label": "SMTP Email Enabled",
+          "description": "Enable sending platform system emails for alerts and ticket assignments"
+        },
+        "smtp_host": {
+          "label": "SMTP Server Host",
+          "description": "SMTP server host address (e.g. smtp.gmail.com)"
+        },
+        "smtp_port": {
+          "label": "SMTP Server Port",
+          "description": "SMTP server port (usually 587 for TLS, 465 for SSL)"
+        },
+        "smtp_username": {
+          "label": "SMTP Username / Email",
+          "description": "Authentication username or email address"
+        },
+        "smtp_password": {
+          "label": "SMTP Password",
+          "description": "SMTP authentication password or app password"
+        },
+        "smtp_use_tls": {
+          "label": "Use STARTTLS",
+          "description": "Enable TLS encryption for outgoing emails"
+        },
+        "smtp_from_email": {
+          "label": "Sender Email (From)",
+          "description": "Email address shown as the sender (e.g. noreply@example.com)"
+        },
+        "smtp_from_name": {
+          "label": "Sender Display Name",
+          "description": "Display name shown in recipient email clients"
+        },
+        "voip_enabled": {
+          "label": "VoIP Calling Enabled",
+          "description": "Enable placing automated SIP / VoIP voice call alarms for critical alerts"
+        },
+        "voip_server": {
+          "label": "SIP Server Host",
+          "description": "SIP PBX server host address or IP (e.g. 192.168.1.100 or sip.example.com)"
+        },
+        "voip_port": {
+          "label": "SIP Server Port",
+          "description": "SIP signaling port (default 5060 for UDP/TCP, 5061 for TLS)"
+        },
+        "voip_username": {
+          "label": "SIP Username",
+          "description": "SIP account username or registration ID"
+        },
+        "voip_password": {
+          "label": "SIP Password",
+          "description": "SIP account authentication password"
+        },
+        "voip_from_extension": {
+          "label": "Caller ID / Extension",
+          "description": "Outbound caller extension / ID (optional, defaults to username)"
+        },
+        "voip_repeat": {
+          "label": "Message Repeat Count",
+          "description": "Number of times voice alarm message repeats on answer"
+        },
+        "voip_pause_seconds": {
+          "label": "Repeat Pause Duration (Seconds)",
+          "description": "Seconds of silence between voice message repetitions"
+        },
+        "voip_tts_engine": {
+          "label": "TTS Engine",
+          "description": "Text-to-speech generation engine for voice alarms"
+        },
+        "voip_gtts_language": {
+          "label": "gTTS Language",
+          "description": "Voice language for Google Translate TTS synthesis"
+        },
+        "voip_espeak_voice": {
+          "label": "eSpeak Voice / Language",
+          "description": "Voice language variant for eSpeak synthesis"
+        },
+        "voip_espeak_speed": {
+          "label": "eSpeak Speech Speed (WPM)",
+          "description": "Speech speed in words per minute (50 to 300, default 150)"
+        },
+        "voip_espeak_pitch": {
+          "label": "eSpeak Voice Pitch",
+          "description": "Voice pitch level from 0 to 99 (default 50)"
+        },
+        "voip_gemini_api_key": {
+          "label": "Gemini API Key (Optional)",
+          "description": "Leave blank to use the platform's Gemini API key configured in AI Copilot"
+        },
+        "voip_gemini_model": {
+          "label": "Gemini Audio Model",
+          "description": "Google Gemini Text-to-Speech audio model"
+        },
+        "voip_gemini_voice": {
+          "label": "Gemini Neural Voice",
+          "description": "Persona and voice timbre for audio synthesis"
+        },
+        "voip_gemini_language": {
+          "label": "Gemini Voice Language",
+          "description": "Voice language for synthesis (alerts will be automatically translated if not in English)"
+        },
+        "voip_tts_cache_retention_days": {
+          "label": "TTS Audio Cache Retention (Days)",
+          "description": "Number of days to keep cached TTS audio files in uploads/tts before auto-purging unused files (0 to disable purge)"
+        },
+        "llm_enabled": {
+          "label": "LLM Enabled",
+          "description": "Enable or disable platform-wide AI Copilot and custom LLM reports"
+        },
+        "llm_active_provider": {
+          "label": "Active LLM Provider",
+          "description": "Active LLM provider plugin"
+        },
+        "llm_gemini_api_key": {
+          "label": "Gemini API Key",
+          "description": "Google AI Studio API key (starts with AIzaSy...)"
+        },
+        "llm_gemini_model": {
+          "label": "Gemini Model",
+          "description": "Select Gemini model version"
+        },
+        "llm_openai_api_key": {
+          "label": "OpenAI API Key",
+          "description": "OpenAI API secret key (starts with sk-proj-...)"
+        },
+        "llm_openai_model": {
+          "label": "OpenAI Model",
+          "description": "Select OpenAI model version"
+        },
+        "llm_anthropic_api_key": {
+          "label": "Anthropic API Key",
+          "description": "Anthropic API key (starts with sk-ant-...)"
+        },
+        "llm_anthropic_model": {
+          "label": "Anthropic Model",
+          "description": "Select Claude model version"
+        },
+        "llm_ollama_base_url": {
+          "label": "Ollama Base URL",
+          "description": "Base URL of local Ollama or OpenAI-compatible server"
+        },
+        "llm_ollama_model": {
+          "label": "Ollama Model Name",
+          "description": "Model name (e.g. llama3.2, mistral, qwen2.5)"
+        },
+        "llm_ollama_api_key": {
+          "label": "Ollama API Key (Optional)",
+          "description": "Optional bearer authorization key"
+        },
+        "llm_temperature": {
+          "label": "Temperature",
+          "description": "Controls output randomness (0.0 to 1.0)"
+        },
+        "vapid_mailto": {
+          "label": "VAPID Admin Email",
+          "description": "Contact email header for Web Push subscriptions"
+        },
+        "vapid_public_key": {
+          "label": "VAPID Public Key",
+          "description": "Web Push VAPID Public Key"
+        },
+        "vapid_private_key": {
+          "label": "VAPID Private Key",
+          "description": "Web Push VAPID Private Key"
+        },
+        "trip_min_distance_km": {
+          "label": "Trip Min Distance (km)",
+          "description": "Minimum distance threshold to classify a movement as a valid trip (filters GPS drift)"
+        },
+        "trip_min_duration_seconds": {
+          "label": "Trip Min Duration (s)",
+          "description": "Minimum duration in seconds required for a valid trip"
+        },
+        "default_driver_icon": {
+          "label": "Default Driver Icon",
+          "description": "Default icon URL for unlinked drivers (e.g. /icons/default-driver.svg)"
+        },
+        "geocoding_enabled": {
+          "label": "Geocoding Enabled",
+          "description": "Enable reverse geocoding on incoming GPS coordinates (Nominatim)"
+        },
+        "geocoding_provider": {
+          "label": "Geocoding Provider",
+          "description": "Reverse geocoding provider (Nominatim supported)"
+        },
+        "valhalla_enabled": {
+          "label": "Valhalla Enabled",
+          "description": "Enable Valhalla road-snapping & speed limits engine"
+        },
+        "valhalla_url": {
+          "label": "Valhalla Service URL",
+          "description": "URL of the Valhalla routing service (e.g. http://localhost:8002)"
+        },
+        "history_batch_size": {
+          "label": "History Batch Size (Map Points)",
+          "description": "Number of GPS history points loaded per map page/batch"
+        },
+        "history_max_api_limit": {
+          "label": "History Max API Limit",
+          "description": "Maximum GPS history points allowed in a single API query"
+        },
+        "history_retention_enabled": {
+          "label": "Auto Truncation Enabled",
+          "description": "Automatically purge old historical position data past retention period"
+        },
+        "history_retention_days": {
+          "label": "History Retention (Days)",
+          "description": "Number of days to keep historical position records before truncation"
+        },
+        "history_downsample_enabled": {
+          "label": "Time-Series Downsampling Enabled",
+          "description": "Automatically downsample older historical position data to save storage while preserving trip continuity and state changes"
+        },
+        "history_downsample_days": {
+          "label": "Downsample After (Days)",
+          "description": "Number of days after which high-frequency GPS records are downsampled"
+        },
+        "history_downsample_interval_seconds": {
+          "label": "Downsample Resolution (Seconds)",
+          "description": "Target minimum interval between preserved GPS points during downsampling (e.g. 60s)"
+        },
+        "secret_key": {
+          "label": "JWT Secret Key",
+          "description": "Secret key used for signing JWT authentication tokens"
+        },
+        "algorithm": {
+          "label": "JWT Algorithm",
+          "description": "Cryptographic algorithm used for signing tokens"
+        },
+        "access_token_expire_minutes": {
+          "label": "Token Expiry (minutes)",
+          "description": "JWT Access Token lifetime in minutes"
+        },
+        "passkey_rp_name": {
+          "label": "Passkey RP Name",
+          "description": "WebAuthn / Passkey Relying Party Name"
+        },
+        "passkey_rp_id": {
+          "label": "Passkey RP ID",
+          "description": "WebAuthn / Passkey Relying Party ID"
+        },
+        "passkey_origin": {
+          "label": "Passkey Origin",
+          "description": "WebAuthn / Passkey Expected Origin URL"
+        },
+        "sso_enabled": {
+          "label": "SSO Enabled",
+          "description": "Master switch for OpenID Connect SSO authentication"
+        },
+        "sso_provider_name": {
+          "label": "Provider Display Name",
+          "description": "SSO provider name shown on login page"
+        },
+        "sso_issuer_url": {
+          "label": "Issuer URL",
+          "description": "OpenID Connect Issuer URL (e.g. Keycloak / Okta)"
+        },
+        "sso_client_id": {
+          "label": "Client ID",
+          "description": "OAuth2 / OIDC Client ID"
+        },
+        "sso_client_secret": {
+          "label": "Client Secret",
+          "description": "OAuth2 / OIDC Client Secret"
+        },
+        "sso_redirect_uri": {
+          "label": "Redirect Callback URI",
+          "description": "Explicit SSO Callback Redirect URI"
+        },
+        "sso_scopes": {
+          "label": "Requested Scopes",
+          "description": "OIDC scopes requested"
+        },
+        "sso_allowed_domains": {
+          "label": "Allowed Email Domains",
+          "description": "Comma-separated list of allowed email domains"
+        },
+        "sso_require_verified_email": {
+          "label": "Require Verified Email",
+          "description": "Enforce verified email check from OIDC provider"
+        },
+        "database_url": {
+          "label": "Database Connection URL",
+          "description": "Active database connection string"
+        },
+        "db_pool_size": {
+          "label": "DB Pool Size",
+          "description": "Database connection pool size"
+        },
+        "db_max_overflow": {
+          "label": "DB Max Overflow",
+          "description": "Database connection pool overflow limit"
+        },
+        "redis_url": {
+          "label": "Redis Server URL",
+          "description": "Redis connection URL"
+        },
+        "redis_cache_ttl": {
+          "label": "Redis Cache TTL (s)",
+          "description": "Default cache expiration in seconds"
+        },
+        "api_host": {
+          "label": "API Host",
+          "description": "Server listening network interface"
+        },
+        "api_port": {
+          "label": "API Port",
+          "description": "Server listening network port"
+        },
+        "api_workers": {
+          "label": "API Workers",
+          "description": "Server worker process count"
+        }
+      }
+    }
+  },
+  "tooltips": {
+    "AI Copilot": "AI Copilot",
+    "Alerts": "Alerts",
+    "All vehicles": "All vehicles",
+    "Cancel Geofence Edit": "Cancel Geofence Edit",
+    "Change Date Range": "Change Date Range",
+    "Click to change profile icon": "Click to change profile icon",
+    "Close": "Close",
+    "Close History": "Close History",
+    "Close route panel": "Close route panel",
+    "Delete saved command": "Delete saved command",
+    "Double-click to edit title": "Double-click to edit title",
+    "Drag to resize or tap to toggle": "Drag to resize or tap to toggle",
+    "Exit History": "Exit History",
+    "Export full device configuration to JSON": "Export full device configuration to JSON",
+    "Geofence Tools": "Geofence Tools",
+    "Idling": "Idling",
+    "Map Layers": "Map Layers",
+    "Moving": "Moving",
+    "Next Event": "Next Event",
+    "Notification Severity Level": "Notification Severity Level",
+    "Offline": "Offline",
+    "Open full interactive sensor report": "Open full interactive sensor report",
+    "Pan Left": "Pan Left",
+    "Pan Right": "Pan Right",
+    "Play/Pause": "Play/Pause",
+    "Playback speed": "Playback speed",
+    "Previous Event": "Previous Event",
+    "Reset Zoom to full time range": "Reset Zoom to full time range",
+    "Reset back to Gravatar": "Reset back to Gravatar",
+    "Routes": "Routes",
+    "Save for this device": "Save for this device",
+    "Select date": "Select date",
+    "Select date and time": "Select date and time",
+    "Settings": "Settings",
+    "Show eco driving events on map": "Show eco driving events on map",
+    "Show my location": "Show my location",
+    "Show only records where the value changed": "Show only records where the value changed",
+    "Show password": "Show password",
+    "Sort order": "Sort order",
+    "Stop following": "Stop following",
+    "Stopped": "Stopped",
+    "Switch to animated lines": "Switch to animated lines",
+    "Toggle Sidebar": "Toggle Sidebar",
+    "Voice PTT": "Voice PTT",
+    "Zoom In": "Zoom In",
+    "Zoom Out": "Zoom Out"
+  }
+}
