@@ -90,6 +90,19 @@ class ProximityAlert(BaseAlert):
                     required=False,
                     help_text="How long the vehicle must stay close or away before triggering the alert. Use 0 to alert immediately.",
                 ),
+                AlertField(
+                    key="engine_status",
+                    label="Engine Status",
+                    field_type="select",
+                    default="any",
+                    required=False,
+                    options=[
+                        {"value": "any", "label": "Any (Ignore Engine Status)"},
+                        {"value": "on", "label": "Engine On (Ignition On)"},
+                        {"value": "off", "label": "Engine Off (Ignition Off)"},
+                    ],
+                    help_text="Optionally require this vehicle's engine/ignition to be on or off before triggering.",
+                ),
             ],
         )
 
@@ -125,6 +138,21 @@ class ProximityAlert(BaseAlert):
         except (TypeError, ValueError):
             duration_seconds = 0
 
+        engine_status = str(params.get("engine_status", "any") or "any").lower()
+        if engine_status not in ("any", "on", "off"):
+            engine_status = "any"
+
+        state_key = f"proximity_{target_id}_in_range"
+        pending_key = f"proximity_{target_id}_pending"
+
+        if engine_status != "any":
+            ignition = getattr(position, "ignition", None)
+            if ignition is None:
+                ignition = getattr(state, "ignition_on", None)
+            if (engine_status == "on" and ignition is not True) or (engine_status == "off" and ignition is not False):
+                state.alert_states[pending_key] = None
+                return []
+
         db = get_db()
         target_device = await db.get_device_by_id(target_id)
         if not target_device or not target_device.is_active:
@@ -154,8 +182,6 @@ class ProximityAlert(BaseAlert):
         distance_m = max(0.0, center_distance_m - device_accuracy_m - target_accuracy_m)
 
         is_in_range = distance_m <= threshold_m
-        state_key = f"proximity_{target_id}_in_range"
-        pending_key = f"proximity_{target_id}_pending"
         was_in_range = state.alert_states.get(state_key)
 
         # On first evaluation, avoid firing a spurious "exit" if the vehicles
@@ -226,6 +252,7 @@ class ProximityAlert(BaseAlert):
                         "target_accuracy_m": round(target_accuracy_m),
                         "threshold_m": threshold_int,
                         "duration_seconds": duration_seconds,
+                        "engine_status": engine_status,
                         "event": "enter",
                     },
                 }
@@ -253,6 +280,7 @@ class ProximityAlert(BaseAlert):
                         "target_accuracy_m": round(target_accuracy_m),
                         "threshold_m": threshold_int,
                         "duration_seconds": duration_seconds,
+                        "engine_status": engine_status,
                         "event": "exit",
                     },
                 }

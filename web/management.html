@@ -989,36 +989,6 @@
                                 </label>
                                 <input type="number" id="offlineTimeoutHours" class="form-input" placeholder="24" step="1" min="1" value="24">
                             </div>
-                            <div class="form-group" id="deviceCheckinSection" style="display:none;margin-top:0.5rem;padding:0.85rem;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-primary, rgba(0,0,0,0.12));">
-                                <label class="form-label" style="display:flex;align-items:center;gap:0.4rem;">
-                                    <i class="mdi mdi-qrcode-scan"></i>
-                                    <span>Driver Check-In (QR / NFC)</span>
-                                </label>
-                                <div class="form-help" style="margin-bottom:0.6rem;">Uses <code>web+routario://checkin/...</code> so scanning opens your installed PWA without exposing the server URL.</div>
-                                <div id="deviceCheckinEmpty" style="display:none;">
-                                    <button type="button" class="btn btn-secondary" onclick="generateDeviceCheckinToken(false)">
-                                        <i class="mdi mdi-qrcode-plus"></i> Generate QR / NFC Token
-                                    </button>
-                                </div>
-                                <div id="deviceCheckinActive" style="display:none;">
-                                    <div style="display:flex;gap:0.85rem;align-items:center;flex-wrap:wrap;">
-                                        <div id="deviceCheckinQr" style="background:#fff;padding:6px;border-radius:8px;display:inline-flex;"></div>
-                                        <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:0.5rem;">
-                                            <input type="text" id="deviceCheckinUri" class="form-input" readonly style="font-family:var(--font-mono, monospace);font-size:0.75rem;">
-                                            <div class="checkin-mode-toggle" id="deviceCheckinModeToggle" role="group" aria-label="Check-in QR mode">
-                                                <button type="button" class="checkin-mode-btn active" data-include-url="false" onclick="setDeviceCheckinMode(false)"><i class="mdi mdi-cellphone-lock"></i> App Only</button>
-                                                <button type="button" class="checkin-mode-btn" data-include-url="true" onclick="setDeviceCheckinMode(true)"><i class="mdi mdi-link-variant"></i> Direct URL</button>
-                                            </div>
-                                            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-                                                <button type="button" class="btn btn-secondary" style="font-size:0.78rem;" onclick="copyDeviceCheckinUri()"><i class="mdi mdi-content-copy"></i> Copy NFC URI</button>
-                                                <button type="button" class="btn btn-secondary" style="font-size:0.78rem;" onclick="printDeviceCheckinQr()"><i class="mdi mdi-printer"></i> Print QR</button>
-                                                <button type="button" class="btn btn-secondary" style="font-size:0.78rem;" onclick="generateDeviceCheckinToken(true)" title="Rotate token"><i class="mdi mdi-refresh"></i></button>
-                                                <button type="button" class="btn btn-danger" style="font-size:0.78rem;" onclick="revokeDeviceCheckinToken()" title="Revoke token"><i class="mdi mdi-delete"></i></button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
                             <div class="form-group">
                                 <label class="form-label">
                                     Trip Merge Gap (minutes)

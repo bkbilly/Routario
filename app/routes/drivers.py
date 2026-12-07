@@ -294,18 +294,28 @@ class DriverCheckinRequest(BaseModel):
     action: str = "toggle"  # "checkin" | "checkout" | "toggle"
 
 
-def _extract_checkin_token(raw: str) -> str:
+def _extract_checkin_params(raw: str) -> tuple[str, Optional[int]]:
     val = (raw or "").strip()
-    prefix = "web+routario://checkin/"
-    if val.lower().startswith(prefix):
-        val = val[len(prefix):]
-    elif "://" in val:
+    driver_id: Optional[int] = None
+    if "://" in val:
         from urllib.parse import urlparse, parse_qs
         parsed = urlparse(val)
-        checkin_vals = parse_qs(parsed.query).get("checkin")
-        if checkin_vals:
-            val = checkin_vals[0]
-    return val.strip("/").strip()
+        qs = parse_qs(parsed.query)
+        raw_did = qs.get("driver_id", [None])[0]
+        if raw_did is not None and str(raw_did).strip().isdigit():
+            driver_id = int(str(raw_did).strip())
+        if val.lower().startswith("web+routario://checkin/"):
+            val = parsed.path.lstrip("/") or val[len("web+routario://checkin/"):].split("?", 1)[0]
+        else:
+            checkin_vals = qs.get("checkin")
+            if checkin_vals:
+                val = checkin_vals[0]
+    return val.strip("/").strip(), driver_id
+
+
+def _extract_checkin_token(raw: str) -> str:
+    token, _ = _extract_checkin_params(raw)
+    return token
 
 
 @router.post("/checkin")
@@ -314,7 +324,7 @@ async def driver_checkin_by_token(
     current_user: User = Depends(get_current_user),
 ):
     """Check in / check out of a vehicle using its QR/NFC `web+routario://checkin/<token>` token."""
-    token = _extract_checkin_token(req.token)
+    token, url_driver_id = _extract_checkin_params(req.token)
     if not token:
         raise HTTPException(status_code=400, detail="Missing check-in token")
 
@@ -344,17 +354,18 @@ async def driver_checkin_by_token(
         can_pick_driver = current_user.is_admin or current_user.is_company_admin or user_has_permission(current_user, "manage_drivers")
 
         driver = None
-        if req.driver_id is not None:
-            if not can_pick_driver:
-                raise HTTPException(status_code=403, detail="Not allowed to select another driver")
-            driver = await session.get(Driver, req.driver_id)
+        effective_driver_id = req.driver_id if req.driver_id is not None else url_driver_id
+        if effective_driver_id is not None:
+            driver = await session.get(Driver, effective_driver_id)
             if not driver:
                 raise HTTPException(status_code=404, detail="Driver not found")
+            if not can_pick_driver and driver.user_id != current_user.id:
+                raise HTTPException(status_code=403, detail="Not allowed to select another driver")
             if not current_user.is_admin and driver.company_id != current_user.company_id:
                 raise HTTPException(status_code=403, detail="Access denied")
         else:
             d_res = await session.execute(select(Driver).where(Driver.user_id == current_user.id))
-            driver = d_res.scalar_one_or_none()
+            driver = d_res.scalars().first()
 
         if not driver:
             if can_pick_driver:

@@ -49,6 +49,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('dashboardRoutesBtn')?.style.removeProperty('display');
         loadDashboardRoutes({ force: true });
     }
+    if (hasPermission('manage_drivers')) {
+        document.getElementById('dashScanQrBtn')?.style.removeProperty('display');
+    } else {
+        document.getElementById('dashScanQrBtn')?.remove();
+    }
 
     // Restore saved sort (fixes the bug where sort was highlighted but not active)
     const savedSort = localStorage.getItem('vehicleSortMode') || 'name';
@@ -80,11 +85,15 @@ async function _handleProtocolCheckinFromUrl() {
     const raw = params.get('checkin');
     if (!raw) return;
 
+    const rawDid = params.get('driver_id');
+    const driverId = rawDid && /^\d+$/.test(rawDid.trim()) ? parseInt(rawDid.trim(), 10) : null;
+
     params.delete('checkin');
+    params.delete('driver_id');
     const qs = params.toString();
     window.history.replaceState({}, '', `${window.location.pathname}${qs ? '?' + qs : ''}${window.location.hash}`);
 
-    await _submitDriverCheckin(raw);
+    await _submitDriverCheckin(raw, driverId);
 }
 
 async function _submitDriverCheckin(rawToken, driverId = null, action = 'toggle') {

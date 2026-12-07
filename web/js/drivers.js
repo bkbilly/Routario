@@ -711,11 +711,16 @@ window.onDriverVehiclesAllChange = onDriverVehiclesAllChange;
 window._adjustDriverRuleHeight = _adjustDriverRuleHeight;
 
 let _drvCheckinIncludeUrl = false;
+let _drvCheckinDriverId = '';
 
 function _drvBuildCheckinUri(token) {
-    return _drvCheckinIncludeUrl
-        ? `${window.location.origin}/gps-dashboard.html?checkin=${encodeURIComponent(token)}`
-        : `web+routario://checkin/${token}`;
+    const did = _drvCheckinDriverId ? String(_drvCheckinDriverId).trim() : '';
+    if (_drvCheckinIncludeUrl) {
+        const base = `${window.location.origin}/gps-dashboard.html?checkin=${encodeURIComponent(token)}`;
+        return did ? `${base}&driver_id=${encodeURIComponent(did)}` : base;
+    }
+    const base = `web+routario://checkin/${token}`;
+    return did ? `${base}?driver_id=${encodeURIComponent(did)}` : base;
 }
 
 function _drvCheckinModeToggleHtml(onToggleExpr) {
@@ -727,12 +732,28 @@ function _drvCheckinModeToggleHtml(onToggleExpr) {
     `;
 }
 
+function _drvCheckinDriverSelectHtml(onChangeExpr) {
+    const opts = (_drivers || [])
+        .map(d => `<option value="${d.id}"${String(d.id) === String(_drvCheckinDriverId) ? ' selected' : ''}>${_esc(d.name)}</option>`)
+        .join('');
+    return `
+        <select class="form-input drv-checkin-driver-select" onchange="${onChangeExpr}(this.value)" style="font-size:0.8rem;padding:0.35rem 0.6rem;min-width:170px;width:auto;">
+            <option value="">Auto / Let user select</option>
+            ${opts}
+        </select>
+    `;
+}
+
 function _drvSyncCheckinManagerDom() {
     const modal = document.getElementById('driverCheckinQrModal');
     if (!modal) return;
     modal.querySelectorAll('.checkin-mode-btn').forEach(btn => {
         btn.classList.toggle('active', (btn.dataset.includeUrl === 'true') === _drvCheckinIncludeUrl);
     });
+    const drvSel = modal.querySelector('.drv-checkin-driver-select');
+    if (drvSel && drvSel.value !== String(_drvCheckinDriverId)) {
+        drvSel.value = String(_drvCheckinDriverId);
+    }
     modal.querySelectorAll('.drv-qr-row').forEach(row => {
         const devId = parseInt(row.dataset.deviceId, 10);
         const dev = _devices.find(d => d.id === devId);
@@ -748,19 +769,13 @@ function _drvToggleCheckinIncludeUrl(checked) {
     _drvSyncCheckinManagerDom();
 }
 
-async function openDriverCheckinQrManager() {
-    await _loadDevices();
-    document.getElementById('driverCheckinQrModal')?.remove();
+function _drvSetCheckinDriver(driverId) {
+    _drvCheckinDriverId = driverId ? String(driverId) : '';
+    _drvSyncCheckinManagerDom();
+}
 
-    const modal = document.createElement('div');
-    modal.id = 'driverCheckinQrModal';
-    modal.className = 'modal active';
-    modal.style.zIndex = '2500';
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.remove();
-    });
-
-    const rowsHtml = _devices.filter(d => d.is_active !== false).map(d => {
+function _drvBuildCheckinRowsHtml() {
+    return _devices.filter(d => d.is_active !== false).map(d => {
         const uri = d.checkin_token ? _drvBuildCheckinUri(d.checkin_token) : '';
         return `
         <div class="drv-qr-row" data-device-id="${d.id}" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.65rem 0;border-bottom:1px solid var(--border-color);">
@@ -778,6 +793,22 @@ async function openDriverCheckinQrManager() {
             </div>
         </div>`;
     }).join('') || '<p style="color:var(--text-muted);">No active vehicles found.</p>';
+}
+
+async function openDriverCheckinQrManager() {
+    await Promise.all([
+        _loadDevices(),
+        _drivers.length ? Promise.resolve() : _loadDrivers(),
+    ]);
+    document.getElementById('driverCheckinQrModal')?.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'driverCheckinQrModal';
+    modal.className = 'modal active';
+    modal.style.zIndex = '2500';
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.remove();
+    });
 
     modal.innerHTML = `
         <div class="modal-content" style="height:auto;max-height:calc(100vh - 2rem);width:min(620px, 94vw);max-width:620px;display:flex;flex-direction:column;">
@@ -787,15 +818,25 @@ async function openDriverCheckinQrManager() {
             </div>
             <div style="padding:0.9rem 1.25rem;overflow-y:auto;flex:1;">
                 <p style="font-size:0.82rem;color:var(--text-muted);margin:0 0 0.55rem;">
-                    Use <strong>App Only</strong> (<code>web+routario://</code>) with the in-app QR scanner to hide your server URL, or <strong>Direct URL</strong> for native phone cameras.
+                    Use <strong>App Only</strong> (<code>web+routario://</code>) with the in-app QR scanner to hide your server URL, or <strong>Direct URL</strong> for native phone cameras. Leave driver on <strong>Auto</strong> to use the account's linked driver or prompt on scan.
                 </p>
-                <div style="margin-bottom:0.75rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
                     ${_drvCheckinModeToggleHtml('_drvToggleCheckinIncludeUrl')}
+                    ${_drvCheckinDriverSelectHtml('_drvSetCheckinDriver')}
                 </div>
-                ${rowsHtml}
+                <div id="drvQrRowsContainer">${_drvBuildCheckinRowsHtml()}</div>
             </div>
         </div>`;
     document.body.appendChild(modal);
+}
+
+function _drvRefreshCheckinRowsInPlace() {
+    const container = document.getElementById('drvQrRowsContainer');
+    if (container) {
+        container.innerHTML = _drvBuildCheckinRowsHtml();
+    } else {
+        openDriverCheckinQrManager();
+    }
 }
 
 async function _drvGenerateCheckin(deviceId) {
@@ -805,7 +846,7 @@ async function _drvGenerateCheckin(deviceId) {
         if (!res.ok) throw new Error(data.detail || 'Failed');
         const dev = _devices.find(d => d.id === deviceId);
         if (dev) dev.checkin_token = data.token;
-        openDriverCheckinQrManager();
+        _drvRefreshCheckinRowsInPlace();
     } catch (e) {
         showAlert(e.message || 'Failed to generate token', 'error');
     }
@@ -819,7 +860,7 @@ async function _drvRevokeCheckin(deviceId) {
         const dev = _devices.find(d => d.id === deviceId);
         if (dev) dev.checkin_token = null;
         showAlert('Check-in token removed', 'info');
-        openDriverCheckinQrManager();
+        _drvRefreshCheckinRowsInPlace();
     } catch (e) {
         showAlert(e.message || 'Failed to revoke token', 'error');
     }
@@ -832,8 +873,7 @@ function _drvCopyCheckinUri(deviceId) {
     navigator.clipboard?.writeText(uri).then(() => showAlert(`Copied ${uri}`, 'success')).catch(() => {});
 }
 
-function _drvSetSingleQrMode(deviceId, includeUrl) {
-    _drvCheckinIncludeUrl = !!includeUrl;
+function _drvSyncSingleQrDom(deviceId) {
     const pop = document.getElementById('drvSingleQrModal');
     const dev = _devices.find(d => d.id === deviceId);
     if (pop && dev?.checkin_token) {
@@ -841,6 +881,10 @@ function _drvSetSingleQrMode(deviceId, includeUrl) {
         pop.querySelectorAll('.checkin-mode-btn').forEach(btn => {
             btn.classList.toggle('active', (btn.dataset.includeUrl === 'true') === _drvCheckinIncludeUrl);
         });
+        const drvSel = pop.querySelector('.drv-checkin-driver-select');
+        if (drvSel && drvSel.value !== String(_drvCheckinDriverId)) {
+            drvSel.value = String(_drvCheckinDriverId);
+        }
         const qrTarget = document.getElementById('drvSingleQrTarget');
         if (qrTarget) {
             qrTarget.innerHTML = '';
@@ -854,6 +898,16 @@ function _drvSetSingleQrMode(deviceId, includeUrl) {
         if (uriEl) uriEl.textContent = uri;
     }
     _drvSyncCheckinManagerDom();
+}
+
+function _drvSetSingleQrMode(deviceId, includeUrl) {
+    _drvCheckinIncludeUrl = !!includeUrl;
+    _drvSyncSingleQrDom(deviceId);
+}
+
+function _drvSetSingleQrDriver(deviceId, driverId) {
+    _drvCheckinDriverId = driverId ? String(driverId) : '';
+    _drvSyncSingleQrDom(deviceId);
 }
 
 function _drvShowCheckinQr(deviceId) {
@@ -876,8 +930,11 @@ function _drvShowCheckinQr(deviceId) {
                 <button type="button" class="modal-close" onclick="this.closest('.modal').remove()"><i class="mdi mdi-close"></i></button>
             </div>
             <div style="padding:1.25rem;display:flex;flex-direction:column;align-items:center;gap:0.75rem;overflow:hidden;">
-                ${_drvCheckinModeToggleHtml(`(v)=>_drvSetSingleQrMode(${deviceId},v)`)}
-                <div id="drvSingleQrTarget" style="background:#fff;padding:12px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;width:min(280px, 70vw, calc(100dvh - 250px));height:min(280px, 70vw, calc(100dvh - 250px));max-width:100%;"></div>
+                <div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;width:100%;">
+                    ${_drvCheckinModeToggleHtml(`(v)=>_drvSetSingleQrMode(${deviceId},v)`)}
+                    ${_drvCheckinDriverSelectHtml(`(v)=>_drvSetSingleQrDriver(${deviceId},v)`)}
+                </div>
+                <div id="drvSingleQrTarget" style="background:#fff;padding:12px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;width:min(280px, 70vw, calc(100dvh - 295px));height:min(280px, 70vw, calc(100dvh - 295px));max-width:100%;"></div>
                 <div id="drvSingleQrUri" style="font-family:var(--font-mono,monospace);font-size:0.75rem;word-break:break-all;color:var(--text-muted);">${_esc(uri)}</div>
             </div>
         </div>`;
@@ -903,4 +960,6 @@ window._drvRevokeCheckin = _drvRevokeCheckin;
 window._drvCopyCheckinUri = _drvCopyCheckinUri;
 window._drvShowCheckinQr = _drvShowCheckinQr;
 window._drvSetSingleQrMode = _drvSetSingleQrMode;
+window._drvSetSingleQrDriver = _drvSetSingleQrDriver;
 window._drvToggleCheckinIncludeUrl = _drvToggleCheckinIncludeUrl;
+window._drvSetCheckinDriver = _drvSetCheckinDriver;

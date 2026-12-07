@@ -594,8 +594,6 @@ function openAddDeviceModal() {
     populateVehicleTypeSelect(document.getElementById('vehicleType'), DEFAULT_TYPE);
     const addFuelTypeEl = document.getElementById('deviceFuelType');
     if (addFuelTypeEl) { addFuelTypeEl.value = 'fuel'; addFuelTypeEl.disabled = false; }
-    const checkinSec = document.getElementById('deviceCheckinSection');
-    if (checkinSec) checkinSec.style.display = 'none';
 
     const panel = document.getElementById('integrationFieldsPanel');
     if (panel) { panel.style.display = 'none'; panel.innerHTML = ''; }
@@ -698,7 +696,6 @@ function openDeviceModal(deviceId, startTab = 'general') {
     populateVehicleTypeSelect(document.getElementById('vehicleType'), d.vehicle_type || DEFAULT_TYPE);
     const fuelTypeEl = document.getElementById('deviceFuelType');
     if (fuelTypeEl) fuelTypeEl.value = d.fuel_type || 'fuel';
-    _renderDeviceCheckinSection(d);
 
     restoreIntegrationFields(d);
     if (!d.config?.integration?.provider) onProtocolChange();
@@ -4123,132 +4120,4 @@ async function deleteClip(clipId) {
     } else {
         showAlert({ title: 'Error', message: 'Failed to delete clip.', type: 'error' });
     }
-}
-
-// ── Driver Check-In (QR / NFC Protocol Handler) ───────────────────────────────
-
-let _deviceCheckinIncludeUrl = false;
-
-function _buildDeviceCheckinUri(token) {
-    return _deviceCheckinIncludeUrl
-        ? `${window.location.origin}/gps-dashboard.html?checkin=${encodeURIComponent(token)}`
-        : `web+routario://checkin/${token}`;
-}
-
-function setDeviceCheckinMode(includeUrl) {
-    _deviceCheckinIncludeUrl = !!includeUrl;
-    const toggle = document.getElementById('deviceCheckinModeToggle');
-    if (toggle) {
-        toggle.querySelectorAll('.checkin-mode-btn').forEach(btn => {
-            btn.classList.toggle('active', (btn.dataset.includeUrl === 'true') === _deviceCheckinIncludeUrl);
-        });
-    }
-    if (!editingDeviceId) return;
-    const dev = allDevices.find(d => _sameId(d.id, editingDeviceId));
-    if (dev) _renderDeviceCheckinSection(dev);
-}
-
-function _renderDeviceCheckinSection(device) {
-    const sec = document.getElementById('deviceCheckinSection');
-    if (!sec) return;
-    if (!device || !device.id) {
-        sec.style.display = 'none';
-        return;
-    }
-    sec.style.display = '';
-    const emptyEl = document.getElementById('deviceCheckinEmpty');
-    const activeEl = document.getElementById('deviceCheckinActive');
-    const qrTarget = document.getElementById('deviceCheckinQr');
-    const uriInput = document.getElementById('deviceCheckinUri');
-
-    const token = device.checkin_token;
-    if (!token) {
-        if (emptyEl) emptyEl.style.display = '';
-        if (activeEl) activeEl.style.display = 'none';
-        if (qrTarget) qrTarget.innerHTML = '';
-        if (uriInput) uriInput.value = '';
-        return;
-    }
-
-    const uri = _buildDeviceCheckinUri(token);
-    if (emptyEl) emptyEl.style.display = 'none';
-    if (activeEl) activeEl.style.display = '';
-    if (uriInput) uriInput.value = uri;
-    if (qrTarget) {
-        qrTarget.innerHTML = '';
-        if (window.QRCode) {
-            const qrSize = window.innerWidth >= 640 ? 160 : 120;
-            new QRCode(qrTarget, {
-                text: uri,
-                width: qrSize,
-                height: qrSize,
-                colorDark: '#0f172a',
-                colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.M,
-            });
-        }
-    }
-}
-
-async function generateDeviceCheckinToken(rotate = false) {
-    if (!editingDeviceId) return;
-    if (rotate && !confirm('Rotate check-in token? Existing printed QR codes and NFC tags for this vehicle will stop working.')) {
-        return;
-    }
-    try {
-        const res = await apiFetch(`${API_BASE}/devices/${editingDeviceId}/checkin-token?rotate=${rotate ? 'true' : 'false'}`, {
-            method: 'POST',
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Failed to generate token');
-        const dev = allDevices.find(d => _sameId(d.id, editingDeviceId));
-        if (dev) dev.checkin_token = data.token;
-        _renderDeviceCheckinSection(dev || { id: editingDeviceId, checkin_token: data.token });
-        showAlert('Check-in token ready', 'success');
-    } catch (e) {
-        showAlert(e.message || 'Failed to generate check-in token', 'error');
-    }
-}
-
-async function revokeDeviceCheckinToken() {
-    if (!editingDeviceId || !confirm('Revoke this vehicle check-in token?')) return;
-    try {
-        const res = await apiFetch(`${API_BASE}/devices/${editingDeviceId}/checkin-token`, { method: 'DELETE' });
-        if (!res.ok) throw new Error('Failed to revoke token');
-        const dev = allDevices.find(d => _sameId(d.id, editingDeviceId));
-        if (dev) dev.checkin_token = null;
-        _renderDeviceCheckinSection(dev || { id: editingDeviceId, checkin_token: null });
-        showAlert('Check-in token revoked', 'info');
-    } catch (e) {
-        showAlert(e.message || 'Failed to revoke token', 'error');
-    }
-}
-
-function copyDeviceCheckinUri() {
-    const val = document.getElementById('deviceCheckinUri')?.value;
-    if (!val) return;
-    navigator.clipboard?.writeText(val).then(() => {
-        showAlert('Copied check-in URI for NFC/QR', 'success');
-    }).catch(() => {});
-}
-
-function printDeviceCheckinQr() {
-    const qrContainer = document.getElementById('deviceCheckinQr');
-    const imgOrCanvas = qrContainer?.querySelector('img, canvas');
-    if (!imgOrCanvas) return;
-    const dataUrl = imgOrCanvas.tagName === 'IMG' ? imgOrCanvas.src : imgOrCanvas.toDataURL('image/png');
-    const dev = allDevices.find(d => _sameId(d.id, editingDeviceId));
-    const name = dev?.name || 'Vehicle';
-    const plate = dev?.license_plate ? ` (${dev.license_plate})` : '';
-    const win = window.open('', '_blank', 'width=420,height=520');
-    if (!win) return;
-    win.document.write(`<!DOCTYPE html><html><head><title>Check-In QR - ${_esc(name)}</title>
-        <style>body{font-family:system-ui,sans-serif;text-align:center;padding:32px;color:#0f172a;}
-        .card{border:2px solid #cbd5e1;border-radius:16px;padding:24px;display:inline-block;}
-        h2{margin:0 0 8px;}p{margin:8px 0 0;color:#475569;font-size:13px;}</style></head>
-        <body><div class="card"><h2>${_esc(name)}${_esc(plate)}</h2>
-        <img src="${dataUrl}" width="220" height="220" alt="Check-In QR">
-        <p>Scan to Check In / Check Out</p></div>
-        <script>window.onload=()=>window.print();<\/script></body></html>`);
-    win.document.close();
 }
