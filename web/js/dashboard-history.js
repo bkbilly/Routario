@@ -115,6 +115,29 @@ window.addEventListener('popstate', (e) => {
 });
 
 // --- HISTORY MODAL ---
+function _populateHistoryCompareList(primaryDeviceId, preselectedIds = []) {
+    const group = document.getElementById('historyCompareGroup');
+    const list = document.getElementById('historyCompareList');
+    if (!group || !list) return;
+    const others = (devices || []).filter(d => d.id !== primaryDeviceId);
+    if (others.length === 0) {
+        group.style.display = 'none';
+        list.innerHTML = '';
+        return;
+    }
+    const selectedSet = new Set(preselectedIds.map(Number));
+    list.innerHTML = others.map(d => {
+        const icon = ((typeof VEHICLE_ICONS !== 'undefined' && VEHICLE_ICONS[d.vehicle_type]) || { emoji: '🚗' }).emoji;
+        const checked = selectedSet.has(d.id) ? 'checked' : '';
+        const safeName = typeof escapeHtml === 'function' ? escapeHtml(d.name) : d.name;
+        return `<label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer; font-size:0.9rem;">
+            <input type="checkbox" class="history-compare-cb" value="${d.id}" ${checked}>
+            <span>${icon} ${safeName}</span>
+        </label>`;
+    }).join('');
+    group.style.display = 'block';
+}
+
 function openHistoryModal(deviceId) {
     if (typeof cancelGeofenceEdit === 'function') {
         cancelGeofenceEdit();
@@ -138,6 +161,7 @@ function openHistoryModal(deviceId) {
     document.getElementById('historyModalDeviceName').textContent = `${icon} ${name}`;
 
     initHistoryDateInputs();
+    _populateHistoryCompareList(deviceId);
     document.getElementById('historyModal').classList.add('active');
     const defaultBtn = document.querySelector('.history-quick-btn[data-group="days"]');
     _setRangeHours(24);
@@ -159,6 +183,7 @@ function openHistoryDateRangeModal() {
     document.getElementById('historyModalDeviceName').textContent = `${icon} ${name}`;
 
     initHistoryDateInputs();
+    _populateHistoryCompareList(historyDeviceId, historyMultiDevices);
     if (historyStartTime) {
         setHistoryInputDateTime('historyStart', new Date(historyStartTime));
     }
@@ -426,12 +451,18 @@ document.addEventListener('DOMContentLoaded', () => {
 async function handleHistorySubmit(e) {
     e.preventDefault();
     const modalDeviceId = parseInt(document.getElementById('historyModal').dataset.deviceId || '', 10);
+    const extraIds = Array.from(document.querySelectorAll('.history-compare-cb:checked'))
+        .map(cb => parseInt(cb.value, 10))
+        .filter(id => Number.isFinite(id) && id !== modalDeviceId);
+    const selectedIds = [modalDeviceId, ...extraIds];
     const start = getHistoryInputDate('historyStart');
     const end = getHistoryInputDate('historyEnd');
 
     setHistoryModalLoading(true, 'Fetching positions…');
     try {
-        const ok = await loadHistory(modalDeviceId, start, end);
+        const ok = selectedIds.length > 1
+            ? await loadMultiHistory(selectedIds, start, end)
+            : await loadHistory(modalDeviceId, start, end);
         if (ok === true) {
             closeHistoryModal();
         }
@@ -554,6 +585,8 @@ async function loadHistory(deviceId, startTime, endTime, batchOffset = 0, { pres
     historyLineRenderMode = null;
     _historyZoomLineSwitchActive = false;
 
+    _clearMultiHistoryLayers();
+
     if (polylines['history']) {
         polylines['history'].eachLayer(l => map.removeLayer(l));
         delete polylines['history'];
@@ -563,32 +596,7 @@ async function loadHistory(deviceId, startTime, endTime, batchOffset = 0, { pres
         delete markers['history_pos'];
     }
     stopPlayback();
-    if (typeof cancelGeofenceEdit === 'function') {
-        cancelGeofenceEdit();
-    }
-
-    // Cancel pending live marker animations
-    if (typeof markerState !== 'undefined') {
-        Object.keys(markerState).forEach(id => {
-            if (markerState[id]?.animFrame) {
-                cancelAnimationFrame(markerState[id].animFrame);
-                markerState[id].animFrame = null;
-            }
-        });
-    }
-
-    // Hide ALL live markers, accuracy circles, and live breadcrumb trails when entering history mode
-    if (typeof clusterGroup !== 'undefined' && clusterGroup && map && map.hasLayer(clusterGroup)) {
-        map.removeLayer(clusterGroup);
-    }
-    devices.forEach(d => {
-        if (accuracyCircles[d.id] && map && map.hasLayer(accuracyCircles[d.id])) map.removeLayer(accuracyCircles[d.id]);
-    });
-    if (typeof liveBreadcrumbLayers !== 'undefined') {
-        Object.values(liveBreadcrumbLayers).forEach(layer => {
-            if (layer && map && map.hasLayer(layer)) map.removeLayer(layer);
-        });
-    }
+    _hideLiveMapLayersForHistory();
 
     try {
         await syncPublicSystemSettings(signal);
@@ -657,37 +665,11 @@ async function loadHistory(deviceId, startTime, endTime, batchOffset = 0, { pres
         const allLayers = _buildHistoryLayers();
         polylines['history'] = L.featureGroup(allLayers);
 
-        const footer = document.getElementById('historyControls');
-        if (footer) footer.style.display = 'flex';
-        if (typeof syncHistoryControlsPlacement === 'function') syncHistoryControlsPlacement();
-        if (typeof updateBottomBarMaxHeight === 'function') updateBottomBarMaxHeight();
-        if (map && map.keyboard) map.keyboard.disable();
-        pushModalState('history_playback');
         _updateLineModeBtn();
-        _updateSpeedBtn();
         _updateEcoEventsBtn();
-        _updateSliderGradient();
-        requestAnimationFrame(applyHistoryControlsPadding);
         _loadHistoryClips(deviceId, startTime, endTime, signal);
         _loadHistoryEcoEvents(deviceId, startTime, endTime, signal);
-
-        if (allLayers.length > 0) {
-            requestAnimationFrame(() => {
-                const bottomPad = (footer?.offsetHeight ?? 0) + 48; // 48 ≈ 2rem offset + gap
-                const headerOffset = typeof getHeaderOffset === 'function' ? getHeaderOffset() : 70;
-                map.fitBounds(polylines['history'].getBounds(), {
-                    paddingTopLeft: [getSidebarOffset() + 16, headerOffset + 16],
-                    paddingBottomRight: [16, bottomPad],
-                });
-            });
-        }
-        document.querySelector('.sidebar').classList.add('history-active');
-
-        // Hide regular list
-        document.getElementById('sidebarDeviceList').style.display = 'none';
-
-        // Show History Details section
-        document.getElementById('sidebarHistoryDetails').style.display = 'block';
+        _activateHistoryUI(allLayers.length > 0 ? polylines['history'] : null);
 
         updatePlaybackUI();
         _updateBatchNav();
@@ -724,6 +706,344 @@ async function loadHistory(deviceId, startTime, endTime, batchOffset = 0, { pres
             _historyAbortController = null;
         }
     }
+}
+
+const _MULTI_HISTORY_COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
+
+function _clearMultiHistoryLayers() {
+    Object.keys(polylines).forEach(key => {
+        if (key.startsWith('history_multi_')) {
+            try { polylines[key].eachLayer(l => map.removeLayer(l)); } catch (e) {}
+            delete polylines[key];
+        }
+    });
+    Object.keys(markers).forEach(key => {
+        if (key.startsWith('history_multi_')) {
+            try { map.removeLayer(markers[key]); } catch (e) {}
+            delete markers[key];
+        }
+    });
+    historyMultiDevices = [];
+    historyMultiTracks = {};
+    historyMultiTimeline = [];
+}
+
+function _activateHistoryUI(boundsGroup) {
+    const footer = document.getElementById('historyControls');
+    if (footer) footer.style.display = 'flex';
+    if (typeof syncHistoryControlsPlacement === 'function') syncHistoryControlsPlacement();
+    if (typeof updateBottomBarMaxHeight === 'function') updateBottomBarMaxHeight();
+    if (map && map.keyboard) map.keyboard.disable();
+    pushModalState('history_playback');
+    _updateSpeedBtn();
+    _updateSliderGradient();
+    requestAnimationFrame(applyHistoryControlsPadding);
+
+    if (boundsGroup) {
+        requestAnimationFrame(() => {
+            const bottomPad = (footer?.offsetHeight ?? 0) + 48;
+            const headerOffset = typeof getHeaderOffset === 'function' ? getHeaderOffset() : 70;
+            map.fitBounds(boundsGroup.getBounds(), {
+                paddingTopLeft: [getSidebarOffset() + 16, headerOffset + 16],
+                paddingBottomRight: [16, bottomPad],
+            });
+        });
+    }
+
+    document.querySelector('.sidebar').classList.add('history-active');
+    document.getElementById('sidebarDeviceList').style.display = 'none';
+    document.getElementById('sidebarHistoryDetails').style.display = 'block';
+}
+
+function _upsertHistoryMarker(markerKey, pos, vType, ignOn, heading) {
+    const icon = typeof _makeMarkerIcon === 'function'
+        ? _makeMarkerIcon(vType, ignOn, heading)
+        : L.divIcon({
+            html: getMarkerHtml(vType, ignOn, heading),
+            className: 'history-marker',
+            iconSize: [32, 32],
+            iconAnchor: [16, 16],
+        });
+    if (!markers[markerKey]) {
+        markers[markerKey] = L.marker(pos, { icon, zIndexOffset: 2000 }).addTo(map);
+        markers[markerKey].deviceId = markerKey;
+    } else {
+        if (!map.hasLayer(markers[markerKey])) markers[markerKey].addTo(map);
+        markers[markerKey].setLatLng(pos).setIcon(icon);
+        if (typeof applyMarkerHeading === 'function') {
+            applyMarkerHeading(markers[markerKey], vType, heading);
+        }
+    }
+    if (typeof markers[markerKey].setZIndexOffset === 'function') {
+        markers[markerKey].setZIndexOffset(2000);
+    }
+    return markers[markerKey];
+}
+
+function _hideLiveMapLayersForHistory() {
+    if (typeof cancelGeofenceEdit === 'function') cancelGeofenceEdit();
+    if (typeof markerState !== 'undefined') {
+        Object.keys(markerState).forEach(id => {
+            if (markerState[id]?.animFrame) {
+                cancelAnimationFrame(markerState[id].animFrame);
+                markerState[id].animFrame = null;
+            }
+        });
+    }
+    if (typeof clusterGroup !== 'undefined' && clusterGroup && map && map.hasLayer(clusterGroup)) {
+        map.removeLayer(clusterGroup);
+    }
+    devices.forEach(d => {
+        if (accuracyCircles[d.id] && map && map.hasLayer(accuracyCircles[d.id])) map.removeLayer(accuracyCircles[d.id]);
+    });
+    if (typeof liveBreadcrumbLayers !== 'undefined') {
+        Object.values(liveBreadcrumbLayers).forEach(layer => {
+            if (layer && map && map.hasLayer(layer)) map.removeLayer(layer);
+        });
+    }
+}
+
+function _findIndexAtTime(times, targetMs) {
+    let lo = 0, hi = times.length - 1, ans = -1;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (times[mid] <= targetMs) {
+            ans = mid;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return ans;
+}
+
+async function loadMultiHistory(deviceIds, startTime, endTime) {
+    const requestId = ++_historyLoadRequestId;
+    if (_historyAbortController) {
+        _historyAbortController.abort();
+        _historyAbortController = null;
+    }
+    _historyAbortController = new AbortController();
+    const signal = _historyAbortController.signal;
+
+    const modal = document.getElementById('historyModal');
+    if (modal && modal.classList.contains('active')) {
+        setHistoryModalLoading(true, `Fetching ${deviceIds.length} vehicles…`);
+    }
+
+    _clearMultiHistoryLayers();
+    if (polylines['history']) {
+        polylines['history'].eachLayer(l => map.removeLayer(l));
+        delete polylines['history'];
+    }
+    if (markers['history_pos']) {
+        map.removeLayer(markers['history_pos']);
+        delete markers['history_pos'];
+    }
+    stopPlayback();
+    _hideLiveMapLayersForHistory();
+
+    try {
+        await syncPublicSystemSettings(signal);
+        if (requestId !== _historyLoadRequestId) return false;
+
+        const batchSize = HISTORY_BATCH_SIZE || 2000;
+        const startIso = (startTime instanceof Date ? startTime : new Date(startTime)).toISOString();
+        const endIso = (endTime instanceof Date ? endTime : new Date(endTime)).toISOString();
+
+        const results = await Promise.all(
+            deviceIds.map(async (id) => {
+                const resp = await apiFetch(`${API_BASE}/positions/history`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ device_id: id, start_time: startIso, end_time: endIso, max_points: batchSize, offset: 0 }),
+                    signal,
+                });
+                const json = await resp.json();
+                return { id, features: Array.isArray(json.features) ? json.features : [] };
+            })
+        );
+        if (requestId !== _historyLoadRequestId) return false;
+
+        const nonEmpty = results.filter(r => r.features.length > 0);
+        if (nonEmpty.length === 0) {
+            showAlert({ title: 'History', message: 'No data found for selected vehicles.', type: 'warning' });
+            _restoreLiveTracking();
+            return false;
+        }
+
+        historyMultiDevices = nonEmpty.map(r => r.id);
+        historyMultiTracks = {};
+        const allEpochSet = new Set();
+        const boundsGroup = L.featureGroup();
+
+        nonEmpty.forEach((r, idx) => {
+            const dev = devices.find(d => d.id === r.id);
+            const color = _MULTI_HISTORY_COLORS[idx % _MULTI_HISTORY_COLORS.length];
+            const times = r.features.map(f => new Date(f.properties.time).getTime());
+            times.forEach(t => { if (Number.isFinite(t)) allEpochSet.add(t); });
+
+            const coords = r.features.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
+            const layerGroup = L.layerGroup();
+            const line = L.polyline(coords, { color, weight: 4, opacity: 0.85 });
+            line.bindTooltip(dev ? dev.name : `Device ${r.id}`, { sticky: true });
+            line.addTo(layerGroup);
+
+            if (coords.length > 0) {
+                L.circleMarker(coords[0], { radius: 5, color: '#fff', weight: 1.5, fillColor: color, fillOpacity: 1 })
+                    .bindTooltip(`${dev ? dev.name : r.id} (Start)`)
+                    .addTo(layerGroup);
+                L.circleMarker(coords[coords.length - 1], { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
+                    .bindTooltip(`${dev ? dev.name : r.id} (End)`)
+                    .addTo(layerGroup);
+            }
+
+            layerGroup.addTo(map);
+            polylines[`history_multi_${r.id}`] = layerGroup;
+            boundsGroup.addLayer(line);
+
+            historyMultiTracks[r.id] = { device: dev, color, data: r.features, times, layer: layerGroup, marker: null };
+        });
+
+        let sortedTimes = Array.from(allEpochSet).sort((a, b) => a - b);
+        if (sortedTimes.length > 3000) {
+            const step = Math.ceil(sortedTimes.length / 3000);
+            sortedTimes = sortedTimes.filter((_, i) => i % step === 0 || i === sortedTimes.length - 1);
+        }
+        historyMultiTimeline = sortedTimes;
+        historyDeviceId = historyMultiDevices[0];
+        historyStartTime = new Date(startIso);
+        historyEndTime = new Date(endIso);
+        historyData = [];
+        historyIndex = 0;
+
+        if (typeof hideDashboardRouteLayerForHistory === 'function') hideDashboardRouteLayerForHistory();
+
+        const slider = document.getElementById('historySlider');
+        if (slider) {
+            slider.min = 0;
+            slider.max = Math.max(0, historyMultiTimeline.length - 1);
+            slider.value = 0;
+        }
+
+        document.getElementById('historyDeviceName').textContent = `🚗 ${historyMultiDevices.length} Vehicles`;
+        await _loadMultiHistoryTrips(historyMultiDevices, startIso, endIso, signal);
+
+        _activateHistoryUI(boundsGroup);
+
+        updatePlaybackUI();
+        return true;
+    } catch (error) {
+        if (error.name !== 'AbortError' && requestId === _historyLoadRequestId) {
+            console.error(error);
+            showAlert({ title: 'Error', message: 'Failed to load multi-vehicle history.', type: 'error' });
+        }
+        _clearMultiHistoryLayers();
+        _restoreLiveTracking();
+        return false;
+    } finally {
+        if (requestId === _historyLoadRequestId) {
+            setHistoryModalLoading(false);
+            _historyAbortController = null;
+        }
+    }
+}
+
+function _jumpMultiHistoryToTime(isoTime, deviceId = null) {
+    if (!isoTime || !historyMultiTimeline.length) return;
+    const targetMs = new Date(isoTime).getTime();
+    if (!Number.isFinite(targetMs)) return;
+    let idx = _findIndexAtTime(historyMultiTimeline, targetMs);
+    if (idx < 0) idx = 0;
+    stopPlayback();
+    historyIndex = idx;
+    updatePlaybackUI();
+    if (deviceId != null) {
+        const m = historyMultiTracks[deviceId]?.marker;
+        if (m) map.panTo(m.getLatLng());
+    }
+}
+
+async function _loadMultiHistoryTrips(deviceIds, startIso, endIso, signal) {
+    const container = document.getElementById('tripListContent');
+    if (!container) return;
+    container.innerHTML = '<div class="history-trips-loading"><i class="mdi mdi-loading mdi-spin"></i><span>Loading trips…</span></div>';
+
+    try {
+        const allTrips = [];
+        const tripIdsWithPoints = new Set();
+        historyMultiDevices.forEach(id => {
+            (historyMultiTracks[id]?.data || []).forEach(f => {
+                if (f.properties?.trip_id != null) tripIdsWithPoints.add(f.properties.trip_id);
+            });
+        });
+
+        await Promise.all(deviceIds.map(async (id) => {
+            try {
+                const res = await apiFetch(
+                    `${API_BASE}/devices/${id}/trips?start_date=${encodeURIComponent(startIso)}&end_date=${encodeURIComponent(endIso)}`,
+                    signal ? { signal } : {}
+                );
+                if (!res.ok) return;
+                const rows = await res.json();
+                const seenIds = new Set();
+                const seenTimes = new Set();
+                const tr = historyMultiTracks[id];
+                rows.forEach(t => {
+                    if (seenIds.has(t.id) || seenTimes.has(t.start_time)) return;
+                    seenIds.add(t.id);
+                    seenTimes.add(t.start_time);
+                    if (!t.end_time && (t.distance_km == null || t.distance_km <= 0.05)) return;
+                    if (tr && !(t.id in tripColorMap)) {
+                        tripColorMap[t.id] = tr.color;
+                    }
+                    allTrips.push({ ...t, _deviceId: id });
+                });
+            } catch (e) {
+                if (e.name === 'AbortError') throw e;
+            }
+        }));
+
+        allTrips.sort((a, b) => new Date(b.start_time) - new Date(a.start_time));
+        historyTrips = allTrips;
+        if (allTrips.length === 0) {
+            container.innerHTML = '<div style="color:var(--text-muted);font-size:0.8rem;padding:0.5rem 0;text-align:center;">No trips detected in this period</div>';
+            return;
+        }
+        container.innerHTML = _renderTripSummaryAndCards(allTrips, tripIdsWithPoints, { multiVehicle: true });
+    } catch (e) {
+        if (e.name !== 'AbortError') {
+            container.innerHTML = '<div style="color:var(--text-muted);font-size:0.8rem;padding:0.5rem 0;text-align:center;">Failed to load trips</div>';
+        }
+    }
+}
+
+function _updateMultiHistoryDetails(ts) {
+    const content = document.getElementById('pointDetailsContent');
+    if (!content) return;
+
+    content.innerHTML = historyMultiDevices.map(id => {
+        const tr = historyMultiTracks[id];
+        if (!tr || !tr.data.length) return '';
+        const idx = _findIndexAtTime(tr.times, ts);
+        const emoji = (VEHICLE_ICONS[tr.device?.vehicle_type] || VEHICLE_ICONS['other']).emoji;
+        const devName = tr.device ? _esc(tr.device.name) : `Device ${id}`;
+        if (idx < 0) {
+            return `<div style="padding:0.65rem; border-radius:8px; background:var(--bg-secondary); border-left:4px solid ${tr.color}; margin-bottom:0.65rem;">
+                <div style="font-weight:600; font-size:0.9rem;">${emoji} ${devName}</div>
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-top:0.2rem;">No position yet at this time</div>
+            </div>`;
+        }
+        const feat = tr.data[idx];
+        return `
+            <div style="padding:0.65rem 0.75rem; border-radius:8px; background:var(--bg-secondary); border-left:4px solid ${tr.color}; margin-bottom:0.75rem;">
+                <div onclick="const m=historyMultiTracks[${id}]?.marker; if(m) map.panTo(m.getLatLng());" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; cursor:pointer;">
+                    <span style="font-weight:600; font-size:0.92rem;">${emoji} ${devName}</span>
+                    <span style="font-size:0.75rem; color:var(--text-muted);">${formatDateToLocal(feat.properties?.time)}</span>
+                </div>
+                ${_buildPointDetailsHtml(feat, { deviceId: id, useTimelineIndex: false })}
+            </div>`;
+    }).join('');
 }
 
 function _buildHistoryLayers() {
@@ -777,6 +1097,8 @@ function _buildHistoryLayers() {
 }
 
 function _redrawHistoryPolylines() {
+    _clearMultiHistoryLayers();
+
     if (polylines['history']) {
         polylines['history'].eachLayer(l => map.removeLayer(l));
         delete polylines['history'];
@@ -879,6 +1201,7 @@ function exitHistoryMode(fromPopState = false) {
         setHistoryModalLoading(false);
         stopPlayback();
         _clearAlertHighlight();
+        _clearMultiHistoryLayers();
         historyDeviceId = null;
         historyStartTime = null;
         historyEndTime = null;
@@ -890,7 +1213,9 @@ function exitHistoryMode(fromPopState = false) {
         historyLineRenderMode = null;
         _historyZoomLineSwitchActive = false;
         tripColorMap = {};
-        if (polylines['history']) {
+        _clearMultiHistoryLayers();
+
+    if (polylines['history']) {
             try {
                 polylines['history'].eachLayer(l => map.removeLayer(l));
             } catch (e) {
@@ -1080,12 +1405,14 @@ async function loadHistoryBatch(direction) {
 function togglePlayback() { if (playbackInterval) stopPlayback(); else startPlayback(); }
 
 function startPlayback() {
-    if (historyData.length === 0) return;
+    const isMulti = historyMultiDevices.length > 1 && historyMultiTimeline.length > 0;
+    if (!isMulti && historyData.length === 0) return;
     document.getElementById('playbackBtn').innerHTML = '<i class="mdi mdi-pause"></i>';
-    if (!markers['history_pos']) createHistoryMarker();
+    if (!isMulti && !markers['history_pos']) createHistoryMarker();
+    const maxIdx = isMulti ? historyMultiTimeline.length - 1 : historyData.length - 1;
     const interval = Math.round(100 / PLAYBACK_SPEEDS[playbackSpeedIdx]);
     playbackInterval = setInterval(() => {
-        if (historyIndex >= historyData.length - 1) { stopPlayback(); return; }
+        if (historyIndex >= maxIdx) { stopPlayback(); return; }
         historyIndex++;
         updatePlaybackUI();
     }, interval);
@@ -1131,56 +1458,18 @@ function _stopStepHold() {
 
 function stepHistory(delta) {
     stopPlayback();
-    historyIndex = Math.max(0, Math.min(historyData.length - 1, historyIndex + delta));
+    const maxIdx = (historyMultiDevices.length > 1 && historyMultiTimeline.length > 0)
+        ? historyMultiTimeline.length - 1
+        : historyData.length - 1;
+    historyIndex = Math.max(0, Math.min(maxIdx, historyIndex + delta));
     updatePlaybackUI();
 }
 
-function updatePlaybackUI() {
-    if (historyData.length === 0) return;
-    const feature = historyData[historyIndex];
-    const p = feature.properties;
-    const position = [feature.geometry.coordinates[1], feature.geometry.coordinates[0]];
+function _buildHistoryPopupHtml(device, feature, position, pinnedPopupRows = '') {
+    const p = feature.properties || {};
     const time = formatDateToLocal(p.time);
-    const heading = p.course ?? null;
-    const device = devices.find(d => d.id === historyDeviceId);
-
-    document.getElementById('historySlider').value = historyIndex;
-    document.getElementById('historyTimestamp').textContent = time;
-    document.getElementById('historySliderCounter').textContent = `${historyIndex + 1} / ${historyData.length}`;
-
-    if (!markers['history_pos']) createHistoryMarker();
-    if (markers['history_pos'] && typeof markers['history_pos'].setZIndexOffset === 'function') {
-        markers['history_pos'].setZIndexOffset(2000);
-    }
-
     const vehicle = VEHICLE_ICONS[device?.vehicle_type] || VEHICLE_ICONS['other'];
     const ignColor = p.ignition === true ? '#10b981' : p.ignition === false ? '#ef4444' : '#6b7280';
-
-    let pinnedPopupRows = '';
-    const pinnedAttrsForPopup = getPinnedHistoryAttrs(historyDeviceId);
-    if (pinnedAttrsForPopup.length > 0) {
-        pinnedPopupRows = pinnedAttrsForPopup.map(key => {
-            const res = _resolveHistoryAttrAt(key, historyIndex);
-            let valStr = '—';
-            let tag = '';
-            if (res.status === 'not_seen') {
-                valStr = '<span style="color:var(--text-muted);font-style:italic;">Not yet recorded</span>';
-                tag = ' <span class="attr-badge-mini" style="background:rgba(148,163,184,0.15);color:var(--text-muted);">Not seen</span>';
-            } else {
-                valStr = _formatHistorySensorDisplay(key, res.value);
-                if (res.status === 'first_seen') {
-                    tag = ' <span class="attr-badge-mini first">First seen</span>';
-                } else if (res.status === 'historical') {
-                    tag = ` <span class="attr-badge-mini hist" title="Recorded at ${_formatHistoryAttrTime(res.rawTime)}">Historical</span>`;
-                } else {
-                    tag = ' <span class="attr-badge-mini curr">Current</span>';
-                }
-            }
-            const iconCls = typeof _getSensorIcon === 'function' ? _getSensorIcon(key) : 'mdi-chip';
-            return `<span class="vp-label" title="Pinned attribute: ${_esc(key)}"><i class="mdi ${iconCls}" style="color:var(--accent-primary);margin-right:3px;"></i>${_esc(key)}</span><span class="vp-value">${valStr}${tag}</span>`;
-        }).join('');
-    }
-
     const ignText = p.ignition === true ? 'ON' : p.ignition === false ? 'OFF' : '—';
     const ignBadgeHtml = p.ignition != null
         ? `<span class="vp-ign-pill" title="Ignition: ${ignText}" style="color:${ignColor};border-color:${ignColor}40;background:${ignColor}18;"><i class="mdi mdi-engine"></i> ${ignText}</span>`
@@ -1202,7 +1491,7 @@ function updatePlaybackUI() {
         }
     }
 
-    const historyPopup = `
+    return `
         <div class="vp-popup">
             <div class="vp-header">
                 <span class="vp-icon">${vehicle.emoji}</span>
@@ -1247,18 +1536,19 @@ function updatePlaybackUI() {
             </div>` : ''}
         </div>
     `;
-    const isPopupOpen = markers['history_pos'] && typeof markers['history_pos'].isPopupOpen === 'function' && markers['history_pos'].isPopupOpen();
-    const existingPopup = markers['history_pos'].getPopup();
+}
 
-    let prevHistoryGridScroll = _historyPopupGridScroll;
+function _bindOrUpdateHistoryPopup(marker, popupHtml) {
+    const isPopupOpen = marker && typeof marker.isPopupOpen === 'function' && marker.isPopupOpen();
+    const existingPopup = marker.getPopup();
+    let prevGridScroll = _historyPopupGridScroll;
     if (existingPopup && isPopupOpen) {
         const domGrid = existingPopup.getElement()?.querySelector('.vp-grid');
         if (domGrid && domGrid.scrollTop != null) {
-            prevHistoryGridScroll = domGrid.scrollTop;
-            _historyPopupGridScroll = prevHistoryGridScroll;
+            prevGridScroll = domGrid.scrollTop;
+            _historyPopupGridScroll = prevGridScroll;
         }
     }
-
     if (existingPopup) {
         if (existingPopup.options) {
             existingPopup.options.autoPan = false;
@@ -1266,45 +1556,147 @@ function updatePlaybackUI() {
             existingPopup.options.minWidth = 240;
         }
         if (isPopupOpen) {
-            existingPopup._content = historyPopup;
+            existingPopup._content = popupHtml;
             const contentNode = existingPopup.getElement()?.querySelector('.leaflet-popup-content');
             if (contentNode) {
-                contentNode.innerHTML = historyPopup;
-                if (prevHistoryGridScroll) {
+                contentNode.innerHTML = popupHtml;
+                if (prevGridScroll) {
                     const newGrid = contentNode.querySelector('.vp-grid');
-                    if (newGrid) newGrid.scrollTop = prevHistoryGridScroll;
+                    if (newGrid) newGrid.scrollTop = prevGridScroll;
                 }
             } else {
-                existingPopup.setContent(historyPopup);
+                existingPopup.setContent(popupHtml);
             }
         } else {
-            existingPopup.setContent(historyPopup);
+            existingPopup.setContent(popupHtml);
         }
-        if (typeof existingPopup.update === 'function') {
-            existingPopup.update();
-        }
-        if (isPopupOpen && prevHistoryGridScroll) {
-            const activeGrid = existingPopup.getElement()?.querySelector('.vp-grid');
-            if (activeGrid && activeGrid.scrollTop !== prevHistoryGridScroll) {
-                activeGrid.scrollTop = prevHistoryGridScroll;
-            }
-        }
+        if (typeof existingPopup.update === 'function') existingPopup.update();
     } else {
-        markers['history_pos'].bindPopup(historyPopup, { autoPan: false, maxWidth: 380, minWidth: 240 });
-        markers['history_pos'].on('popupopen', () => {
+        marker.bindPopup(popupHtml, { autoPan: false, maxWidth: 380, minWidth: 240 });
+        marker.on('popupopen', () => {
             if (_historyPopupGridScroll) {
-                const grid = markers['history_pos'].getPopup()?.getElement()?.querySelector('.vp-grid');
+                const grid = marker.getPopup()?.getElement()?.querySelector('.vp-grid');
                 if (grid) grid.scrollTop = _historyPopupGridScroll;
             }
         });
     }
+    return isPopupOpen;
+}
 
-    markers['history_pos'].setLatLng(position).setIcon(L.divIcon({
-        html: getMarkerHtml(device?.vehicle_type, p.ignition, heading),
-        className: 'history-marker',
-        iconSize: [32, 32],
-        iconAnchor: [16, 16]
-    }));
+function _updateHistoryTripLabel(isoTime) {
+    const tripLabel = document.getElementById('historyTripLabel');
+    if (!tripLabel) return;
+    const currentTrip = getCurrentTripForPoint(isoTime);
+    if (currentTrip) {
+        const tripIndex = historyTrips.length - historyTrips.indexOf(currentTrip);
+        const dist = currentTrip.distance_km != null ? ` · ${fmtDist(currentTrip.distance_km)}` : '';
+        const dur = currentTrip.duration_minutes != null ? ` · ⏱ ${formatDuration(currentTrip.duration_minutes)}` : '';
+        const color = tripColorMap[currentTrip.id] || tripColors[(tripIndex - 1) % tripColors.length];
+        const devPrefix = currentTrip._deviceId && historyMultiTracks[currentTrip._deviceId]?.device
+            ? `${_esc(historyMultiTracks[currentTrip._deviceId].device.name)} · `
+            : '';
+
+        let timeRange = '';
+        if (currentTrip.start_time) {
+            const sDate = new Date(currentTrip.start_time.endsWith('Z') ? currentTrip.start_time : currentTrip.start_time + 'Z');
+            const sTimeStr = isNaN(sDate.getTime()) ? '' : (typeof formatTimeValue === 'function' ? formatTimeValue(sDate) : sDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
+            let eTimeStr = 'Ongoing';
+            if (currentTrip.end_time) {
+                const eDate = new Date(currentTrip.end_time.endsWith('Z') ? currentTrip.end_time : currentTrip.end_time + 'Z');
+                eTimeStr = isNaN(eDate.getTime()) ? '' : (typeof formatTimeValue === 'function' ? formatTimeValue(eDate) : eDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
+            }
+            if (sTimeStr) timeRange = ` (${sTimeStr} – ${eTimeStr})`;
+        }
+
+        tripLabel.innerHTML = `<span class="history-trip-title">${devPrefix}Trip ${tripIndex}${dist}</span>${dur ? `<span class="history-trip-dur">${dur}</span>` : ''}${timeRange ? `<span class="history-trip-timerange">${timeRange}</span>` : ''}`;
+        tripLabel.title = `${devPrefix}Trip ${tripIndex}${dist}${dur}${timeRange}`;
+        tripLabel.style.background = `color-mix(in srgb, ${color} 20%, transparent)`;
+        tripLabel.style.borderColor = `color-mix(in srgb, ${color} 40%, transparent)`;
+        tripLabel.style.color = color;
+    } else {
+        tripLabel.textContent = historyTrips.length ? 'Between trips' : '';
+        tripLabel.title = '';
+        tripLabel.style.background = '';
+        tripLabel.style.borderColor = '';
+        tripLabel.style.color = '';
+    }
+    document.querySelectorAll('.trip-card').forEach((card, i) => {
+        const isActive = currentTrip && historyTrips.indexOf(currentTrip) === i;
+        card.classList.toggle('trip-card-active', Boolean(isActive));
+    });
+}
+
+function updatePlaybackUI() {
+    if (historyMultiDevices.length > 1 && historyMultiTimeline.length > 0) {
+        const ts = historyMultiTimeline[historyIndex];
+        const tsIso = new Date(ts).toISOString();
+        document.getElementById('historySlider').value = historyIndex;
+        document.getElementById('historyTimestamp').textContent = formatDateToLocal(tsIso);
+        document.getElementById('historySliderCounter').textContent = `${historyIndex + 1} / ${historyMultiTimeline.length}`;
+
+        historyMultiDevices.forEach(id => {
+            const tr = historyMultiTracks[id];
+            if (!tr || !tr.data.length) return;
+            const idx = _findIndexAtTime(tr.times, ts);
+            if (idx < 0) {
+                if (tr.marker && map.hasLayer(tr.marker)) map.removeLayer(tr.marker);
+                return;
+            }
+            const feat = tr.data[idx];
+            const pos = [feat.geometry.coordinates[1], feat.geometry.coordinates[0]];
+            const vType = tr.device?.vehicle_type || 'other';
+            const heading = feat.properties?.course ?? null;
+            const ignOn = feat.properties?.ignition === true;
+            tr.marker = _upsertHistoryMarker(`history_multi_${id}`, pos, vType, ignOn, heading);
+            const popupHtml = _buildHistoryPopupHtml(tr.device, feat, pos);
+            _bindOrUpdateHistoryPopup(tr.marker, popupHtml);
+        });
+        _updateMultiHistoryDetails(ts);
+        _updateHistoryTripLabel(tsIso);
+        if (typeof _updateSliderGradient === 'function') _updateSliderGradient();
+        return;
+    }
+    if (historyData.length === 0) return;
+    const feature = historyData[historyIndex];
+    const p = feature.properties;
+    const position = [feature.geometry.coordinates[1], feature.geometry.coordinates[0]];
+    const time = formatDateToLocal(p.time);
+    const heading = p.course ?? null;
+    const device = devices.find(d => d.id === historyDeviceId);
+
+    document.getElementById('historySlider').value = historyIndex;
+    document.getElementById('historyTimestamp').textContent = time;
+    document.getElementById('historySliderCounter').textContent = `${historyIndex + 1} / ${historyData.length}`;
+
+    if (!markers['history_pos']) createHistoryMarker();
+    if (markers['history_pos'] && typeof markers['history_pos'].setZIndexOffset === 'function') {
+        markers['history_pos'].setZIndexOffset(2000);
+    }
+
+    let pinnedPopupRows = '';
+    const pinnedAttrsForPopup = getPinnedHistoryAttrs(historyDeviceId);
+    if (pinnedAttrsForPopup.length > 0) {
+        pinnedPopupRows = pinnedAttrsForPopup.map(key => {
+            const res = _resolveHistoryAttrAt(key, historyIndex);
+            let valStr = '—';
+            let tag = '';
+            if (res.status === 'not_seen') {
+                valStr = '<span style="color:var(--text-muted);font-style:italic;">Not yet recorded</span>';
+                tag = ' <span class="attr-badge-mini" style="background:rgba(148,163,184,0.15);color:var(--text-muted);">Not seen</span>';
+            } else {
+                valStr = _formatHistorySensorDisplay(key, res.value);
+                if (res.status === 'first_seen') tag = ' <span class="attr-badge-mini first">First seen</span>';
+                else if (res.status === 'historical') tag = ` <span class="attr-badge-mini hist" title="Recorded at ${_formatHistoryAttrTime(res.rawTime)}">Historical</span>`;
+                else tag = ' <span class="attr-badge-mini curr">Current</span>';
+            }
+            const iconCls = typeof _getSensorIcon === 'function' ? _getSensorIcon(key) : 'mdi-chip';
+            return `<span class="vp-label" title="Pinned attribute: ${_esc(key)}"><i class="mdi ${iconCls}" style="color:var(--accent-primary);margin-right:3px;"></i>${_esc(key)}</span><span class="vp-value">${valStr}${tag}</span>`;
+        }).join('');
+    }
+
+    _upsertHistoryMarker('history_pos', position, device?.vehicle_type, p.ignition === true, heading);
+    const historyPopup = _buildHistoryPopupHtml(device, feature, position, pinnedPopupRows);
+    const isPopupOpen = _bindOrUpdateHistoryPopup(markers['history_pos'], historyPopup);
 
     if (isPopupOpen && typeof _ensurePopupInVisibleMap === 'function') {
         _ensurePopupInVisibleMap('history_pos', position);
@@ -1330,49 +1722,8 @@ function updatePlaybackUI() {
 
     updatePointDetails(feature);
 
-    // Trip label in floating controls
-    const tripLabel = document.getElementById('historyTripLabel');
-    const currentTrip = getCurrentTripForPoint(p.time);
-    if (tripLabel) {
-        if (currentTrip) {
-            const tripIndex = historyTrips.length - historyTrips.indexOf(currentTrip);
-            const dist = currentTrip.distance_km != null ? ` · ${fmtDist(currentTrip.distance_km)}` : '';
-            const dur = currentTrip.duration_minutes != null ? ` · ⏱ ${formatDuration(currentTrip.duration_minutes)}` : '';
-            const color = tripColorMap[currentTrip.id] || tripColors[(tripIndex - 1) % tripColors.length];
-
-            let timeRange = '';
-            if (currentTrip.start_time) {
-                const sDate = new Date(currentTrip.start_time.endsWith('Z') ? currentTrip.start_time : currentTrip.start_time + 'Z');
-                const sTimeStr = isNaN(sDate.getTime()) ? '' : (typeof formatTimeValue === 'function' ? formatTimeValue(sDate) : sDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
-                let eTimeStr = 'Ongoing';
-                if (currentTrip.end_time) {
-                    const eDate = new Date(currentTrip.end_time.endsWith('Z') ? currentTrip.end_time : currentTrip.end_time + 'Z');
-                    eTimeStr = isNaN(eDate.getTime()) ? '' : (typeof formatTimeValue === 'function' ? formatTimeValue(eDate) : eDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
-                }
-                if (sTimeStr) {
-                    timeRange = ` (${sTimeStr} – ${eTimeStr})`;
-                }
-            }
-
-            tripLabel.innerHTML = `<span class="history-trip-title">Trip ${tripIndex}${dist}</span>${dur ? `<span class="history-trip-dur">${dur}</span>` : ''}${timeRange ? `<span class="history-trip-timerange">${timeRange}</span>` : ''}`;
-            tripLabel.title = `Trip ${tripIndex}${dist}${dur}${timeRange}`;
-            tripLabel.style.background = `color-mix(in srgb, ${color} 20%, transparent)`;
-            tripLabel.style.borderColor = `color-mix(in srgb, ${color} 40%, transparent)`;
-            tripLabel.style.color = color;
-        } else {
-            tripLabel.textContent = historyTrips.length ? 'Between trips' : '';
-            tripLabel.title = '';
-            tripLabel.style.background = '';
-            tripLabel.style.borderColor = '';
-            tripLabel.style.color = '';
-        }
-    }
-
-    // Highlight active trip card in sidebar
-    document.querySelectorAll('.trip-card').forEach((card, i) => {
-        const isActive = currentTrip && historyTrips.indexOf(currentTrip) === i;
-        card.classList.toggle('trip-card-active', isActive);
-    });
+    // Trip label in floating controls + active trip card highlight
+    _updateHistoryTripLabel(p.time);
 }
 
 // ── Pinned Attributes in History ──────────────────────────────────────────────
@@ -1537,20 +1888,18 @@ function _formatHistoryAttrTime(timeStr) {
         : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-function updatePointDetails(feature) {
-    const p = feature.properties;
-    const content = document.getElementById('pointDetailsContent');
-    if (!content) return;
-
+function _buildPointDetailsHtml(feature, { deviceId = historyDeviceId, useTimelineIndex = true } = {}) {
+    const p = feature.properties || {};
     const di = (key, val, style = '') =>
         val != null ? `<div class="detail-item"><span class="detail-key">${key}</span><div class="detail-val"${style ? ` style="${style}"` : ''}>${val}</div></div>` : '';
 
     const ignStyle = p.ignition === true ? 'color:var(--accent-success)' : 'color:var(--accent-danger)';
     const ignVal   = p.ignition === true ? 'ON' : p.ignition === false ? 'OFF' : null;
+    const coords   = feature.geometry?.coordinates || [];
 
     let html = `
         <div class="detail-grid">
-            ${di('Lat/Lon', `${feature.geometry.coordinates[1].toFixed(5)}, ${feature.geometry.coordinates[0].toFixed(5)}`)}
+            ${di('Lat/Lon',    coords.length >= 2 ? `${coords[1].toFixed(5)}, ${coords[0].toFixed(5)}` : null)}
             ${di('Driver',     p.driver_name ? `<span style="display:inline-flex;align-items:center;gap:4px;"><img src="${p.driver_avatar_url || '/icons/default-driver.svg'}" style="width:14px;height:14px;border-radius:50%;object-fit:cover;vertical-align:middle;" onerror="this.src='/icons/default-driver.svg'"><span>${_esc(p.driver_name)}</span></span>` : null)}
             ${di('Speed',      p.speed      != null ? fmtSpeed(p.speed)        : null)}
             ${di('Heading',    p.course     != null ? p.course.toFixed(0) + '°': null)}
@@ -1560,10 +1909,9 @@ function updatePointDetails(feature) {
         </div>
     `;
 
-    const pinnedKeys = getPinnedHistoryAttrs(historyDeviceId);
+    const pinnedKeys = useTimelineIndex ? getPinnedHistoryAttrs(deviceId) : [];
     const pointSensors = p.sensors || {};
     const unpinnedCurrentKeys = Object.keys(pointSensors).filter(k => !pinnedKeys.includes(k)).sort();
-
     const hasAttributes = pinnedKeys.length > 0 || Object.keys(pointSensors).length > 0;
 
     if (hasAttributes) {
@@ -1572,8 +1920,6 @@ function updatePointDetails(feature) {
                 <h4 class="attr-section-title"><i class="mdi mdi-tune"></i> Attributes</h4>
             </div>
         `;
-
-        // 1. Pinned Attributes Section
         if (pinnedKeys.length > 0) {
             html += `
                 <div class="pinned-attrs-section">
@@ -1628,17 +1974,18 @@ function updatePointDetails(feature) {
             html += '</tbody></table></div>';
         }
 
-        // 2. Other Attributes Section
         if (unpinnedCurrentKeys.length > 0) {
             if (pinnedKeys.length > 0) {
                 html += '<div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin:0.5rem 0 0.25rem;">Other Attributes</div>';
             }
             html += '<table class="attr-table" style="table-layout:fixed;"><tbody>';
             unpinnedCurrentKeys.forEach(key => {
-                const v = pointSensors[key];
-                const display = _formatHistorySensorDisplay(key, v);
+                const display = _formatHistorySensorDisplay(key, pointSensors[key]);
+                const pinAttr = useTimelineIndex
+                    ? `class="attr-row attr-row-clickable" onclick="togglePinHistoryAttr('${_esc(key)}')" title="Click to pin ${_esc(key)}"`
+                    : `class="attr-row"`;
                 html += `
-                    <tr class="attr-row attr-row-clickable" onclick="togglePinHistoryAttr('${_esc(key)}')" title="Click to pin ${_esc(key)}">
+                    <tr ${pinAttr}>
                         <td class="attr-key">
                             <div class="attr-key-wrap">
                                 <span class="attr-name" title="${_esc(key)}">${_esc(key)}</span>
@@ -1657,8 +2004,13 @@ function updatePointDetails(feature) {
     } else {
         html += '<div style="text-align: center; color: var(--text-muted); padding: 1rem; font-size: 0.875rem;">No additional attributes</div>';
     }
+    return html;
+}
 
-    content.innerHTML = html;
+function updatePointDetails(feature) {
+    const content = document.getElementById('pointDetailsContent');
+    if (!content) return;
+    content.innerHTML = _buildPointDetailsHtml(feature, { deviceId: historyDeviceId, useTimelineIndex: true });
 }
 
 function createHistoryMarker() {
@@ -1677,6 +2029,87 @@ function createHistoryMarker() {
     const startPos = historyData[historyIndex].geometry.coordinates;
     markers['history_pos'] = L.marker([startPos[1], startPos[0]], { icon, zIndexOffset: 2000 }).addTo(map);
     markers['history_pos'].deviceId = 'history_pos';
+}
+
+function _renderTripSummaryAndCards(trips, tripIdsWithPoints, { multiVehicle = false } = {}) {
+    const totalDistKm = trips.reduce((sum, t) => sum + (t.distance_km || 0), 0);
+    const totalMinutes = trips.reduce((sum, t) => sum + (t.duration_minutes || 0), 0);
+    const fmtTime = (mins) => {
+        const h = Math.floor(mins / 60);
+        const m = Math.round(mins % 60);
+        if (h === 0) return `${m} min`;
+        if (m === 0) return `${h}h`;
+        return `${h}h ${m}m`;
+    };
+
+    const summaryHtml = `
+        <div class="detail-grid" style="margin-bottom:1rem;">
+            <div class="detail-item">
+                <span class="detail-key">Distance</span>
+                <div class="detail-val">${fmtDist(totalDistKm)}</div>
+            </div>
+            <div class="detail-item">
+                <span class="detail-key">Time</span>
+                <div class="detail-val">${fmtTime(totalMinutes)}</div>
+            </div>
+        </div>`;
+
+    return summaryHtml + trips.map((trip, i) => {
+        const start   = trip.start_time ? formatDateToLocal(trip.start_time) : '—';
+        const end     = trip.end_time   ? formatDateToLocal(trip.end_time)   : 'Ongoing';
+        const dist    = trip.distance_km != null ? fmtDist(trip.distance_km) : '—';
+        const dur     = formatDuration(trip.duration_minutes);
+        const label   = trips.length - i;
+        const color   = tripColorMap[trip.id] || tripColors[(label - 1) % tripColors.length];
+        const hasData = tripIdsWithPoints.has(trip.id);
+        const dimStyle   = hasData ? '' : 'opacity:0.4;';
+        const titleAttr  = hasData ? 'Click to jump to this trip' : 'No map data — outside the 2,000-point limit';
+        const clickAttr  = hasData
+            ? (multiVehicle ? `onclick="_jumpMultiHistoryToTime('${trip.start_time}', ${trip._deviceId})"` : `onclick="seekToTrip('${trip.start_time}')"`)
+            : '';
+        const devObj = multiVehicle && trip._deviceId ? historyMultiTracks[trip._deviceId]?.device : null;
+        const devEmoji = devObj ? (VEHICLE_ICONS[devObj.vehicle_type] || VEHICLE_ICONS['other']).emoji : '';
+        const devNameHtml = devObj
+            ? `<span style="font-size:0.84rem; font-weight:600; color:var(--text-primary); text-transform:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${devEmoji} ${_esc(devObj.name)}</span>`
+            : '';
+
+        const ecoBadge = trip.eco_score != null ? (() => {
+            const s = Number(trip.eco_score);
+            let badgeColor = '#22c55e', badgeBg = 'rgba(34, 197, 94, 0.12)', borderCol = 'rgba(34, 197, 94, 0.3)';
+            if (s < 55) { badgeColor = '#ef4444'; badgeBg = 'rgba(239, 68, 68, 0.12)'; borderCol = 'rgba(239, 68, 68, 0.3)'; }
+            else if (s < 70) { badgeColor = '#f97316'; badgeBg = 'rgba(249, 115, 22, 0.12)'; borderCol = 'rgba(249, 115, 22, 0.3)'; }
+            else if (s < 80) { badgeColor = '#eab308'; badgeBg = 'rgba(234, 179, 8, 0.12)'; borderCol = 'rgba(234, 179, 8, 0.3)'; }
+            else if (s < 90) { badgeColor = '#0284c7'; badgeBg = 'rgba(14, 165, 233, 0.12)'; borderCol = 'rgba(14, 165, 233, 0.3)'; }
+            return `<button type="button" class="trip-badge trip-eco-badge" onclick="event.stopPropagation(); openTripEcoModal(${trip.id});" title="Click to view Eco Score & driving safety scorecard" style="background:${badgeBg};color:${badgeColor};border:1px solid ${borderCol};cursor:pointer;font-weight:700;"><i class="mdi mdi-leaf"></i> ${s.toFixed(0)}%</button>`;
+        })() : '';
+
+        return `
+        <div class="trip-card" ${clickAttr} title="${titleAttr}"
+             style="border-left: 3px solid ${color}; ${dimStyle}${hasData ? 'cursor:pointer;' : 'cursor:default;'}">
+            <div class="trip-card-header" style="display:flex; align-items:center; justify-content:space-between; gap:0.4rem;">
+                ${devNameHtml}
+                <span class="trip-index" style="color: ${color};">Trip ${label}</span>
+            </div>
+            <div class="trip-card-badges">
+                <span class="trip-badge"><i class="mdi mdi-map-marker"></i> ${dist}</span>
+                <span class="trip-badge">⏱ ${dur}</span>
+                ${ecoBadge}
+            </div>
+            <div class="trip-card-body">
+                ${trip.driver_name ? `<div class="trip-driver" title="${_esc(trip.driver_name)}" style="display:inline-flex;align-items:center;gap:4px;"><img src="${trip.driver_avatar_url || '/icons/default-driver.svg'}" style="width:14px;height:14px;border-radius:50%;object-fit:cover;flex-shrink:0;" onerror="this.src='/icons/default-driver.svg'"><span>${_esc(trip.driver_name)}</span></div>` : ''}
+                <div class="trip-time trip-time-list">
+                    <div class="trip-time-row trip-time-end" title="End: ${end}">
+                        <i class="mdi ${trip.end_time ? 'mdi-flag-checkered' : 'mdi-progress-clock'}"></i>
+                        <span>${end}</span>
+                    </div>
+                    <div class="trip-time-row trip-time-start" title="Start: ${start}">
+                        <i class="mdi mdi-play-circle-outline"></i>
+                        <span>${start}</span>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
 }
 
 // Load Trips for History Modal
@@ -1752,86 +2185,7 @@ async function loadTripsForHistory(deviceId, startTime, endTime, { preserveScrol
             return;
         }
 
-        // ── Summary calculations ──────────────────────────────────────────
-        const totalDistKm   = trips.reduce((sum, t) => sum + (t.distance_km || 0), 0);
-        const totalMinutes  = trips.reduce((sum, t) => sum + (t.duration_minutes || 0), 0);
-
-        // Period distance from historyData points (includes driving between trips)
-        let periodDistKm = 0;
-        if (historyData.length > 1) {
-            // Already calculated server-side in summary — re-derive from point count heuristic
-            // We use total odometer delta: first vs last point distance approximation
-            // Better: just show total trip distance vs period label
-        }
-
-        // fmtDist is provided globally by units.js
-        const fmtTime = (mins) => {
-            const h = Math.floor(mins / 60);
-            const m = Math.round(mins % 60);
-            if (h === 0) return `${m} min`;
-            if (m === 0) return `${h}h`;
-            return `${h}h ${m}m`;
-        };
-
-        const summaryHtml = `
-        <div class="detail-grid" style="margin-bottom:1rem;">
-            <div class="detail-item">
-                <span class="detail-key">Distance</span>
-                <div class="detail-val">${fmtDist(totalDistKm)}</div>
-            </div>
-            <div class="detail-item">
-                <span class="detail-key">Time</span>
-                <div class="detail-val">${fmtTime(totalMinutes)}</div>
-            </div>
-        </div>`;
-        container.innerHTML = summaryHtml + trips.map((trip, i) => {
-            const start   = trip.start_time ? formatDateToLocal(trip.start_time) : '—';
-            const end     = trip.end_time   ? formatDateToLocal(trip.end_time)   : 'Ongoing';
-            const dist    = trip.distance_km != null ? fmtDist(trip.distance_km) : '—';
-            const dur     = formatDuration(trip.duration_minutes);
-            const label   = trips.length - i;
-            const color   = tripColorMap[trip.id] || tripColors[(label - 1) % tripColors.length];
-            const hasData = tripIdsWithPoints.has(trip.id);
-            const dimStyle   = hasData ? '' : 'opacity:0.4;';
-            const titleAttr  = hasData ? 'Click to jump to this trip' : 'No map data — outside the 2,000-point limit';
-            const clickAttr  = hasData ? `onclick="seekToTrip('${trip.start_time}')"` : '';
-
-            const ecoBadge = trip.eco_score != null ? (() => {
-                const s = Number(trip.eco_score);
-                let badgeColor = '#22c55e', badgeBg = 'rgba(34, 197, 94, 0.12)', borderCol = 'rgba(34, 197, 94, 0.3)';
-                if (s < 55) { badgeColor = '#ef4444'; badgeBg = 'rgba(239, 68, 68, 0.12)'; borderCol = 'rgba(239, 68, 68, 0.3)'; }
-                else if (s < 70) { badgeColor = '#f97316'; badgeBg = 'rgba(249, 115, 22, 0.12)'; borderCol = 'rgba(249, 115, 22, 0.3)'; }
-                else if (s < 80) { badgeColor = '#eab308'; badgeBg = 'rgba(234, 179, 8, 0.12)'; borderCol = 'rgba(234, 179, 8, 0.3)'; }
-                else if (s < 90) { badgeColor = '#0284c7'; badgeBg = 'rgba(14, 165, 233, 0.12)'; borderCol = 'rgba(14, 165, 233, 0.3)'; }
-                return `<button type="button" class="trip-badge trip-eco-badge" onclick="event.stopPropagation(); openTripEcoModal(${trip.id});" title="Click to view Eco Score & driving safety scorecard" style="background:${badgeBg};color:${badgeColor};border:1px solid ${borderCol};cursor:pointer;font-weight:700;"><i class="mdi mdi-leaf"></i> ${s.toFixed(0)}%</button>`;
-            })() : '';
-
-            return `
-            <div class="trip-card" ${clickAttr} title="${titleAttr}"
-                 style="border-left: 3px solid ${color}; ${dimStyle}${hasData ? 'cursor:pointer;' : 'cursor:default;'}">
-                <div class="trip-card-header">
-                    <span class="trip-index" style="color: ${color};">Trip ${label}</span>
-                </div>
-                <div class="trip-card-badges">
-                    <span class="trip-badge"><i class="mdi mdi-map-marker"></i> ${dist}</span>
-                    <span class="trip-badge">⏱ ${dur}</span>
-                    ${ecoBadge}
-                </div>
-                <div class="trip-card-body">
-                    ${trip.driver_name ? `<div class="trip-driver" title="${_esc(trip.driver_name)}" style="display:inline-flex;align-items:center;gap:4px;"><img src="${trip.driver_avatar_url || '/icons/default-driver.svg'}" style="width:14px;height:14px;border-radius:50%;object-fit:cover;flex-shrink:0;" onerror="this.src='/icons/default-driver.svg'"><span>${_esc(trip.driver_name)}</span></div>` : ''}
-                    <div class="trip-time trip-time-list">
-                        <div class="trip-time-row trip-time-end" title="End: ${end}">
-                            <i class="mdi ${trip.end_time ? 'mdi-flag-checkered' : 'mdi-progress-clock'}"></i>
-                            <span>${end}</span>
-                        </div>
-                        <div class="trip-time-row trip-time-start" title="Start: ${start}">
-                            <i class="mdi mdi-play-circle-outline"></i>
-                            <span>${start}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>`;
-        }).join('');
+        container.innerHTML = _renderTripSummaryAndCards(trips, tripIdsWithPoints, { multiVehicle: false });
 
     } catch (e) {
         if (e.name === 'AbortError') return;

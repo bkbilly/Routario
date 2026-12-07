@@ -287,7 +287,7 @@
 
             <div class="sidebar-section" id="sidebarHistoryDetails" style="display: none; flex: 1; overflow-y: auto; padding-bottom: 0;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; padding: 0 0 0 0;">
-                    <h3 class="section-title" id="historyDeviceName" data-i18n="dashboard.history.detailsTitle" style="margin-bottom: 0;">History Details</h3>
+                    <h3 class="section-title" id="historyDeviceName" style="margin-bottom: 0;">History Details</h3>
                     <button class="sidebar-close-btn" onclick="exitHistoryMode()" title="Close History"><i class="mdi mdi-close"></i></button>
                 </div>
 
@@ -656,6 +656,11 @@
                         </button>
                         <input type="datetime-local" id="historyEndPicker" class="datetime-picker-native" tabindex="-1" aria-hidden="true">
                     </div>
+                </div>
+
+                <div class="form-group" id="historyCompareGroup" style="display:none;">
+                    <label class="form-label">Compare Additional Vehicles (optional)</label>
+                    <div id="historyCompareList" style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem; padding:0.5rem; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-secondary);"></div>
                 </div>
                 
                 <div class="history-modal-footer">

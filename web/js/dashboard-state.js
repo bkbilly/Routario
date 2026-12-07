@@ -35,6 +35,9 @@ let HISTORY_BATCH_SIZE = 2000;
 let playbackInterval = null;
 let currentHistoryTab = 'trips';
 let tripColorMap = {}; // trip_id → color, shared between loadHistory and loadTripsForHistory
+let historyMultiDevices = [];
+let historyMultiTracks = {};   // deviceId -> { device, color, data, times, layer, marker }
+let historyMultiTimeline = []; // sorted epoch-ms timestamps for multi-vehicle playback
 
 // ── Marker animations ─────────────────────────────────────────────────────────
 let markerAnimations = {};
