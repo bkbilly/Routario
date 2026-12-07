@@ -452,7 +452,8 @@ async def process_position_callback(position: NormalizedPosition):
         alert_engine = get_alert_engine()
         await alert_engine.process_position_alerts(position, device, device.state)
         await ws_manager.broadcast_position_update(position, device)
-        for user in device.users:
+        webhook_users = await db.get_users_with_device_access(device)
+        for user in webhook_users:
             await _notify_webhooks(user, position, device)
         logger.debug("Position processed: %s", device.name)
     except Exception as exc:

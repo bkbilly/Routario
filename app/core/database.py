@@ -1001,6 +1001,22 @@ class DatabaseService:
             result = await session.execute(select(User).where(User.id.in_(ids)))
             return result.scalars().all()
 
+    async def get_users_with_device_access(self, device: Device) -> List[User]:
+        """Return all unique users with access to a device (assigned, superadmins, and company admins)."""
+        users_by_id: Dict[int, User] = {
+            u.id: u for u in (device.users or []) if u.id is not None
+        }
+        conditions = [User.is_admin == True]
+        if device.company_id is not None:
+            conditions.append(
+                (User.is_company_admin == True) & (User.company_id == device.company_id)
+            )
+        async with self.get_session() as session:
+            result = await session.execute(select(User).where(or_(*conditions)))
+            for user in result.scalars().all():
+                users_by_id.setdefault(user.id, user)
+        return list(users_by_id.values())
+
     async def get_notification_channels_by_names(
         self, names: List[str], company_id: Optional[int] = None
     ) -> List[Dict[str, str]]:
