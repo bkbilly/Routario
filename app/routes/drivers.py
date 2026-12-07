@@ -299,6 +299,12 @@ def _extract_checkin_token(raw: str) -> str:
     prefix = "web+routario://checkin/"
     if val.lower().startswith(prefix):
         val = val[len(prefix):]
+    elif "://" in val:
+        from urllib.parse import urlparse, parse_qs
+        parsed = urlparse(val)
+        checkin_vals = parse_qs(parsed.query).get("checkin")
+        if checkin_vals:
+            val = checkin_vals[0]
     return val.strip("/").strip()
 
 

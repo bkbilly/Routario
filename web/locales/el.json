@@ -82,6 +82,7 @@
     "voicePtt": "Φωνητική Επικοινωνία PTT",
     "routes": "Διαδρομές",
     "aiCopilot": "AI Βοηθός",
+    "scanCheckinQr": "Σάρωση QR Check-In",
     "clearCache": "Εκκαθάριση Προσωρινής Μνήμης",
     "signOut": "Αποσύνδεση"
   },

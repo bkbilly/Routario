@@ -1005,6 +1005,10 @@
                                         <div id="deviceCheckinQr" style="background:#fff;padding:6px;border-radius:8px;display:inline-flex;"></div>
                                         <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:0.5rem;">
                                             <input type="text" id="deviceCheckinUri" class="form-input" readonly style="font-family:var(--font-mono, monospace);font-size:0.75rem;">
+                                            <div class="checkin-mode-toggle" id="deviceCheckinModeToggle" role="group" aria-label="Check-in QR mode">
+                                                <button type="button" class="checkin-mode-btn active" data-include-url="false" onclick="setDeviceCheckinMode(false)"><i class="mdi mdi-cellphone-lock"></i> App Only</button>
+                                                <button type="button" class="checkin-mode-btn" data-include-url="true" onclick="setDeviceCheckinMode(true)"><i class="mdi mdi-link-variant"></i> Direct URL</button>
+                                            </div>
                                             <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
                                                 <button type="button" class="btn btn-secondary" style="font-size:0.78rem;" onclick="copyDeviceCheckinUri()"><i class="mdi mdi-content-copy"></i> Copy NFC URI</button>
                                                 <button type="button" class="btn btn-secondary" style="font-size:0.78rem;" onclick="printDeviceCheckinQr()"><i class="mdi mdi-printer"></i> Print QR</button>

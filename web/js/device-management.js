@@ -4127,6 +4127,27 @@ async function deleteClip(clipId) {
 
 // ── Driver Check-In (QR / NFC Protocol Handler) ───────────────────────────────
 
+let _deviceCheckinIncludeUrl = false;
+
+function _buildDeviceCheckinUri(token) {
+    return _deviceCheckinIncludeUrl
+        ? `${window.location.origin}/gps-dashboard.html?checkin=${encodeURIComponent(token)}`
+        : `web+routario://checkin/${token}`;
+}
+
+function setDeviceCheckinMode(includeUrl) {
+    _deviceCheckinIncludeUrl = !!includeUrl;
+    const toggle = document.getElementById('deviceCheckinModeToggle');
+    if (toggle) {
+        toggle.querySelectorAll('.checkin-mode-btn').forEach(btn => {
+            btn.classList.toggle('active', (btn.dataset.includeUrl === 'true') === _deviceCheckinIncludeUrl);
+        });
+    }
+    if (!editingDeviceId) return;
+    const dev = allDevices.find(d => _sameId(d.id, editingDeviceId));
+    if (dev) _renderDeviceCheckinSection(dev);
+}
+
 function _renderDeviceCheckinSection(device) {
     const sec = document.getElementById('deviceCheckinSection');
     if (!sec) return;
@@ -4149,7 +4170,7 @@ function _renderDeviceCheckinSection(device) {
         return;
     }
 
-    const uri = `web+routario://checkin/${token}`;
+    const uri = _buildDeviceCheckinUri(token);
     if (emptyEl) emptyEl.style.display = 'none';
     if (activeEl) activeEl.style.display = '';
     if (uriInput) uriInput.value = uri;
@@ -4207,7 +4228,7 @@ function copyDeviceCheckinUri() {
     const val = document.getElementById('deviceCheckinUri')?.value;
     if (!val) return;
     navigator.clipboard?.writeText(val).then(() => {
-        showAlert('Copied web+routario URI for NFC/QR', 'success');
+        showAlert('Copied check-in URI for NFC/QR', 'success');
     }).catch(() => {});
 }
 

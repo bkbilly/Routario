@@ -82,6 +82,7 @@
     "voicePtt": "Voice PTT",
     "routes": "Routes",
     "aiCopilot": "AI Copilot",
+    "scanCheckinQr": "Scan Check-In QR",
     "clearCache": "Clear Cache",
     "signOut": "Sign Out"
   },

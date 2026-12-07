@@ -158,6 +158,182 @@ function _openCheckinDriverPicker(rawToken, data) {
     });
 }
 
+let _qrScanStream = null;
+let _qrScanRaf = null;
+let _qrScanActive = false;
+let _jsQrLoadPromise = null;
+
+function _loadJsQrLibrary() {
+    if (window.jsQR) return Promise.resolve(window.jsQR);
+    if (_jsQrLoadPromise) return _jsQrLoadPromise;
+    _jsQrLoadPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+        s.onload = () => resolve(window.jsQR);
+        s.onerror = () => reject(new Error('Failed to load QR decoder'));
+        document.head.appendChild(s);
+    });
+    return _jsQrLoadPromise;
+}
+
+function _isValidCheckinQrValue(raw) {
+    const val = (raw || '').trim();
+    if (!val) return false;
+    if (val.toLowerCase().startsWith('web+routario://checkin/')) return true;
+    if (val.startsWith('rtchk_')) return true;
+    try {
+        const u = new URL(val);
+        return u.searchParams.has('checkin');
+    } catch (_) {
+        return false;
+    }
+}
+
+function closeCheckinQrScanner() {
+    _qrScanActive = false;
+    if (_qrScanRaf) {
+        cancelAnimationFrame(_qrScanRaf);
+        _qrScanRaf = null;
+    }
+    if (_qrScanStream) {
+        _qrScanStream.getTracks().forEach(t => t.stop());
+        _qrScanStream = null;
+    }
+    document.getElementById('checkinQrScannerModal')?.remove();
+}
+
+async function openCheckinQrScanner() {
+    closeCheckinQrScanner();
+
+    const modal = document.createElement('div');
+    modal.id = 'checkinQrScannerModal';
+    modal.className = 'modal active';
+    modal.style.zIndex = '3000';
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeCheckinQrScanner();
+    });
+    modal.innerHTML = `
+        <div class="modal-content" style="max-width:420px;width:min(420px,94vw);height:auto;">
+            <div class="modal-header">
+                <h2 class="modal-title"><i class="mdi mdi-qrcode-scan"></i> Scan Check-In QR</h2>
+                <button type="button" class="modal-close" onclick="closeCheckinQrScanner()"><i class="mdi mdi-close"></i></button>
+            </div>
+            <div style="padding:1rem 1.25rem;display:flex;flex-direction:column;gap:0.75rem;">
+                <div style="position:relative;width:100%;aspect-ratio:4/3;background:#0f172a;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+                    <video id="checkinQrVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+                    <div style="position:absolute;inset:18%;border:2px solid rgba(59,130,246,0.85);border-radius:12px;box-shadow:0 0 0 9999px rgba(15,23,42,0.35);pointer-events:none;"></div>
+                </div>
+                <div id="checkinQrStatus" style="font-size:0.84rem;color:var(--text-muted);text-align:center;">
+                    Starting camera…
+                </div>
+                <div style="display:flex;gap:0.5rem;">
+                    <input type="text" id="checkinQrManualInput" class="form-input" placeholder="Or paste web+routario://checkin/..." style="flex:1;font-size:0.82rem;">
+                    <button type="button" class="btn btn-primary btn-small" id="checkinQrManualBtn">Go</button>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+
+    const statusEl = document.getElementById('checkinQrStatus');
+    const manualInput = document.getElementById('checkinQrManualInput');
+    const submitManual = () => {
+        const val = manualInput?.value.trim();
+        if (!val) return;
+        closeCheckinQrScanner();
+        _submitDriverCheckin(val);
+    };
+    document.getElementById('checkinQrManualBtn')?.addEventListener('click', submitManual);
+    manualInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            submitManual();
+        }
+    });
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+        if (statusEl) statusEl.textContent = 'Camera unavailable in this browser. Paste the check-in code below.';
+        return;
+    }
+
+    _qrScanActive = true;
+    try {
+        _qrScanStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false,
+        });
+        if (!_qrScanActive) {
+            _qrScanStream.getTracks().forEach(t => t.stop());
+            _qrScanStream = null;
+            return;
+        }
+        const video = document.getElementById('checkinQrVideo');
+        if (!video) return;
+        video.srcObject = _qrScanStream;
+        await video.play();
+        if (statusEl) statusEl.textContent = 'Point your camera at the vehicle check-in QR code';
+
+        let detector = null;
+        if ('BarcodeDetector' in window) {
+            try {
+                detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+            } catch (_) {
+                detector = null;
+            }
+        }
+        let jsQrFn = null;
+        if (!detector) {
+            jsQrFn = await _loadJsQrLibrary();
+        }
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        let lastScanAt = 0;
+
+        const scanFrame = async (ts) => {
+            if (!_qrScanActive) return;
+            if (ts - lastScanAt >= 180 && video.readyState >= 2 && video.videoWidth > 0) {
+                lastScanAt = ts;
+                try {
+                    let found = null;
+                    if (detector) {
+                        const codes = await detector.detect(video);
+                        if (codes && codes.length > 0) found = codes[0].rawValue;
+                    } else if (jsQrFn && ctx) {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const res = jsQrFn(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
+                        if (res?.data) found = res.data;
+                    }
+                    if (found) {
+                        if (_isValidCheckinQrValue(found)) {
+                            closeCheckinQrScanner();
+                            _submitDriverCheckin(found.trim());
+                            return;
+                        }
+                        if (statusEl) statusEl.textContent = 'Not a Routario check-in QR code. Keep scanning…';
+                    }
+                } catch (_) {}
+            }
+            if (_qrScanActive) {
+                _qrScanRaf = requestAnimationFrame(scanFrame);
+            }
+        };
+        _qrScanRaf = requestAnimationFrame(scanFrame);
+    } catch (err) {
+        if (statusEl) {
+            statusEl.textContent = err?.name === 'NotAllowedError'
+                ? 'Camera permission denied. Paste the check-in code below.'
+                : 'Could not start camera. Paste the check-in code below.';
+        }
+    }
+}
+
+window.openCheckinQrScanner = openCheckinQrScanner;
+window.closeCheckinQrScanner = closeCheckinQrScanner;
+
 function syncHeaderToolsPlacement() {
     const header = document.querySelector('.header');
     const quickTools = document.getElementById('headerQuickTools');

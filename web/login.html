@@ -377,6 +377,15 @@
             }
         }
 
+        function redirectAfterLogin() {
+            let next = null;
+            try {
+                next = sessionStorage.getItem('routario_post_login_url');
+                sessionStorage.removeItem('routario_post_login_url');
+            } catch (_) {}
+            window.location.href = (next && next.startsWith('/') && !next.startsWith('//')) ? next : '/gps-dashboard.html';
+        }
+
         async function checkMagicLinkLanding() {
             const params = new URLSearchParams(window.location.search);
             const token = params.get('magic_token') || params.get('token');
@@ -400,7 +409,7 @@
                 if (res.ok) {
                     storeLoginData(data);
                     await syncUserTimezone();
-                    window.location.href = '/gps-dashboard.html';
+                    redirectAfterLogin();
                 } else {
                     document.getElementById('magicVerifyingState').style.display = 'none';
                     document.getElementById('passwordLoginForm').style.display = 'block';
@@ -539,7 +548,7 @@
                     }
                     storeLoginData(data);
                     await syncUserTimezone();
-                    window.location.href = '/gps-dashboard.html';
+                    redirectAfterLogin();
                 } else {
                     err.textContent = 'Invalid username or password';
                     err.style.display = 'block';
@@ -588,7 +597,7 @@
                 const data = await verifyRes.json();
                 storeLoginData(data);
                 await syncUserTimezone();
-                window.location.href = '/gps-dashboard.html';
+                redirectAfterLogin();
             } catch (e) {
                 err.textContent = e.name === 'NotAllowedError' ? 'Passkey login was cancelled' : (e.message || 'Passkey login failed');
                 err.style.display = 'block';
