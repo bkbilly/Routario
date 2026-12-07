@@ -16,6 +16,28 @@ from models.schemas import PositionHistoryRequest, PositionHistoryResponse, Posi
 router = APIRouter(prefix="/api/positions", tags=["positions"])
 
 
+def _filter_teleport_outliers(positions):
+    """Drop invalid GNSS packets and impossible short-window speed spikes (>300 km/h within 5 min)."""
+    filtered = []
+    for pos in positions:
+        if pos.latitude == 0.0 and pos.longitude == 0.0:
+            continue
+        sensors = pos.sensors or {}
+        if sensors.get("gnss.status") is False or sensors.get("gnss.state.enum") in (2, 3, "2", "3"):
+            continue
+        if filtered:
+            prev = filtered[-1]
+            dist_km = calculate_distance_km(prev.latitude, prev.longitude, pos.latitude, pos.longitude)
+            if dist_km > 0.2:
+                dt_sec = abs((pos.device_time - prev.device_time).total_seconds())
+                if dt_sec <= 300:
+                    implied_kmh = dist_km / max(dt_sec, 1.0) * 3600.0
+                    if implied_kmh > 300.0:
+                        continue
+        filtered.append(pos)
+    return filtered
+
+
 @router.post("/history", response_model=PositionHistoryResponse)
 async def get_position_history(
     request: PositionHistoryRequest,
@@ -35,6 +57,7 @@ async def get_position_history(
     truncated = len(positions) > requested_points
     if truncated:
         positions = positions[:requested_points]
+    positions = _filter_teleport_outliers(positions)
 
     trips = await db.get_device_trips(
         request.device_id, request.start_time, request.end_time

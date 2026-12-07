@@ -417,7 +417,15 @@ class FlespiDecoder(BaseProtocolDecoder):
             satellites = int(  self._get(message, ['position.satellites','sat',       'satellites'])or 0)
 
             valid_raw  = self._get(message, ['position.valid', 'valid'])
-            valid      = bool(valid_raw) if valid_raw is not None else True
+            if valid_raw is not None and not bool(valid_raw):
+                logger.debug(f"Flespi: Invalid GPS fix (position.valid=false) for {imei}")
+                return None
+
+            gnss_status = message.get('gnss.status')
+            gnss_state  = message.get('gnss.state.enum')
+            if gnss_status is False or gnss_state in (2, 3, '2', '3'):
+                logger.debug(f"Flespi: GNSS inactive (status={gnss_status}, state={gnss_state}) for {imei}")
+                return None
 
             # ── Ignition ──────────────────────────────────────────
             ign_raw  = self._get(message, ['engine.ignition.status', 'ignition'])
@@ -468,7 +476,6 @@ class FlespiDecoder(BaseProtocolDecoder):
                 speed=speed,
                 course=course,
                 satellites=satellites,
-                valid=valid,
                 ignition=ignition,
                 sensors=sensors,
                 raw_data={'protocol': 'flespi'},

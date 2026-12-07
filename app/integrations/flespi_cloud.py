@@ -354,6 +354,9 @@ class FlespiIntegration(BaseIntegration):
             if valid_raw is not None and not bool(valid_raw):
                 return None  # skip invalid GPS fixes
 
+            if msg.get("gnss.status") is False or msg.get("gnss.state.enum") in (2, 3, "2", "3"):
+                return None  # skip GNSS off / sleep packets
+
             # ── Ignition ──────────────────────────────────────────────────────
             ignition_raw = msg.get("engine.ignition.status")
             ignition: bool | None = bool(ignition_raw) if ignition_raw is not None else None
