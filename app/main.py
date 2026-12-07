@@ -631,6 +631,8 @@ async def lifespan(app: FastAPI):
     # the event loop from exiting.
     from integrations.google_find_hub import stop_all_fcm_clients
     await stop_all_fcm_clients()
+    from integrations.home_assistant import stop_all_ha_ws_clients
+    await stop_all_ha_ws_clients()
 
     if settings.geocoding_enabled:
         try:

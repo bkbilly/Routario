@@ -165,6 +165,7 @@ MIN_POLL_INTERVAL_SECONDS = 3.0
 MAX_POLL_INTERVAL_SECONDS = 30.0
 
 _engine_wake_event: Optional[asyncio.Event] = None
+_position_callback: Optional[Callable[..., Coroutine[Any, Any, None]]] = None
 
 
 def get_wake_event() -> asyncio.Event:
@@ -172,6 +173,20 @@ def get_wake_event() -> asyncio.Event:
     if _engine_wake_event is None:
         _engine_wake_event = asyncio.Event()
     return _engine_wake_event
+
+
+async def push_position(position) -> None:
+    """Push a real-time position from a persistent listener (e.g. WebSocket) into the pipeline."""
+    cb = _position_callback
+    if cb is None:
+        return
+    last_db = _last_seen_db.get(position.imei)
+    if last_db is not None and position.device_time <= last_db:
+        return
+    _last_seen_db[position.imei] = position.device_time
+    if position.ignition is not None:
+        _device_ignition[position.imei] = position.ignition
+    await cb(position)
 
 
 def wake_engine() -> None:
@@ -189,6 +204,8 @@ def wake_engine() -> None:
 async def integration_poll_task(
     position_callback: Callable[..., Coroutine[Any, Any, None]],
 ):
+    global _position_callback
+    _position_callback = position_callback
     await asyncio.sleep(2)
 
     # ── Seed last-seen from DB before first poll ──────────────────────────────
