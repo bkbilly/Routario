@@ -44,7 +44,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "search": {"type": "string", "description": "Filter by name, plate, or IMEI"},
                 "online_only": {"type": "boolean", "description": "Only return online vehicles", "default": False},
-                "fuel_type": {"type": "string", "enum": ["fuel", "ev", "hybrid"], "description": "Filter by powertrain type"},
+                "fuel_type": {"type": "string", "enum": ["fuel", "ev", "hybrid", "none"], "description": "Filter by powertrain type"},
             },
         },
     },
