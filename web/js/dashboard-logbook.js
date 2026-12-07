@@ -40,7 +40,7 @@ function _lbCurrentOdometer(device, fallback = '') {
 function _lbDeviceFuelType() {
     const dev = devices.find(d => d.id === _logbookDeviceId);
     const ft = dev?.fuel_type || 'fuel';
-    return ['fuel', 'ev', 'hybrid'].includes(ft) ? ft : 'fuel';
+    return ['fuel', 'ev', 'hybrid', 'none'].includes(ft) ? ft : 'fuel';
 }
 
 function _lbModalEnergyType() {
@@ -179,8 +179,9 @@ function openLogbookModal(deviceId) {
     const entriesTabBtn = document.getElementById('lbTabEntries');
     const fuelTabBtn    = document.getElementById('lbTabFuel');
     const maintTabBtn   = document.getElementById('lbTabMaintenance');
+    const hasFuel = hasPermission('manage_fuel') && _lbDeviceFuelType() !== 'none';
     if (entriesTabBtn) entriesTabBtn.style.display = hasPermission('manage_logbook')     ? '' : 'none';
-    if (fuelTabBtn)    fuelTabBtn.style.display    = hasPermission('manage_fuel')        ? '' : 'none';
+    if (fuelTabBtn)    fuelTabBtn.style.display    = hasFuel                             ? '' : 'none';
     if (maintTabBtn)   maintTabBtn.style.display   = hasPermission('manage_maintenance') ? '' : 'none';
 
     const config    = device?.config || {};
@@ -189,7 +190,7 @@ function openLogbookModal(deviceId) {
 
     // Open to the first available tab
     const firstTab = hasPermission('manage_logbook') ? 'entries'
-                   : hasPermission('manage_fuel')    ? 'fuel'
+                   : hasFuel                         ? 'fuel'
                    : (hasPermission('manage_maintenance') && hasMaint) ? 'maintenance'
                    : null;
     if (firstTab) {

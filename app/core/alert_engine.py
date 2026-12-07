@@ -245,6 +245,19 @@ class AlertEngine:
             # 3. External notifications (Email, Telegram, SIP call, etc. per user)
             await self._send_notification(user, device, user_alert_data, alert_id=alert.id)
 
+        # 4. Also dispatch alert webhooks to admin users with device access
+        #    who were not in the explicit device.users list.
+        if notify_ids is None:
+            notified_ids = {u.id for u in users if getattr(u, "id", None) is not None}
+            access_users = await db.get_users_with_device_access(device)
+            for admin_user in access_users:
+                if admin_user.id in notified_ids or not getattr(admin_user, "webhook_urls", None):
+                    continue
+                _, localized_message, _ = self._localize_alert_for_user(alert_data, admin_user)
+                admin_alert_data = dict(alert_data)
+                admin_alert_data["message"] = localized_message
+                asyncio.create_task(self._send_alert_webhooks(admin_user, device, admin_alert_data))
+
     @staticmethod
     def _localize_alert_for_user(alert_data: Dict[str, Any], user: User) -> tuple[str, str, str]:
         """Return (lang, localized_message, localized_alert_label) for a user."""
@@ -826,6 +839,9 @@ class AlertEngine:
         alert_type_label = alert_data['type'].value if hasattr(alert_data['type'], 'value') else str(alert_data['type'])
 
         payload = {
+            "device_id":         device.id,
+            "device_name":       device.name,
+            "imei":              device.imei,
             "custom_attributes": device.custom_attributes or {},
             "alert_type":    alert_data['type'].value,
             "severity":      alert_data.get('severity', Severity.WARNING).value

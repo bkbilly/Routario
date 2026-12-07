@@ -270,6 +270,22 @@ async def stop_all_ha_ws_clients() -> None:
     _ws_clients.clear()
 
 
+def remove_device_from_ha_ws(imei: str) -> None:
+    """Immediately drop an IMEI from all active Home Assistant WS device maps."""
+    for state in _ws_clients.values():
+        keys = [eid for eid, dev_imei in state.device_map.items() if dev_imei == imei]
+        for eid in keys:
+            state.device_map.pop(eid, None)
+
+
+def reset_ha_ws_clients() -> None:
+    """Cancel active Home Assistant WS listeners so updated credentials reconnect."""
+    for state in list(_ws_clients.values()):
+        if state.task and not state.task.done():
+            state.task.cancel()
+    _ws_clients.clear()
+
+
 @IntegrationRegistry.register("home_assistant")
 class HomeAssistantIntegration(BaseIntegration):
 

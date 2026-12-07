@@ -400,12 +400,36 @@ def get_ws_manager() -> "WebSocketManager":
 
 # ==================== Webhook Notifications ====================
 
+_webhook_client: Optional[httpx.AsyncClient] = None
+
+
+def _get_webhook_client() -> httpx.AsyncClient:
+    global _webhook_client
+    if _webhook_client is None or _webhook_client.is_closed:
+        _webhook_client = httpx.AsyncClient(timeout=5)
+    return _webhook_client
+
+
+async def _post_webhook(client: httpx.AsyncClient, url: str, payload: dict) -> None:
+    try:
+        await client.post(url, json=payload)
+    except Exception as exc:
+        logger.warning("Webhook failed %s: %s", url, exc)
+
+
 async def _notify_webhooks(
-    user: User, position: NormalizedPosition, device: Device
-):
-    urls = user.webhook_urls or []
+    users: List[User], position: NormalizedPosition, device: Device
+) -> None:
+    urls = [
+        u.strip()
+        for user in users
+        for u in (user.webhook_urls or [])
+        if isinstance(u, str) and u.strip()
+    ]
     if not urls:
         return
+    # Deduplicate while preserving order
+    unique_urls = list(dict.fromkeys(urls))
     payload = {
         "device_id":     device.id,
         "device_name":   device.name,
@@ -422,12 +446,8 @@ async def _notify_webhooks(
         "timestamp":     position.device_time.isoformat(),
         "sensors":       position.sensors,
     }
-    async with httpx.AsyncClient(timeout=5) as client:
-        for url in urls:
-            try:
-                await client.post(url, json=payload)
-            except Exception as exc:
-                logger.warning("Webhook failed %s: %s", url, exc)
+    client = _get_webhook_client()
+    await asyncio.gather(*(_post_webhook(client, url, payload) for url in unique_urls))
 
 
 # ==================== Position / Command Callbacks ====================
@@ -453,8 +473,8 @@ async def process_position_callback(position: NormalizedPosition):
         await alert_engine.process_position_alerts(position, device, device.state)
         await ws_manager.broadcast_position_update(position, device)
         webhook_users = await db.get_users_with_device_access(device)
-        for user in webhook_users:
-            await _notify_webhooks(user, position, device)
+        if any(u.webhook_urls for u in webhook_users):
+            asyncio.create_task(_notify_webhooks(webhook_users, position, device))
         logger.debug("Position processed: %s", device.name)
     except Exception as exc:
         logger.error("Position processing error: %s", exc, exc_info=True)
@@ -633,6 +653,9 @@ async def lifespan(app: FastAPI):
     await stop_all_fcm_clients()
     from integrations.home_assistant import stop_all_ha_ws_clients
     await stop_all_ha_ws_clients()
+
+    if _webhook_client is not None and not _webhook_client.is_closed:
+        await _webhook_client.aclose()
 
     if settings.geocoding_enabled:
         try:

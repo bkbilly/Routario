@@ -486,11 +486,25 @@ def clear_device_state(imei: str) -> None:
     _last_seen_db.pop(imei, None)
     _device_ignition.pop(imei, None)
     _next_poll_at.pop(imei, None)
+    try:
+        from integrations.home_assistant import remove_device_from_ha_ws
+        remove_device_from_ha_ws(imei)
+    except Exception:
+        pass
 
 
 def evict_auth_cache(user_id: int, provider_id: str, account_label: str) -> None:
     """Evict cached auth context for an integration account."""
     _auth_cache.pop((user_id, provider_id, account_label), None)
+    if provider_id == "home_assistant":
+        try:
+            from integrations.home_assistant import reset_ha_ws_clients
+            reset_ha_ws_clients()
+            for imei in list(_next_poll_at):
+                if imei.startswith("EXT-home_assistant-"):
+                    _next_poll_at.pop(imei, None)
+        except Exception:
+            pass
 
 
 def _reschedule_group(devices: list[dict], provider_id: str, ignition: bool | None) -> None:
