@@ -445,6 +445,7 @@
     "alertEditor": {
       "title": "Edit Alert",
       "saveAlert": "Save Alert",
+      "addAlert": "Add Alert",
       "notifyUsers": "Notify Users",
       "severityLevel": "Notification Severity Level",
       "notifyViaChannels": "Notify Via Channels",

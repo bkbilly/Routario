@@ -1,3 +1,4 @@
+import math
 from datetime import datetime
 from typing import Optional
 
@@ -7,12 +8,30 @@ from core.database import get_db
 from core.spatial import calculate_distance_km
 
 
+def _get_accuracy_radius_m(sensors) -> float:
+    """Return a non-negative accuracy circle radius in meters from a sensors dict."""
+    if not isinstance(sensors, dict):
+        return 0.0
+    raw = sensors.get("accuracy")
+    if raw is None or isinstance(raw, bool):
+        return 0.0
+    try:
+        radius = float(raw)
+    except (TypeError, ValueError):
+        return 0.0
+    if radius <= 0 or not math.isfinite(radius):
+        return 0.0
+    return radius
+
+
 class ProximityAlert(BaseAlert):
     """
     Vehicle-to-vehicle proximity alert.
 
     Fires when this vehicle comes within `distance_meters` of another vehicle
     ("enter") or moves farther than `distance_meters` away from it ("exit").
+    When either device reports an accuracy circle (`sensors["accuracy"]` in meters,
+    e.g., Google Find Hub), the minimum distance between the two areas is used.
     State is tracked per target device in `state.alert_states` so multiple
     proximity rules targeting different vehicles work independently.
     """
@@ -119,7 +138,7 @@ class ProximityAlert(BaseAlert):
         ):
             return []
 
-        distance_m = (
+        center_distance_m = (
             calculate_distance_km(
                 position.latitude,
                 position.longitude,
@@ -128,6 +147,11 @@ class ProximityAlert(BaseAlert):
             )
             * 1000.0
         )
+        device_accuracy_m = _get_accuracy_radius_m(
+            position.sensors if getattr(position, "sensors", None) else getattr(state, "sensors", None)
+        )
+        target_accuracy_m = _get_accuracy_radius_m(getattr(target_state, "sensors", None))
+        distance_m = max(0.0, center_distance_m - device_accuracy_m - target_accuracy_m)
 
         is_in_range = distance_m <= threshold_m
         state_key = f"proximity_{target_id}_in_range"
@@ -197,6 +221,9 @@ class ProximityAlert(BaseAlert):
                         "target_device_id": target_id,
                         "target_device_name": target_device.name,
                         "distance_m": distance_int,
+                        "center_distance_m": round(center_distance_m),
+                        "device_accuracy_m": round(device_accuracy_m),
+                        "target_accuracy_m": round(target_accuracy_m),
                         "threshold_m": threshold_int,
                         "duration_seconds": duration_seconds,
                         "event": "enter",
@@ -221,6 +248,9 @@ class ProximityAlert(BaseAlert):
                         "target_device_id": target_id,
                         "target_device_name": target_device.name,
                         "distance_m": distance_int,
+                        "center_distance_m": round(center_distance_m),
+                        "device_accuracy_m": round(device_accuracy_m),
+                        "target_accuracy_m": round(target_accuracy_m),
                         "threshold_m": threshold_int,
                         "duration_seconds": duration_seconds,
                         "event": "exit",

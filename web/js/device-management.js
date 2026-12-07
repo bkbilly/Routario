@@ -20,6 +20,7 @@ let editingDeviceId      = null;
 // Alerts tab
 let alertRows            = [];
 let editingAlertUid      = null;
+let pendingNewAlertRow   = null;
 let uidCounter           = 0;
 let cachedGeofenceOptions = [];  // { value, label } for current device
 let cachedDriverOptions   = [];  // { value, label } — loaded once per modal open
@@ -1808,23 +1809,16 @@ function populateAddAlertDropdown() {
         sysGrp.appendChild(opt);
     }
     sel.appendChild(sysGrp);
+    onAddAlertSelectChange();
 
 }
 
 // Called when the add-alert dropdown changes
 function onAddAlertSelectChange() {
     const sel = document.getElementById('addAlertSelect');
-    const customFields = document.getElementById('customRuleFields');
-    if (!customFields) return;
-
-    if (sel.value === '__custom__') {
-        customFields.style.display = 'flex';
-        document.getElementById('newRuleName').focus();
-    } else {
-        customFields.style.display = 'none';
-        // Clear the custom fields when switching away
-        document.getElementById('newRuleName').value = '';
-        document.getElementById('newRuleCond').value = '';
+    const addBtn = document.getElementById('addAlertBtn');
+    if (addBtn) {
+        addBtn.style.display = sel?.value ? '' : 'none';
     }
 }
 
@@ -1841,10 +1835,11 @@ function addSelectedAlert() {
     const _curUid = parseInt(localStorage.getItem('user_id'), 10) || null;
 
     if (val.startsWith('__native__:')) {
+        let draftRow = null;
         try {
             const eventDef = JSON.parse(val.slice('__native__:'.length));
             const evSev = eventDef.severity || 'warning';
-            alertRows.push({
+            draftRow = {
                 uid:      nextUid(),
                 alertKey: 'device_event',
                 severity: evSev,
@@ -1863,12 +1858,13 @@ function addSelectedAlert() {
                 send_push: true,
                 send_email: false,
                 send_voip: false,
-            });
+            };
         } catch(e) {
             console.error('Failed to parse native event def', e);
         }
-        renderAlertsTable();
-        sel.value = '';
+        if (draftRow) {
+            openAlertEditor(null, draftRow);
+        }
         return;
     }
 
@@ -1876,7 +1872,7 @@ function addSelectedAlert() {
     if (!def) return;
     const params = {};
     (def.fields || []).forEach(f => { params[f.key] = f.default; });
-    alertRows.push({
+    const draftRow = {
         uid: nextUid(),
         alertKey: val,
         severity: def.severity || 'warning',
@@ -1887,35 +1883,18 @@ function addSelectedAlert() {
         send_push: true,
         send_email: false,
         send_voip: false
-    });
-    renderAlertsTable();
-    sel.value = '';
+    };
+    openAlertEditor(null, draftRow);
 }
 
 function addCustomRule() {
-    const nameEl = document.getElementById('newRuleName');
-    const ruleEl = document.getElementById('newRuleCond');
-    const name   = nameEl.value.trim();
-    const rule   = ruleEl.value.trim();
-    if (!name || !rule) {
-        // Highlight missing fields
-        if (!name) nameEl.style.borderColor = 'var(--accent-danger)';
-        if (!rule) ruleEl.style.borderColor = 'var(--accent-danger)';
-        setTimeout(() => {
-            nameEl.style.borderColor = '';
-            ruleEl.style.borderColor = '';
-        }, 1500);
-        return;
-    }
     const _curUid = parseInt(localStorage.getItem('user_id'), 10) || null;
-    const sevEl = document.getElementById('newRuleSeverity');
-    const customSev = sevEl?.value || 'warning';
-    alertRows.push({
+    const draftRow = {
         uid: nextUid(),
         alertKey: '__custom__',
-        name,
-        rule,
-        severity: customSev,
+        name: '',
+        rule: '',
+        severity: 'warning',
         channels: [],
         schedule: null,
         duration: null,
@@ -1923,15 +1902,8 @@ function addCustomRule() {
         send_push: true,
         send_email: false,
         send_voip: false
-    });
-    nameEl.value = '';
-    ruleEl.value = '';
-    // Reset dropdown and hide custom fields
-    const sel = document.getElementById('addAlertSelect');
-    sel.value = '';
-    const customFields = document.getElementById('customRuleFields');
-    if (customFields) customFields.style.display = 'none';
-    renderAlertsTable();
+    };
+    openAlertEditor(null, draftRow);
 }
 
 function refreshNativeEventAlerts() {
@@ -2821,15 +2793,17 @@ function updateAlertEditorSeverityDesc(sev) {
 window.updateAlertEditorSeverityDesc = updateAlertEditorSeverityDesc;
 
 // ── Alert Editor ──────────────────────────────────────────────────
-async function openAlertEditor(uid) {
+async function openAlertEditor(uid, draftRow = null) {
     if (typeof syncPublicSystemSettings === 'function') {
         await syncPublicSystemSettings();
     } else {
         await loadPublicSettings();
     }
-    const row = alertRows.find(r => r.uid === uid);
+    const isAddMode = !!draftRow;
+    const row = isAddMode ? draftRow : alertRows.find(r => r.uid === uid);
     if (!row) return;
-    editingAlertUid = uid;
+    pendingNewAlertRow = isAddMode ? draftRow : null;
+    editingAlertUid = isAddMode ? null : uid;
 
     const isCustom = row.alertKey === '__custom__';
     const isDeviceEvent = row.alertKey === 'device_event';
@@ -2873,8 +2847,22 @@ async function openAlertEditor(uid) {
         };
     }
 
-    document.getElementById('alertEditorTitle').textContent =
-        isCustom ? `Edit Custom Rule — ${row.name}` : `Edit ${def?.label || row.alertKey}`;
+    const alertLabel = def?.label || (isDeviceEvent ? (row.params?.event_label || row.alertKey) : row.alertKey);
+    document.getElementById('alertEditorTitle').textContent = isAddMode
+        ? (isCustom ? (row.name ? `Add Custom Rule — ${row.name}` : 'Add Custom Rule') : `Add ${alertLabel}`)
+        : (isCustom ? `Edit Custom Rule — ${row.name}` : `Edit ${alertLabel}`);
+
+    const saveBtn = document.getElementById('alertEditorSaveBtn');
+    if (saveBtn) {
+        const _tr = (k, d) => (typeof window.t === 'function' ? window.t(k, d) : d);
+        if (isAddMode) {
+            saveBtn.setAttribute('data-i18n', 'management.alertEditor.addAlert');
+            saveBtn.textContent = _tr('management.alertEditor.addAlert', 'Add Alert');
+        } else {
+            saveBtn.setAttribute('data-i18n', 'management.alertEditor.saveAlert');
+            saveBtn.textContent = _tr('management.alertEditor.saveAlert', 'Save Alert');
+        }
+    }
 
     let fieldsHtml = '';
 
@@ -2961,6 +2949,13 @@ async function openAlertEditor(uid) {
             <label class="form-label">Condition</label>
             <input type="text" class="form-input" id="editor-custom-rule" value="${_esc(row.rule || '')}">
             <div class="form-help">e.g. <code>speed &gt; 90 and ignition</code></div>
+            <details style="margin-top:0.5rem;">
+                <summary style="cursor:pointer;color:var(--text-muted);font-size:0.78rem;"><i class="mdi mdi-information-outline"></i> Syntax reference</summary>
+                <div style="margin-top:0.4rem;padding:0.65rem 0.85rem;background:var(--bg-secondary);border-radius:8px;font-size:0.76rem;line-height:1.8;color:var(--text-muted);">
+                    <strong style="color:var(--text-secondary);">Attributes:</strong> speed, ignition, satellites, altitude, battery_voltage, fuel_level, temperature, door_open<br>
+                    <strong style="color:var(--text-secondary);">Operators:</strong> &gt; &lt; == != &gt;= &lt;= and or not
+                </div>
+            </details>
         </div>
         <div class="form-group" style="margin-bottom:1rem;">
             <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;margin-bottom:0.5rem;">
@@ -3319,10 +3314,12 @@ function filterAlertEditorUsers() {
 function closeAlertEditor() {
     document.getElementById('alertEditorModal').classList.remove('active');
     editingAlertUid = null;
+    pendingNewAlertRow = null;
 }
 
 function saveAlertFromEditor() {
-    const row = alertRows.find(r => r.uid === editingAlertUid);
+    const isAdding = !!pendingNewAlertRow;
+    const row = isAdding ? pendingNewAlertRow : alertRows.find(r => r.uid === editingAlertUid);
     if (!row) return;
 
     const isCustom = row.alertKey === '__custom__';
@@ -3338,8 +3335,19 @@ function saveAlertFromEditor() {
     }
 
     if (isCustom) {
-        const n   = document.getElementById('editor-custom-name')?.value.trim();
-        const r   = document.getElementById('editor-custom-rule')?.value.trim();
+        const nameEl = document.getElementById('editor-custom-name');
+        const ruleEl = document.getElementById('editor-custom-rule');
+        const n = nameEl?.value.trim();
+        const r = ruleEl?.value.trim();
+        if (isAdding && (!n || !r)) {
+            if (!n && nameEl) nameEl.style.borderColor = 'var(--accent-danger)';
+            if (!r && ruleEl) ruleEl.style.borderColor = 'var(--accent-danger)';
+            setTimeout(() => {
+                if (nameEl) nameEl.style.borderColor = '';
+                if (ruleEl) ruleEl.style.borderColor = '';
+            }, 1500);
+            return;
+        }
         if (n) row.name = n;
         if (r) row.rule = r;
         const durEnabled = document.getElementById('editor-duration-enabled')?.checked;
@@ -3435,6 +3443,15 @@ function saveAlertFromEditor() {
     const hs   = parseInt(document.getElementById('editor-hour-start').value);
     const he   = parseInt(document.getElementById('editor-hour-end').value);
     row.schedule = activeDays.length ? { days: activeDays.sort((a, b) => a - b), hourStart: hs, hourEnd: he } : null;
+
+    if (isAdding) {
+        alertRows.push(row);
+        const sel = document.getElementById('addAlertSelect');
+        if (sel) {
+            sel.value = '';
+            onAddAlertSelectChange();
+        }
+    }
 
     closeAlertEditor();
     renderAlertsTable();

@@ -1033,7 +1033,7 @@
                         <div class="alert-add-row">
                             <select class="form-input alert-add-select" id="addAlertSelect" onchange="onAddAlertSelectChange()"></select>
                             <div class="alert-add-actions">
-                                <button type="button" class="btn btn-primary alert-add-btn" onclick="addSelectedAlert()">Add</button>
+                                <button type="button" class="btn btn-primary alert-add-btn" id="addAlertBtn" onclick="addSelectedAlert()" style="display:none;">Add</button>
                                 <div class="alert-profile-menu-wrap">
                                     <button type="button" class="btn btn-secondary alert-profile-trigger" onclick="toggleAlertProfileMenu(event)" aria-label="Alert profile actions" aria-expanded="false">
                                         <i class="mdi mdi-dots-vertical"></i>
@@ -1044,30 +1044,6 @@
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        <div id="customRuleFields" style="display:none;flex-direction:column;gap:0.6rem;margin-top:0.85rem;">
-                            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-                                <input type="text" id="newRuleName" class="form-input"
-                                    placeholder="Rule name, e.g. High speed alert"
-                                    style="flex:1;min-width:140px;"
-                                    onkeydown="if(event.key==='Enter'){event.preventDefault();addSelectedAlert();}">
-                                <input type="text" id="newRuleCond" class="form-input"
-                                    placeholder="speed &gt; 80 and ignition"
-                                    style="flex:2;min-width:140px;"
-                                    onkeydown="if(event.key==='Enter'){event.preventDefault();addSelectedAlert();}">
-                                <select id="newRuleSeverity" class="form-input" style="flex:0 0 130px;font-weight:600;" title="Notification Severity Level">
-                                    <option value="warning" selected>⚠️ Warning</option>
-                                    <option value="info">ℹ️ Info</option>
-                                    <option value="critical">🚨 Critical</option>
-                                </select>
-                            </div>
-                            <details>
-                                <summary style="cursor:pointer;color:var(--text-muted);font-size:0.78rem;"><i class="mdi mdi-information-outline"></i> Syntax reference</summary>
-                                <div style="margin-top:0.4rem;padding:0.65rem 0.85rem;background:var(--bg-secondary);border-radius:8px;font-size:0.76rem;line-height:1.8;color:var(--text-muted);">
-                                    <strong style="color:var(--text-secondary);">Attributes:</strong> speed, ignition, satellites, altitude, battery_voltage, fuel_level, temperature, door_open<br>
-                                    <strong style="color:var(--text-secondary);">Operators:</strong> &gt; &lt; == != &gt;= &lt;= and or not
-                                </div>
-                            </details>
                         </div>
                     </div>
                     <div class="alerts-table-wrap">
@@ -1213,7 +1189,7 @@
         <div class="modal-footer">
             <div style="display:flex;gap:0.75rem;margin-left:auto;">
                 <button type="button" class="btn btn-secondary" onclick="closeAlertEditor()" data-i18n="common.cancel">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="saveAlertFromEditor()" data-i18n="management.alertEditor.saveAlert">Save Alert</button>
+                <button type="button" class="btn btn-primary" id="alertEditorSaveBtn" onclick="saveAlertFromEditor()" data-i18n="management.alertEditor.saveAlert">Save Alert</button>
             </div>
         </div>
     </div>
