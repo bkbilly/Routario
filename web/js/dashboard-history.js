@@ -817,7 +817,7 @@ function _findIndexAtTime(times, targetMs) {
     return ans;
 }
 
-async function loadMultiHistory(deviceIds, startTime, endTime) {
+async function loadMultiHistory(deviceIds, startTime, endTime, batchOffset = 0) {
     const requestId = ++_historyLoadRequestId;
     if (_historyAbortController) {
         _historyAbortController.abort();
@@ -831,6 +831,8 @@ async function loadMultiHistory(deviceIds, startTime, endTime) {
         setHistoryModalLoading(true, `Fetching ${deviceIds.length} vehicles…`);
     }
 
+    const savedMultiDevices = [...deviceIds];
+    historyBatchOffset = batchOffset;
     _clearMultiHistoryLayers();
     if (polylines['history']) {
         polylines['history'].eachLayer(l => map.removeLayer(l));
@@ -851,19 +853,30 @@ async function loadMultiHistory(deviceIds, startTime, endTime) {
         const startIso = (startTime instanceof Date ? startTime : new Date(startTime)).toISOString();
         const endIso = (endTime instanceof Date ? endTime : new Date(endTime)).toISOString();
 
-        const results = await Promise.all(
-            deviceIds.map(async (id) => {
-                const resp = await apiFetch(`${API_BASE}/positions/history`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ device_id: id, start_time: startIso, end_time: endIso, max_points: batchSize, offset: 0 }),
-                    signal,
-                });
-                const json = await resp.json();
-                return { id, features: Array.isArray(json.features) ? json.features : [] };
-            })
-        );
+        const resp = await apiFetch(`${API_BASE}/positions/history`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                device_ids: savedMultiDevices,
+                start_time: startIso,
+                end_time: endIso,
+                max_points: batchSize,
+                offset: batchOffset,
+            }),
+            signal,
+        });
         if (requestId !== _historyLoadRequestId) return false;
+
+        const json = await resp.json();
+        if (requestId !== _historyLoadRequestId) return false;
+
+        historyHasNext = Boolean(json.truncated);
+        const byDev = new Map(savedMultiDevices.map(id => [id, []]));
+        (Array.isArray(json.features) ? json.features : []).forEach(f => {
+            const did = f.properties?.device_id;
+            if (byDev.has(did)) byDev.get(did).push(f);
+        });
+        const results = savedMultiDevices.map(id => ({ id, features: byDev.get(id) || [] }));
 
         const nonEmpty = results.filter(r => r.features.length > 0);
         if (nonEmpty.length === 0) {
@@ -932,6 +945,7 @@ async function loadMultiHistory(deviceIds, startTime, endTime) {
         _activateHistoryUI(boundsGroup);
 
         updatePlaybackUI();
+        _updateBatchNav();
         return true;
     } catch (error) {
         if (error.name !== 'AbortError' && requestId === _historyLoadRequestId) {
@@ -1381,7 +1395,11 @@ async function loadHistoryBatch(direction) {
         if (newOffset < 0) return;
         const start = historyStartTime || getHistoryInputDate('historyStart');
         const end   = historyEndTime   || getHistoryInputDate('historyEnd');
-        await loadHistory(historyDeviceId, start, end, newOffset, { preserveScroll: true });
+        if (historyMultiDevices.length > 1) {
+            await loadMultiHistory(historyMultiDevices, start, end, newOffset);
+        } else {
+            await loadHistory(historyDeviceId, start, end, newOffset, { preserveScroll: true });
+        }
     } finally {
         if (prevBtn) {
             prevBtn.disabled = false;

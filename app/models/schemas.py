@@ -429,7 +429,8 @@ class PositionGeoJSON(BaseModel):
 
 class PositionHistoryRequest(BaseModel):
     """Request for position history"""
-    device_id: int
+    device_id: Optional[int] = None
+    device_ids: Optional[List[int]] = None
     start_time: datetime
     end_time: datetime
     max_points: int = Field(2000, ge=1, le=100000)

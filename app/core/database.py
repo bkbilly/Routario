@@ -1575,7 +1575,7 @@ class DatabaseService:
 
     async def get_position_history(
         self,
-        device_id: int,
+        device_id: int | List[int],
         start_time: datetime,
         end_time: datetime,
         max_points: int = 1000,
@@ -1592,12 +1592,17 @@ class DatabaseService:
             if order == "desc"
             else PositionRecord.device_time.asc()
         )
+        device_filter = (
+            PositionRecord.device_id.in_(list(device_id))
+            if isinstance(device_id, (list, tuple, set))
+            else (PositionRecord.device_id == device_id)
+        )
         async with self.get_session() as session:
             result = await session.execute(
                 select(PositionRecord)
                 .where(
                     and_(
-                        PositionRecord.device_id == device_id,
+                        device_filter,
                         PositionRecord.device_time >= start_time,
                         PositionRecord.device_time <= end_time,
                     )

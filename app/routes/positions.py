@@ -2,8 +2,9 @@
 Position Routes
 GPS position history endpoint.
 """
+import asyncio
 from datetime import datetime
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 
 from core.database import get_db
@@ -17,16 +18,18 @@ router = APIRouter(prefix="/api/positions", tags=["positions"])
 
 
 def _filter_teleport_outliers(positions):
-    """Drop invalid GNSS packets and impossible short-window speed spikes (>300 km/h within 5 min)."""
+    """Drop invalid GNSS packets and impossible short-window speed spikes (>300 km/h within 5 min) per device."""
     filtered = []
+    last_by_dev = {}
     for pos in positions:
         if pos.latitude == 0.0 and pos.longitude == 0.0:
             continue
         sensors = pos.sensors or {}
         if sensors.get("gnss.status") is False or sensors.get("gnss.state.enum") in (2, 3, "2", "3"):
             continue
-        if filtered:
-            prev = filtered[-1]
+        dev_id = getattr(pos, "device_id", None)
+        prev = last_by_dev.get(dev_id)
+        if prev is not None:
             dist_km = calculate_distance_km(prev.latitude, prev.longitude, pos.latitude, pos.longitude)
             if dist_km > 0.2:
                 dt_sec = abs((pos.device_time - prev.device_time).total_seconds())
@@ -34,6 +37,7 @@ def _filter_teleport_outliers(positions):
                     implied_kmh = dist_km / max(dt_sec, 1.0) * 3600.0
                     if implied_kmh > 300.0:
                         continue
+        last_by_dev[dev_id] = pos
         filtered.append(pos)
     return filtered
 
@@ -43,25 +47,36 @@ async def get_position_history(
     request: PositionHistoryRequest,
     current_user: User = Depends(require_permission("view_history")),
 ):
+    target_ids = (
+        list(dict.fromkeys(request.device_ids))
+        if request.device_ids
+        else ([request.device_id] if request.device_id is not None else [])
+    )
+    if not target_ids:
+        raise HTTPException(status_code=400, detail="device_id or device_ids is required")
+
     db = get_db()
-    await verify_device_access(request.device_id, current_user)
+    for did in target_ids:
+        await verify_device_access(did, current_user)
 
     settings_obj = get_settings()
     requested_points = min(request.max_points, settings_obj.history_max_api_limit)
 
-    # Fetch positions and trips for the requested time range in parallel
     positions = await db.get_position_history(
-        request.device_id, request.start_time, request.end_time,
-        requested_points + 1, request.offset, request.order
+        target_ids if len(target_ids) > 1 else target_ids[0],
+        request.start_time, request.end_time,
+        requested_points, request.offset, request.order
     )
     truncated = len(positions) > requested_points
     if truncated:
         positions = positions[:requested_points]
     positions = _filter_teleport_outliers(positions)
 
-    trips = await db.get_device_trips(
-        request.device_id, request.start_time, request.end_time
-    )
+    trip_lists = await asyncio.gather(*(
+        db.get_device_trips(did, request.start_time, request.end_time)
+        for did in target_ids
+    ))
+    trips = [t for sub in trip_lists for t in sub]
 
     driver_ids = {pos.driver_id for pos in positions if pos.driver_id}
     driver_map = {}
@@ -70,21 +85,22 @@ async def get_position_history(
             result = await session.execute(select(Driver).where(Driver.id.in_(driver_ids)))
             driver_map = {driver.id: (driver.name, driver.avatar_url) for driver in result.scalars().all()}
 
-    # Build a sorted list of (start, end, trip_id) for fast lookups
-    trip_ranges = []
+    # Build a sorted list of (start, end, trip_id) per device for fast lookups
+    trip_ranges_by_dev: dict[int, list] = {}
     trip_driver_info = {}
     for t in trips:
         start = t.start_time.replace(tzinfo=None) if t.start_time else None
         end   = (t.end_time.replace(tzinfo=None) if t.end_time else datetime.max)
         if start is not None:
-            trip_ranges.append((start, end, t.id))
+            trip_ranges_by_dev.setdefault(t.device_id, []).append((start, end, t.id))
         if t.driver_name:
             trip_driver_info[t.id] = (t.driver_name, t.driver_avatar_url)
-    trip_ranges.sort(key=lambda x: x[0])
+    for ranges in trip_ranges_by_dev.values():
+        ranges.sort(key=lambda x: x[0])
 
-    def find_trip_id(pos_time: datetime):
+    def find_trip_id(dev_id: int, pos_time: datetime):
         t = pos_time.replace(tzinfo=None)
-        for start, end, tid in trip_ranges:
+        for start, end, tid in trip_ranges_by_dev.get(dev_id, ()):
             if start <= t <= end:
                 return tid
         return None
@@ -92,18 +108,20 @@ async def get_position_history(
     features = []
     total_distance = 0.0
     max_speed = 0.0
+    prev_by_dev = {}
 
-    for i, pos in enumerate(positions):
-        if i > 0:
-            prev = positions[i - 1]
+    for pos in positions:
+        prev = prev_by_dev.get(pos.device_id)
+        if prev is not None:
             total_distance += calculate_distance_km(
                 prev.latitude, prev.longitude, pos.latitude, pos.longitude
             )
+        prev_by_dev[pos.device_id] = pos
 
         if pos.speed:
             max_speed = max(max_speed, pos.speed)
 
-        tid = find_trip_id(pos.device_time)
+        tid = find_trip_id(pos.device_id, pos.device_time)
         driver_info = driver_map.get(pos.driver_id) if pos.driver_id else None
         if not driver_info and tid:
             driver_info = trip_driver_info.get(tid)
@@ -111,6 +129,7 @@ async def get_position_history(
             type="Feature",
             geometry={"type": "Point", "coordinates": [pos.longitude, pos.latitude]},
             properties={
+                "device_id": pos.device_id,
                 "speed":     pos.speed,
                 "course":    pos.course,
                 "ignition":  pos.ignition,
