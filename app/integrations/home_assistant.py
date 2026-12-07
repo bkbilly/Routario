@@ -124,8 +124,10 @@ def _parse_state(imei: str, state_obj: dict) -> NormalizedPosition | None:
     if battery is not None:
         sensors["battery_pct"] = battery
     accuracy = _to_float(attrs.get("gps_accuracy"))
+    if accuracy is None:
+        accuracy = _to_float(attrs.get("accuracy"))
     if accuracy is not None:
-        sensors["gps_accuracy"] = accuracy
+        sensors["accuracy"] = accuracy
     if state_obj.get("state"):
         sensors["ha_state"] = state_obj["state"]
     if attrs.get("source_type"):
