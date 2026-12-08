@@ -624,46 +624,48 @@
                 </div>
                 <button class="modal-close" onclick="closeHistoryModal()"><i class="mdi mdi-close"></i></button>
             </div>
-            <form class="modal-scrollable" onsubmit="handleHistorySubmit(event)">
-                <div class="form-group">
-                    <label class="form-label" data-i18n="dashboard.history.quickSelect">Quick Select</label>
-                    <div class="history-quick-grid">
-                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="today-yesterday" onclick="cycleHistoryGroup(this, 'today-yesterday')" data-i18n="dashboard.history.today">Today</button>
-                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="hours" onclick="cycleHistoryGroup(this, 'hours')" data-i18n="dashboard.history.oneHour">1 Hour</button>
-                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="days" onclick="cycleHistoryGroup(this, 'days')" data-i18n="dashboard.history.oneDay">1 Day</button>
-                        <button type="button" class="btn btn-secondary history-quick-btn" data-group="months" onclick="cycleHistoryGroup(this, 'months')"></button>
+            <form id="historyForm" onsubmit="handleHistorySubmit(event)" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;">
+                <div class="modal-scrollable">
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="dashboard.history.quickSelect">Quick Select</label>
+                        <div class="history-quick-grid">
+                            <button type="button" class="btn btn-secondary history-quick-btn" data-group="today-yesterday" onclick="cycleHistoryGroup(this, 'today-yesterday')" data-i18n="dashboard.history.today">Today</button>
+                            <button type="button" class="btn btn-secondary history-quick-btn" data-group="hours" onclick="cycleHistoryGroup(this, 'hours')" data-i18n="dashboard.history.oneHour">1 Hour</button>
+                            <button type="button" class="btn btn-secondary history-quick-btn" data-group="days" onclick="cycleHistoryGroup(this, 'days')" data-i18n="dashboard.history.oneDay">1 Day</button>
+                            <button type="button" class="btn btn-secondary history-quick-btn" data-group="months" onclick="cycleHistoryGroup(this, 'months')"></button>
+                        </div>
                     </div>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label" data-i18n="dashboard.history.startTime">Start Time</label>
-                    <div class="datetime-picker-wrap">
-                        <input type="text" class="form-input" id="historyStart" required autocomplete="off">
-                        <button type="button" class="datetime-picker-btn" onclick="openHistoryPicker('historyStart')" title="Select date and time">
-                            <i class="mdi mdi-calendar-clock"></i>
-                        </button>
-                        <input type="datetime-local" id="historyStartPicker" class="datetime-picker-native" tabindex="-1" aria-hidden="true">
+                    
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="dashboard.history.startTime">Start Time</label>
+                        <div class="datetime-picker-wrap">
+                            <input type="text" class="form-input" id="historyStart" required autocomplete="off">
+                            <button type="button" class="datetime-picker-btn" onclick="openHistoryPicker('historyStart')" title="Select date and time">
+                                <i class="mdi mdi-calendar-clock"></i>
+                            </button>
+                            <input type="datetime-local" id="historyStartPicker" class="datetime-picker-native" tabindex="-1" aria-hidden="true">
+                        </div>
                     </div>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" data-i18n="dashboard.history.endTime">End Time</label>
-                    <div class="datetime-picker-wrap">
-                        <input type="text" class="form-input" id="historyEnd" required autocomplete="off">
-                        <button type="button" class="datetime-picker-btn" onclick="openHistoryPicker('historyEnd')" title="Select date and time">
-                            <i class="mdi mdi-calendar-clock"></i>
-                        </button>
-                        <input type="datetime-local" id="historyEndPicker" class="datetime-picker-native" tabindex="-1" aria-hidden="true">
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="dashboard.history.endTime">End Time</label>
+                        <div class="datetime-picker-wrap">
+                            <input type="text" class="form-input" id="historyEnd" required autocomplete="off">
+                            <button type="button" class="datetime-picker-btn" onclick="openHistoryPicker('historyEnd')" title="Select date and time">
+                                <i class="mdi mdi-calendar-clock"></i>
+                            </button>
+                            <input type="datetime-local" id="historyEndPicker" class="datetime-picker-native" tabindex="-1" aria-hidden="true">
+                        </div>
                     </div>
-                </div>
 
-                <div class="form-group" id="historyCompareGroup" style="display:none;">
-                    <label class="form-label">Compare Additional Vehicles (optional)</label>
-                    <div id="historyCompareList" style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem; padding:0.5rem; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-secondary);"></div>
+                    <div class="form-group" id="historyCompareGroup" style="display:none;">
+                        <label class="form-label">Compare Additional Vehicles (optional)</label>
+                        <div id="historyCompareList" style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem; padding:0.5rem; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-secondary);"></div>
+                    </div>
                 </div>
                 
-                <div class="history-modal-footer">
+                <div class="modal-footer history-modal-footer">
                     <!-- In-modal Loading State -->
-                    <div id="historyModalLoading" class="history-modal-loading" style="display: none;">
+                    <div id="historyModalLoading" class="history-modal-loading" style="display: none; width: 100%;">
                         <div class="history-modal-loading-info">
                             <div class="history-modal-spinner">
                                 <i class="mdi mdi-loading mdi-spin"></i>
@@ -678,7 +680,7 @@
                         </button>
                     </div>
 
-                    <div class="history-modal-actions" id="historyModalActions">
+                    <div class="history-modal-actions" id="historyModalActions" style="width: 100%;">
                         <button type="submit" class="btn btn-primary" id="historySubmitBtn" data-i18n="dashboard.history.loadHistory">Load History</button>
                     </div>
                 </div>

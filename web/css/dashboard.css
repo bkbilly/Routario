@@ -2163,9 +2163,7 @@ body.light-theme .toast-close:hover {
 
 /* History Modal Footer & Loading Indicator */
 .history-modal-footer {
-    margin-top: 1.5rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--border-color);
+    margin-top: 0;
 }
 
 .history-modal-actions {
@@ -2424,9 +2422,10 @@ body.light-theme .toast-close:hover {
     }
 }
 
-@media (max-width: 768px) {
-    .history-trip-dur {
-        display: none;
+@media (max-width: 640px) {
+    .history-trip-label {
+        font-size: 0.66rem;
+        padding: 0.18rem 0.35rem;
     }
 }
 

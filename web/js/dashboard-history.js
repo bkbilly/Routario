@@ -1631,8 +1631,49 @@ function _updateHistoryTripLabel(isoTime) {
         tripLabel.style.background = `color-mix(in srgb, ${color} 20%, transparent)`;
         tripLabel.style.borderColor = `color-mix(in srgb, ${color} 40%, transparent)`;
         tripLabel.style.color = color;
+    } else if (historyTrips.length && !(Array.isArray(historyMultiDevices) && historyMultiDevices.length > 1) && isoTime) {
+        const ptDate = _parseDate(isoTime);
+        let prevTrip = null;
+        let nextTrip = null;
+        if (ptDate) {
+            const ptMs = ptDate.getTime();
+            for (const t of historyTrips) {
+                const s = _parseDate(t.start_time)?.getTime();
+                const e = _parseDate(t.end_time)?.getTime();
+                if (e != null && e <= ptMs && (!prevTrip || e > _parseDate(prevTrip.end_time).getTime())) {
+                    prevTrip = t;
+                }
+                if (s != null && s >= ptMs && (!nextTrip || s < _parseDate(nextTrip.start_time).getTime())) {
+                    nextTrip = t;
+                }
+            }
+        }
+        if (prevTrip && nextTrip && prevTrip.id !== nextTrip.id) {
+            const pEnd = _parseDate(prevTrip.end_time);
+            const nStart = _parseDate(nextTrip.start_time);
+            const gapMins = Math.max(0, (nStart - pEnd) / 60000);
+            const hasCoords =
+                Number.isFinite(prevTrip.end_latitude) && Number.isFinite(prevTrip.end_longitude) &&
+                Number.isFinite(nextTrip.start_latitude) && Number.isFinite(nextTrip.start_longitude);
+            const dist = hasCoords
+                ? ` · ${fmtDist(_haversineKm(prevTrip.end_latitude, prevTrip.end_longitude, nextTrip.start_latitude, nextTrip.start_longitude))}`
+                : '';
+            const dur = ` · ⏱ ${formatDuration(gapMins)}`;
+            const fmtT = d => (typeof formatTimeValue === 'function'
+                ? formatTimeValue(d)
+                : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
+            const timeRange = ` (${fmtT(pEnd)} – ${fmtT(nStart)})`;
+            tripLabel.innerHTML = `<span class="history-trip-title">Stopped${dist}</span><span class="history-trip-dur">${dur}</span><span class="history-trip-timerange">${timeRange}</span>`;
+            tripLabel.title = `Stopped${dist}${dur}${timeRange}`;
+        } else {
+            tripLabel.textContent = 'Stopped';
+            tripLabel.title = '';
+        }
+        tripLabel.style.background = '';
+        tripLabel.style.borderColor = '';
+        tripLabel.style.color = '';
     } else {
-        tripLabel.textContent = historyTrips.length ? 'Between trips' : '';
+        tripLabel.textContent = historyTrips.length ? 'Stopped' : '';
         tripLabel.title = '';
         tripLabel.style.background = '';
         tripLabel.style.borderColor = '';
@@ -2047,6 +2088,15 @@ function createHistoryMarker() {
     const startPos = historyData[historyIndex].geometry.coordinates;
     markers['history_pos'] = L.marker([startPos[1], startPos[0]], { icon, zIndexOffset: 2000 }).addTo(map);
     markers['history_pos'].deviceId = 'history_pos';
+}
+
+function _haversineKm(lat1, lon1, lat2, lon2) {
+    const toRad = d => (d * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function _renderTripSummaryAndCards(trips, tripIdsWithPoints, { multiVehicle = false } = {}) {

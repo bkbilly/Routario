@@ -19,10 +19,10 @@ def patch_html(path: Path) -> None:
     text = text.replace('src="/js/', 'src="js/')
     text = text.replace('href="/manifest.json"', 'href="manifest.json"')
     text = text.replace('src="/js/config.js"', 'src="js/config.js"')
-    text = text.replace("window.location.href = '/gps-dashboard.html';", "window.location.href = 'gps-dashboard.html';")
-    text = text.replace('window.location.href = "/gps-dashboard.html";', 'window.location.href = "gps-dashboard.html";')
-    text = text.replace("window.location.href = 'login.html';", "window.location.href = 'login.html';")
-    text = text.replace('window.location.href = "/login.html";', 'window.location.href = "login.html";')
+    text = text.replace("'/gps-dashboard.html'", "'gps-dashboard.html'")
+    text = text.replace('"/gps-dashboard.html"', '"gps-dashboard.html"')
+    text = text.replace("'/login.html'", "'login.html'")
+    text = text.replace('"/login.html"', '"login.html"')
     text = text.replace("`${location.origin}/sw.js`", "new URL('sw.js', location.href).href")
     text = text.replace('    <script src="js/pwa.js"></script>\n', '')
     text = text.replace('<script src="js/pwa.js"></script>\n', '')
@@ -65,6 +65,14 @@ def patch_demo_runtime_js() -> None:
     settings_text = settings_nav.read_text(encoding="utf-8")
     settings_text = settings_text.replace("`${location.origin}/sw.js`", "new URL('sw.js', location.href).href")
     settings_nav.write_text(settings_text, encoding="utf-8")
+
+    app_lock = SITE_DEMO / "js" / "app-lock.js"
+    if app_lock.exists():
+        app_lock_text = app_lock.read_text(encoding="utf-8")
+        app_lock_text = app_lock_text.replace("'/css/app-lock.css'", "'css/app-lock.css'")
+        app_lock_text = app_lock_text.replace('"/icons/icon-192.png"', '"icons/icon-192.png"')
+        app_lock_text = app_lock_text.replace("'/login.html'", "'login.html'")
+        app_lock.write_text(app_lock_text, encoding="utf-8")
 
 
 def main() -> None:

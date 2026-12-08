@@ -170,6 +170,7 @@ function _openCheckinDriverPicker(rawToken, data) {
 let _qrScanStream = null;
 let _qrScanRaf = null;
 let _qrScanActive = false;
+let _qrScanEscHandler = null;
 let _jsQrLoadPromise = null;
 
 function _loadJsQrLibrary() {
@@ -200,6 +201,10 @@ function _isValidCheckinQrValue(raw) {
 
 function closeCheckinQrScanner() {
     _qrScanActive = false;
+    if (_qrScanEscHandler) {
+        document.removeEventListener('keydown', _qrScanEscHandler);
+        _qrScanEscHandler = null;
+    }
     if (_qrScanRaf) {
         cancelAnimationFrame(_qrScanRaf);
         _qrScanRaf = null;
@@ -221,21 +226,25 @@ async function openCheckinQrScanner() {
     modal.addEventListener('click', (e) => {
         if (e.target === modal) closeCheckinQrScanner();
     });
+    _qrScanEscHandler = (e) => {
+        if (e.key === 'Escape') closeCheckinQrScanner();
+    };
+    document.addEventListener('keydown', _qrScanEscHandler);
     modal.innerHTML = `
-        <div class="modal-content" style="max-width:420px;width:min(420px,94vw);height:auto;">
+        <div class="modal-content" style="max-width:680px;width:min(680px,94vw);max-height:92vh;display:flex;flex-direction:column;">
             <div class="modal-header">
                 <h2 class="modal-title"><i class="mdi mdi-qrcode-scan"></i> Scan Check-In QR</h2>
                 <button type="button" class="modal-close" onclick="closeCheckinQrScanner()"><i class="mdi mdi-close"></i></button>
             </div>
-            <div style="padding:1rem 1.25rem;display:flex;flex-direction:column;gap:0.75rem;">
-                <div style="position:relative;width:100%;aspect-ratio:4/3;background:#0f172a;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+            <div style="padding:1rem 1.25rem;display:flex;flex-direction:column;gap:0.75rem;flex:1;min-height:0;">
+                <div style="position:relative;width:100%;flex:1;min-height:220px;height:min(58vh,480px);background:#0f172a;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
                     <video id="checkinQrVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
-                    <div style="position:absolute;inset:18%;border:2px solid rgba(59,130,246,0.85);border-radius:12px;box-shadow:0 0 0 9999px rgba(15,23,42,0.35);pointer-events:none;"></div>
+                    <div style="position:absolute;inset:14%;border:2px solid rgba(59,130,246,0.85);border-radius:12px;box-shadow:0 0 0 9999px rgba(15,23,42,0.35);pointer-events:none;"></div>
                 </div>
-                <div id="checkinQrStatus" style="font-size:0.84rem;color:var(--text-muted);text-align:center;">
+                <div id="checkinQrStatus" style="font-size:0.84rem;color:var(--text-muted);text-align:center;flex-shrink:0;">
                     Starting camera…
                 </div>
-                <div style="display:flex;gap:0.5rem;">
+                <div style="display:flex;gap:0.5rem;flex-shrink:0;">
                     <input type="text" id="checkinQrManualInput" class="form-input" placeholder="Or paste web+routario://checkin/..." style="flex:1;font-size:0.82rem;">
                     <button type="button" class="btn btn-primary btn-small" id="checkinQrManualBtn">Go</button>
                 </div>
