@@ -882,54 +882,7 @@ function rtpApplyRouteMapTileLayer() {
 }
 
 function rtpRouteMapTiles() {
-    return {
-        openstreetmap_dark: {
-            url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-            maxZoom: 19,
-            cssFilter: 'invert(100%) hue-rotate(180deg)',
-        },
-        openstreetmap: {
-            url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-            maxZoom: 19,
-        },
-        stadia_dark: {
-            url: 'https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png',
-            attribution: '© <a href="https://stadiamaps.com/">Stadia Maps</a>',
-            maxZoom: 20,
-        },
-        google_streets: {
-            url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-            attribution: '© Google Maps',
-            maxZoom: 21,
-        },
-        google_satellite: {
-            url: 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
-            attribution: '© Google Maps',
-            maxZoom: 21,
-        },
-        google_hybrid: {
-            url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-            attribution: '© Google Maps',
-            maxZoom: 21,
-        },
-        carto_dark: {
-            url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-            attribution: '© <a href="https://carto.com/">CARTO</a>',
-            maxZoom: 19,
-        },
-        carto_light: {
-            url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-            attribution: '© <a href="https://carto.com/">CARTO</a>',
-            maxZoom: 19,
-        },
-        esri_satellite: {
-            url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-            attribution: '© Esri, Maxar, Earthstar Geographics',
-            maxZoom: 19,
-        },
-    };
+    return window.ROUTARIO_MAP_TILES;
 }
 
 function rtpAddStop(stop = {}) {

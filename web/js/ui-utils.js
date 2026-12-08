@@ -1067,12 +1067,142 @@
             backdropDown = false;
         });
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && modal.classList.contains('active')) closeFn();
+            if (e.key === 'Escape' && (modal.classList.contains('active') || modal.classList.contains('open'))) closeFn();
         });
+    }
+
+    function createMultiSelect(cfg) {
+        const getSelected = () => cfg.selectedSet;
+        const toggle = (e) => {
+            if (e) e.stopPropagation();
+            document.getElementById(cfg.wrapId)?.classList.toggle('open');
+        };
+        const syncAll = () => {
+            const checked = document.querySelectorAll(`#${cfg.listId} input[type=checkbox]:checked`);
+            const allChk = document.getElementById(cfg.allCheckId);
+            if (allChk) {
+                const allowAll = cfg.allowAll ? cfg.allowAll() : true;
+                allChk.checked = allowAll ? checked.length === 0 : false;
+            }
+        };
+        const updateLabel = () => {
+            const label = document.getElementById(cfg.labelId);
+            if (!label) return;
+            const sel = getSelected();
+            if (sel.size === 0) {
+                label.textContent = typeof cfg.emptyLabel === 'function' ? cfg.emptyLabel() : cfg.emptyLabel;
+            } else if (sel.size === 1) {
+                const items = cfg.getItems ? cfg.getItems() : [];
+                const found = items.find(item => sel.has(item.id));
+                label.textContent = found ? cfg.getItemLabel(found) : `1 ${cfg.singular}`;
+            } else {
+                label.textContent = `${sel.size} ${cfg.plural}`;
+            }
+        };
+        const onCheck = (cb) => {
+            const id = parseInt(cb.dataset.id, 10);
+            const sel = getSelected();
+            const max = cfg.maxSelect ? cfg.maxSelect() : Infinity;
+            if (cb.checked) {
+                if (sel.size >= max) {
+                    cb.checked = false;
+                    if (cfg.onMaxExceeded) cfg.onMaxExceeded(max);
+                    return;
+                }
+                sel.add(id);
+            } else {
+                sel.delete(id);
+            }
+            syncAll();
+            updateLabel();
+            if (cfg.onChange) cfg.onChange();
+        };
+        const toggleAll = (cb) => {
+            const sel = getSelected();
+            const allowAll = cfg.allowAll ? cfg.allowAll() : true;
+            sel.clear();
+            document.querySelectorAll(`#${cfg.listId} input[type=checkbox]`).forEach(el => { el.checked = false; });
+            if (!allowAll) {
+                cb.checked = false;
+                if (cfg.onAllBlocked) cfg.onAllBlocked();
+            } else {
+                cb.checked = true;
+            }
+            updateLabel();
+            if (cfg.onChange) cfg.onChange();
+        };
+        return { toggle, onCheck, toggleAll, syncAll, updateLabel };
     }
 
     window.RoutarioAlertsDrawer = {
         mount: mountAlertsDrawer,
+    };
+
+    const ROUTARIO_MAP_TILES = {
+        openstreetmap_dark: {
+            label: '🌙 OpenStreetMap Dark',
+            url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19,
+            cssFilter: 'invert(100%) hue-rotate(180deg)',
+        },
+        openstreetmap: {
+            label: '🗺️ OpenStreetMap',
+            url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19,
+            light: true,
+        },
+        stadia_dark: {
+            label: '🌒 Stadia Dark',
+            url: 'https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png',
+            attribution: '© <a href="https://stadiamaps.com/">Stadia Maps</a>',
+            maxZoom: 20,
+        },
+        google_streets: {
+            label: '🛣️ Google Streets',
+            url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+            attribution: '© Google Maps',
+            maxZoom: 21,
+            light: true,
+        },
+        google_satellite: {
+            label: '🛰️ Google Satellite',
+            url: 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+            attribution: '© Google Maps',
+            maxZoom: 21,
+        },
+        google_hybrid: {
+            label: '🌍 Google Hybrid',
+            url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+            attribution: '© Google Maps',
+            maxZoom: 21,
+        },
+        carto_dark: {
+            label: '🌑 Carto Dark',
+            url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+            attribution: '© <a href="https://carto.com/">CARTO</a>',
+            maxZoom: 19,
+        },
+        carto_light: {
+            label: '☀️ Carto Light',
+            url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+            attribution: '© <a href="https://carto.com/">CARTO</a>',
+            maxZoom: 19,
+            light: true,
+        },
+        esri_satellite: {
+            label: '🌐 ESRI Satellite',
+            url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            attribution: '© Esri, Maxar, Earthstar Geographics',
+            maxZoom: 19,
+        },
+    };
+
+    window.ROUTARIO_MAP_TILES = ROUTARIO_MAP_TILES;
+
+    window.RoutarioMultiSelect = {
+        create: createMultiSelect,
     };
 
     window.RoutarioModals = {

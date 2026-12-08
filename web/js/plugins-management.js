@@ -3,27 +3,6 @@
  * Handles installed plugins, repositories, catalog store, live usage modal, and hot-loading actions.
  */
 
-function escapeHtml(str) {
-    if (typeof RoutarioUI !== 'undefined' && RoutarioUI.escapeHtml) {
-        return RoutarioUI.escapeHtml(str);
-    }
-    if (str === null || str === undefined) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
-
-function showToast(message, type = 'success', duration = 3000) {
-    if (typeof showAlert === 'function') {
-        showAlert(message, type, duration);
-    } else {
-        alert(message);
-    }
-}
-
 let _installedPlugins = [];
 let _pluginCatalog = [];
 let _pluginRepositories = [];
@@ -233,9 +212,9 @@ async function togglePlugin(pluginId, enabled) {
         const idx = _installedPlugins.findIndex(p => p.id === pluginId);
         if (idx !== -1) _installedPlugins[idx] = updated;
         renderInstalledPlugins();
-        showToast(`Plugin '${updated.manifest.name || pluginId}' ${enabled ? 'enabled' : 'disabled'} live.`);
+        showAlert(`Plugin '${updated.manifest.name || pluginId}' ${enabled ? 'enabled' : 'disabled'} live.`, 'success');
     } catch (e) {
-        showToast(`Failed to toggle plugin: ${e.message}`, 'error');
+        showAlert(`Failed to toggle plugin: ${e.message}`, 'error');
         await loadInstalledPlugins();
     }
 }
@@ -528,7 +507,7 @@ async function submitAddPluginRepo() {
             throw new Error(data.detail || `HTTP ${res.status}`);
         }
 
-        showToast(`Repository '${data.name}' added successfully (${data.plugin_count} plugins found).`);
+        showAlert(`Repository '${data.name}' added successfully (${data.plugin_count} plugins found).`, 'success');
         if (urlInput) urlInput.value = '';
         await loadPluginRepositories();
     } catch (e) {
@@ -554,10 +533,10 @@ async function deletePluginRepo(repoId) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.detail || `HTTP ${res.status}`);
         }
-        showToast('Repository removed.');
+        showAlert('Repository removed.', 'success');
         await loadPluginRepositories();
     } catch (e) {
-        showToast(`Failed to remove repository: ${e.message}`, 'error');
+        showAlert(`Failed to remove repository: ${e.message}`, 'error');
     }
 }
 
@@ -753,11 +732,11 @@ async function installFromCatalog(pluginId, clickedBtn = null) {
             throw new Error(data.detail || `HTTP ${res.status}`);
         }
 
-        showToast(`Plugin '${data.manifest.name || pluginId}' installed and hot-loaded!`);
+        showAlert(`Plugin '${data.manifest.name || pluginId}' installed and hot-loaded!`, 'success');
         await loadInstalledPlugins();
         renderPluginCatalog();
     } catch (e) {
-        showToast(`Installation failed: ${e.message}`, 'error');
+        showAlert(`Installation failed: ${e.message}`, 'error');
         if (btn) {
             btn.disabled = false;
             btn.innerHTML = `<i class="mdi mdi-download"></i> Install`;
@@ -773,7 +752,7 @@ async function updatePlugin(pluginId) {
 
 async function confirmUninstallPlugin(pluginId, pluginName, inUse) {
     if (inUse) {
-        showToast(`Cannot uninstall '${pluginName}' while it is currently in use. Please remove or reassign associated devices, alerts, or reports first.`, 'warning');
+        showAlert(`Cannot uninstall '${pluginName}' while it is currently in use. Please remove or reassign associated devices, alerts, or reports first.`, 'warning');
         return;
     }
 
@@ -788,10 +767,10 @@ async function confirmUninstallPlugin(pluginId, pluginName, inUse) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.detail || `HTTP ${res.status}`);
         }
-        showToast(`Plugin '${pluginName}' uninstalled successfully.`);
+        showAlert(`Plugin '${pluginName}' uninstalled successfully.`, 'success');
         await loadInstalledPlugins();
     } catch (e) {
-        showToast(`Failed to uninstall plugin: ${e.message}`, 'error');
+        showAlert(`Failed to uninstall plugin: ${e.message}`, 'error');
     }
 }
 
@@ -807,14 +786,14 @@ async function handlePluginZipSelected(event) {
     if (!file) return;
 
     if (!file.name.toLowerCase().endsWith('.zip')) {
-        showToast('Please select a valid .zip archive.', 'error');
+        showAlert('Please select a valid .zip archive.', 'error');
         return;
     }
 
     const formData = new FormData();
     formData.append('file', file);
 
-    showToast('Uploading and installing plugin ZIP…');
+    showAlert('Uploading and installing plugin ZIP…', 'success');
 
     try {
         const res = await apiFetch('/api/plugins/upload', {
@@ -825,10 +804,10 @@ async function handlePluginZipSelected(event) {
         if (!res.ok) {
             throw new Error(data.detail || `HTTP ${res.status}`);
         }
-        showToast(`Plugin '${data.manifest.name || data.id}' uploaded and hot-loaded successfully!`);
+        showAlert(`Plugin '${data.manifest.name || data.id}' uploaded and hot-loaded successfully!`, 'success');
         await loadInstalledPlugins();
     } catch (e) {
-        showToast(`Upload failed: ${e.message}`, 'error');
+        showAlert(`Upload failed: ${e.message}`, 'error');
     } finally {
         event.target.value = '';
     }

@@ -4,7 +4,7 @@
  * Place this file at: /web/sw.js  (root of your web directory)
  */
 
-const CACHE_NAME = 'gps-dashboard-v153';
+const CACHE_NAME = 'gps-dashboard-v154';
 const TILE_CACHE_NAME = 'routario-map-tiles-v1';
 const MAX_CACHED_TILES = 1500;
 let tileInsertCount = 0;
@@ -40,19 +40,27 @@ const STATIC_ASSETS = [
   '/js/drivers.js',
   '/js/settings-nav.js',
   '/js/device-management.js',
+  '/js/device-alerts.js',
+  '/js/device-alert-editor.js',
+  '/js/device-users.js',
+  '/js/device-rawdata.js',
   '/js/device-management-integrations.js',
   '/js/device-commands.js',
   '/js/company-management.js',
   '/js/management-advanced.js',
   '/js/notification-management.js',
   '/js/reports.js',
+  '/js/reports-sensor-graph.js',
+  '/js/reports-modals.js',
+  '/js/reports-schedules.js',
+  '/js/reports-system.js',
   '/js/user-settings.js',
   '/js/users-management.js',
   '/js/pwa.js',
   '/js/voice-ptt.js',
   '/css/voice-ptt.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+  '/vendor/leaflet/leaflet.css',
+  '/vendor/leaflet/leaflet.js'
 ];
 
 /**

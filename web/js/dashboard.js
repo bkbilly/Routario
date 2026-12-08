@@ -177,7 +177,7 @@ function _loadJsQrLibrary() {
     if (_jsQrLoadPromise) return _jsQrLoadPromise;
     _jsQrLoadPromise = new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+        s.src = 'vendor/jsqr/jsQR.min.js';
         s.onload = () => resolve(window.jsQR);
         s.onerror = () => reject(new Error('Failed to load QR decoder'));
         document.head.appendChild(s);

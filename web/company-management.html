@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="pages.companyManagement">Company Management - Routario</title>
     <script>window.location.replace('management.html#companies');</script>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="vendor/fonts/fonts.css" rel="stylesheet">
     <link rel="icon" href="/icons/favicon.ico">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <script>
@@ -17,7 +17,7 @@
     </script>
     <link rel="manifest" href="/manifest.json">
     <!-- Material Design Icons -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+    <link rel="stylesheet" href="vendor/mdi/css/materialdesignicons.min.css">
     <link rel="stylesheet" href="css/tables.css">
     <link rel="stylesheet" href="css/device-management.css">
     <link rel="stylesheet" href="css/app-lock.css">
@@ -129,11 +129,7 @@
 <script src="js/company-management.js"></script>
 <script src="js/voice-ptt.js"></script>
 <script>
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && document.getElementById('companyModal')?.classList.contains('active')) {
-        closeCompanyModal();
-    }
-});
+RoutarioModals.bindDismiss(document.getElementById('companyModal'), closeCompanyModal);
 </script>
 </body>
 </html>

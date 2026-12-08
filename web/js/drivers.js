@@ -689,10 +689,6 @@ async function saveDriverAssignment() {
     }
 }
 
-function _esc(s) {
-    return RoutarioUI.escapeHtml(s);
-}
-
 // Window bindings
 window.initDriversSection = initDriversSection;
 window.filterDrivers = filterDrivers;

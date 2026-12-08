@@ -151,13 +151,6 @@ async function sendAiCopilotMessage() {
     }
 }
 
-function escapeHtml(str) {
-    if (!str) return '';
-    return str.replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
-    })[m]);
-}
-
 function _formatTableCellContent(str) {
     if (!str) return '';
     let html = escapeHtml(str);

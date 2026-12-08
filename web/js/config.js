@@ -271,8 +271,8 @@ function showAlert(messageOrData, type = 'info', duration = 3000) {
         document.body.appendChild(container);
     }
 
-    const safeTitle = title ? String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').trim() : null;
-    const safeMsg   = String(message).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').trim().replace(/\n/g, '<br>');
+    const safeTitle = title ? escapeHtml(String(title).trim()) : null;
+    const safeMsg   = escapeHtml(String(message).trim()).replace(/\n/g, '<br>');
 
     const toast = document.createElement('div');
     toast.className = `toast toast-${resolvedType}`;
@@ -954,10 +954,29 @@ async function applyCompanyLoginBranding(companySlug) {
     }
 }
 
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;',
+    }[c]));
+}
+
 function _esc(str) {
-    return String(str ?? '')
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return escapeHtml(str);
+}
+
+function formatBytes(bytes, decimals = 1) {
+    const value = Number(bytes);
+    if (!Number.isFinite(value) || value < 0) return '-';
+    if (value === 0) return '0 B';
+    const k = 1024;
+    const dm = decimals < 0 ? 0 : decimals;
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.min(Math.floor(Math.log(value) / Math.log(k)), sizes.length - 1);
+    return `${parseFloat((value / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
 }
 
 function _parseDate(val) {
@@ -969,7 +988,12 @@ function _parseDate(val) {
     }
     let str = String(val).trim();
     if (!str) return null;
-    if (!/[zZ]|[+-]\d{2}:\d{2}$/.test(str)) str += 'Z';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        const parts = str.split('-').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+    str = str.replace(' ', 'T');
+    if (!/[zZ]|[+-]\d{2}:?\d{2}$/.test(str)) str += 'Z';
     const d = new Date(str);
     return isNaN(d.getTime()) ? null : d;
 }

@@ -757,8 +757,3 @@ async function lbLogMaintenanceService(uid, deviceId) {
 
     _renderMaintenanceStatus();
 }
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-function _esc(s) {
-    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}

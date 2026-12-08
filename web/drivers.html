@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="pages.drivers">Drivers - Routario</title>
     <script>window.location.replace('management.html#drivers');</script>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="vendor/fonts/fonts.css" rel="stylesheet">
     <link rel="icon" href="/icons/favicon.ico">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <script>
@@ -16,7 +16,7 @@
         })();
     </script>
     <link rel="manifest" href="/manifest.json">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+    <link rel="stylesheet" href="vendor/mdi/css/materialdesignicons.min.css">
     <link rel="stylesheet" href="css/tables.css">
     <link rel="stylesheet" href="css/device-management.css">
     <link rel="stylesheet" href="css/app-lock.css">
@@ -152,16 +152,8 @@
 <script src="js/voice-ptt.js"></script>
 <script src="js/impersonation.js"></script>
 <script>
-document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
-    const closers = [
-        ['assignModal', () => closeAssignModal()],
-        ['driverModal', () => closeDriverModal()],
-    ];
-    for (const [id, fn] of closers) {
-        if (document.getElementById(id)?.classList.contains('active')) { fn(); break; }
-    }
-});
+RoutarioModals.bindDismiss(document.getElementById('assignModal'), closeAssignModal);
+RoutarioModals.bindDismiss(document.getElementById('driverModal'), closeDriverModal);
 </script>
 </body>
 </html>

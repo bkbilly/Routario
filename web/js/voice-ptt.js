@@ -676,9 +676,6 @@
         s = Math.round(s || 0);
         return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     }
-    function _esc(s) {
-        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
 
     // ── Init ──────────────────────────────────────────────────────
 

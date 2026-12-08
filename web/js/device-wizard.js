@@ -21,17 +21,6 @@
     let cachedDrivers = [];
     let cachedUsers = [];
 
-    // Helper: Escapes HTML strings
-    function _esc(str) {
-        if (!str) return '';
-        return String(str)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    }
-
     function _isAdmin() {
         return localStorage.getItem('is_admin') === 'true';
     }

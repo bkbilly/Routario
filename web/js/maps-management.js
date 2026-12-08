@@ -10,36 +10,6 @@
     let _previewMapInstance = null;
     let _previewTileLayer = null;
 
-    function formatBytes(bytes, decimals = 1) {
-        if (!+bytes) return '0 B';
-        const k = 1024;
-        const dm = decimals < 0 ? 0 : decimals;
-        const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
-    }
-
-    function escapeHtml(str) {
-        if (typeof RoutarioUI !== 'undefined' && RoutarioUI.escapeHtml) {
-            return RoutarioUI.escapeHtml(str);
-        }
-        if (str === null || str === undefined) return '';
-        return String(str)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
-    }
-
-    function showToast(message, type = 'success', duration = 3000) {
-        if (typeof showAlert === 'function') {
-            showAlert(message, type, duration);
-        } else {
-            alert(message);
-        }
-    }
-
     // ── 1. Initialization ────────────────────────────────────────────────────────
 
     async function initMapsSection() {
@@ -240,9 +210,9 @@
             }
             _offlineMaps = await res.json();
             renderOfflineMapsAdmin();
-            showToast(`Directory scanned successfully (${_offlineMaps.length} map${_offlineMaps.length === 1 ? '' : 's'} available)`);
+            showAlert(`Directory scanned successfully (${_offlineMaps.length} map${_offlineMaps.length === 1 ? '' : 's'} available)`, 'success');
         } catch (e) {
-            showToast(`Scan failed: ${e.message}`, 'error');
+            showAlert(`Scan failed: ${e.message}`, 'error');
         } finally {
             if (scanBtn) {
                 scanBtn.disabled = false;
@@ -267,9 +237,9 @@
             const idx = _offlineMaps.findIndex(m => m.id === mapId);
             if (idx !== -1) _offlineMaps[idx] = updated;
             renderOfflineMapsAdmin();
-            showToast(`Map "${updated.name}" ${enabled ? 'enabled' : 'disabled'}`);
+            showAlert(`Map "${updated.name}" ${enabled ? 'enabled' : 'disabled'}`, 'success');
         } catch (e) {
-            showToast(`Failed to update map: ${e.message}`, 'error');
+            showAlert(`Failed to update map: ${e.message}`, 'error');
             await loadOfflineMapsAdmin();
         }
     }
@@ -284,10 +254,10 @@
                 const err = await res.json().catch(() => ({}));
                 throw new Error(err.detail || `HTTP ${res.status}`);
             }
-            showToast('Default offline map updated');
+            showAlert('Default offline map updated', 'success');
             await loadOfflineMapsAdmin();
         } catch (e) {
-            showToast(`Failed to set default map: ${e.message}`, 'error');
+            showAlert(`Failed to set default map: ${e.message}`, 'error');
         }
     }
 
@@ -334,7 +304,7 @@
         const isDefault = document.getElementById('editMapDefault').checked;
 
         if (!name) {
-            showToast('Map name cannot be empty', 'error');
+            showAlert('Map name cannot be empty', 'error');
             return;
         }
 
@@ -360,9 +330,9 @@
             if (idx !== -1) _offlineMaps[idx] = updated;
             closeEditMapModal();
             renderOfflineMapsAdmin();
-            showToast(`Map "${updated.name}" updated successfully`);
+            showAlert(`Map "${updated.name}" updated successfully`, 'success');
         } catch (e) {
-            showToast(`Failed to update map: ${e.message}`, 'error');
+            showAlert(`Failed to update map: ${e.message}`, 'error');
         } finally {
             if (saveBtn) saveBtn.disabled = false;
         }
@@ -387,9 +357,9 @@
             }
             _offlineMaps = _offlineMaps.filter(m => m.id !== mapId);
             renderOfflineMapsAdmin();
-            showToast(`Map "${map.name}" deleted successfully`);
+            showAlert(`Map "${map.name}" deleted successfully`, 'success');
         } catch (e) {
-            showToast(`Failed to delete map: ${e.message}`, 'error');
+            showAlert(`Failed to delete map: ${e.message}`, 'error');
         }
     }
 
@@ -496,14 +466,14 @@
         const fileInput = document.getElementById('uploadMapFileInput');
         const file = fileInput?.files?.[0];
         if (!file) {
-            showToast('Please select a map file to upload (.mbtiles, .pmtiles, .gpkg, .zip)', 'error');
+            showAlert('Please select a map file to upload (.mbtiles, .pmtiles, .gpkg, .zip)', 'error');
             return;
         }
 
         const allowed = ['.mbtiles', '.pmtiles', '.gpkg', '.zip'];
         const lower = file.name.toLowerCase();
         if (!allowed.some(ext => lower.endsWith(ext))) {
-            showToast('Supported formats: .mbtiles, .pmtiles, .gpkg, .zip', 'error');
+            showAlert('Supported formats: .mbtiles, .pmtiles, .gpkg, .zip', 'error');
             return;
         }
 
@@ -554,11 +524,11 @@
                 if (progressStatus) progressStatus.textContent = 'Processing and indexing tileset…';
                 try {
                     const result = JSON.parse(xhr.responseText);
-                    showToast(`Offline map "${result.name}" uploaded successfully!`);
+                    showAlert(`Offline map "${result.name}" uploaded successfully!`, 'success');
                     closeUploadMapModal();
                     await loadOfflineMapsAdmin();
                 } catch (e) {
-                    showToast('Upload finished, refreshing map list…');
+                    showAlert('Upload finished, refreshing map list…', 'success');
                     closeUploadMapModal();
                     await loadOfflineMapsAdmin();
                 }
@@ -568,7 +538,7 @@
                     const resJson = JSON.parse(xhr.responseText);
                     if (resJson.detail) errorMsg = resJson.detail;
                 } catch (e) {}
-                showToast(errorMsg, 'error');
+                showAlert(errorMsg, 'error');
                 if (uploadBtn) {
                     uploadBtn.disabled = false;
                     uploadBtn.innerHTML = `<i class="mdi mdi-upload"></i> Try Again`;
@@ -578,7 +548,7 @@
         };
 
         xhr.onerror = () => {
-            showToast('Network error during upload', 'error');
+            showAlert('Network error during upload', 'error');
             if (uploadBtn) {
                 uploadBtn.disabled = false;
                 uploadBtn.innerHTML = `<i class="mdi mdi-upload"></i> Try Again`;
@@ -655,20 +625,14 @@
         }
     }
 
-    // Close active offline map modals on Escape key
-    document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        const uploadModal = document.getElementById('uploadMapModal');
-        if (uploadModal && (uploadModal.classList.contains('active') || uploadModal.classList.contains('open'))) {
-            closeUploadMapModal();
-        }
-        const editModal = document.getElementById('editMapModal');
-        if (editModal && (editModal.classList.contains('active') || editModal.classList.contains('open'))) {
-            closeEditMapModal();
-        }
-        const previewModal = document.getElementById('previewMapModal');
-        if (previewModal && (previewModal.classList.contains('active') || previewModal.classList.contains('open'))) {
-            closePreviewMapModal();
+    // Close active offline map modals on Escape / backdrop click
+    [
+        ['uploadMapModal', closeUploadMapModal],
+        ['editMapModal', closeEditMapModal],
+        ['previewMapModal', closePreviewMapModal],
+    ].forEach(([id, fn]) => {
+        if (typeof RoutarioModals !== 'undefined') {
+            RoutarioModals.bindDismiss(document.getElementById(id), fn);
         }
     });
 
