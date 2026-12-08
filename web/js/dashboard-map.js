@@ -155,11 +155,15 @@ function initMap() {
         zoomToClusterWithSidebarOffset(e.layer);
     });
 
-    clusterGroup.on('animationend', updateAllBreadcrumbsVisibility);
-    clusterGroup.on('spiderfied', updateAllBreadcrumbsVisibility);
-    clusterGroup.on('unspiderfied', updateAllBreadcrumbsVisibility);
-    map.on('zoomend', updateAllBreadcrumbsVisibility);
-    map.on('moveend', updateAllBreadcrumbsVisibility);
+    const syncClusterOverlays = () => {
+        updateAllBreadcrumbsVisibility();
+        updateAllAccuracyCirclesVisibility();
+    };
+    clusterGroup.on('animationend', syncClusterOverlays);
+    clusterGroup.on('spiderfied', syncClusterOverlays);
+    clusterGroup.on('unspiderfied', syncClusterOverlays);
+    map.on('zoomend', syncClusterOverlays);
+    map.on('moveend', syncClusterOverlays);
 
     initGeofences(map);
     if (typeof initHistoryZoomLineModeSwitch === 'function') {
@@ -418,6 +422,12 @@ function updateDeviceMarker(deviceId, state) {
                 map.removeLayer(markers[deviceId]);
             }
             delete markers[deviceId];
+        }
+        if (accuracyCircles[deviceId]) {
+            if (typeof map !== 'undefined' && map && map.hasLayer(accuracyCircles[deviceId])) {
+                map.removeLayer(accuracyCircles[deviceId]);
+            }
+            delete accuracyCircles[deviceId];
         }
         return;
     }
@@ -722,12 +732,13 @@ function updateDeviceMarker(deviceId, state) {
                 radius:    accuracyM,
                 className: 'device-accuracy-circle',
                 interactive: false,
-            }).addTo(map);
-            // Keep circle below the marker
-            accuracyCircles[deviceId].bringToBack();
+            });
         }
+        updateAllAccuracyCirclesVisibility();
     } else if (accuracyCircles[deviceId]) {
-        map.removeLayer(accuracyCircles[deviceId]);
+        if (map.hasLayer(accuracyCircles[deviceId])) {
+            map.removeLayer(accuracyCircles[deviceId]);
+        }
         delete accuracyCircles[deviceId];
     }
 
@@ -766,6 +777,31 @@ function _isDeviceClustered(deviceId) {
         return Boolean(parent && parent !== marker);
     } catch (_) {
         return false;
+    }
+}
+
+/**
+ * Syncs visibility for all accuracy circles depending on clustering, filter, and history status.
+ */
+function updateAllAccuracyCirclesVisibility() {
+    if (!map) return;
+    const isHistoryActive = typeof historyDeviceId !== 'undefined' && Boolean(historyDeviceId);
+
+    for (const [deviceIdStr, circle] of Object.entries(accuracyCircles)) {
+        if (!circle) continue;
+        const devId = Number(deviceIdStr) || deviceIdStr;
+        const marker = markers[devId];
+        const isClustered = _isDeviceClustered(devId);
+        const shouldBeVisible = !isHistoryActive && !isClustered && marker && clusterGroup && clusterGroup.hasLayer(marker);
+
+        if (shouldBeVisible) {
+            if (!map.hasLayer(circle)) {
+                circle.addTo(map);
+            }
+            if (circle.bringToBack) circle.bringToBack();
+        } else if (map.hasLayer(circle)) {
+            map.removeLayer(circle);
+        }
     }
 }
 
