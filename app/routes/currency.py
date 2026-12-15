@@ -14,6 +14,10 @@ from models import CurrencyRate, User
 
 router = APIRouter(prefix="/api/currency", tags=["currency"])
 
+RATES_URL = "https://api.frankfurter.dev/v1/latest"
+# Same request/response shape (ECB reference rates); only used when RATES_URL fails.
+FALLBACK_RATES_URL = "https://allratestoday.com/api/compat/frankfurter/latest"
+
 
 def _require_super_admin(user: User) -> None:
     if not user.is_admin:
@@ -112,11 +116,17 @@ async def refresh_rates(data: CurrencyRefreshIn, request: Request, current_user:
     if not requested:
         return await list_rates(current_user)
 
-    url = "https://api.frankfurter.dev/v1/latest"
+    params = {"from": BASE_CURRENCY, "to": ",".join(requested)}
+    source = "frankfurter"
     try:
         async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
-            response = await client.get(url, params={"from": BASE_CURRENCY, "to": ",".join(requested)})
-            response.raise_for_status()
+            try:
+                response = await client.get(RATES_URL, params=params)
+                response.raise_for_status()
+            except Exception:
+                source = "allratestoday"
+                response = await client.get(FALLBACK_RATES_URL, params=params)
+                response.raise_for_status()
             remote_rates = response.json().get("rates") or {}
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Could not refresh exchange rates: {exc}") from exc
@@ -135,10 +145,10 @@ async def refresh_rates(data: CurrencyRefreshIn, request: Request, current_user:
             rate = await session.get(CurrencyRate, currency.upper())
             if rate:
                 rate.rate = float(value)
-                rate.source = "frankfurter"
+                rate.source = source
                 rate.updated_at = now
             else:
-                session.add(CurrencyRate(currency=currency.upper(), rate=float(value), source="frankfurter", updated_at=now))
+                session.add(CurrencyRate(currency=currency.upper(), rate=float(value), source=source, updated_at=now))
         await session.flush()
         rate_map = await _load_rate_map(session)
         result = await session.execute(select(CurrencyRate).order_by(_rate_order_expr().desc(), CurrencyRate.currency))
