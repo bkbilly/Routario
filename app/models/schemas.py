@@ -549,6 +549,7 @@ class AlertResponse(BaseModel):
     
     id: int
     user_id: int
+    username: Optional[str] = None
     device_id: Optional[int] = None
     alert_type: str
     severity: str

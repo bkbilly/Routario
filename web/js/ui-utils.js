@@ -333,7 +333,7 @@
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                flex-wrap: nowrap;
+                flex-wrap: wrap;
                 gap: 0.5rem;
                 padding: 0 0 0.85rem 0;
                 margin-bottom: 0.85rem;
@@ -349,6 +349,8 @@
             }
             .alerts-modal-actions {
                 display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
                 gap: 0.5rem;
                 align-items: center;
             }
@@ -363,8 +365,36 @@
                 display: inline-flex;
                 align-items: center;
                 gap: 0.35rem;
+                white-space: nowrap;
             }
             .alerts-clear-btn:hover { background: var(--bg-hover); }
+            .alerts-users-toggle {
+                padding: 0.4rem 0.7rem;
+                font-size: 0.8rem;
+                border-radius: 8px;
+                border: 1px solid var(--border-color);
+                background: var(--bg-tertiary);
+                color: var(--text-secondary);
+                cursor: pointer;
+                display: none;
+                align-items: center;
+                gap: 0.35rem;
+                white-space: nowrap;
+                user-select: none;
+                transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+            }
+            .alerts-users-toggle:hover { background: var(--bg-hover); color: var(--text-primary); }
+            .alerts-users-toggle.active {
+                background: rgba(99, 102, 241, 0.16);
+                border-color: var(--accent-primary);
+                color: var(--accent-primary);
+                font-weight: 600;
+            }
+            .alerts-users-toggle input {
+                accent-color: var(--accent-primary);
+                margin: 0;
+                cursor: pointer;
+            }
             .alerts-drawer-close-btn {
                 width: 32px;
                 height: 32px;
@@ -647,6 +677,11 @@
                         <h2 class="modal-title" data-i18n="alerts.title">${_tr('alerts.title', 'Alerts')}</h2>
                     </div>
                     <div class="alerts-modal-actions">
+                        <label class="alerts-users-toggle" id="alertsIncludeUsersWrap" title="${_tr('alerts.includeUsers', "Show all users' alerts")}" data-i18n-title="alerts.includeUsers">
+                            <input type="checkbox" id="alertsIncludeUsersCheck">
+                            <i class="mdi mdi-account-group-outline"></i>
+                            <span data-i18n="alerts.allUsers">${_tr('alerts.allUsers', 'All users')}</span>
+                        </label>
                         <button type="button" class="alerts-clear-btn" id="alertClearAllBtn" title="${_tr('alerts.markAllRead', 'Mark all alerts as read')}" data-i18n-title="alerts.markAllRead">
                             <i class="mdi mdi-broom"></i> <span data-i18n="alerts.clearAll">${_tr('alerts.clearAll', 'Clear All')}</span>
                         </button>
@@ -679,6 +714,7 @@
                         <button type="button" class="alerts-sev-pill sev-warning" data-severity="warning" data-i18n="alerts.severity.warning">${_tr('alerts.severity.warning', 'Warning')}</button>
                         <button type="button" class="alerts-sev-pill sev-info" data-severity="info" data-i18n="alerts.severity.info">${_tr('alerts.severity.info', 'Info')}</button>
                     </div>
+                    <div class="alerts-severity-pills" id="alertsUserPills" style="display:none;"></div>
                 </div>
                 <div class="alerts-drawer-body">
                     <div id="alertsUnreadSection">
@@ -698,9 +734,41 @@
         let cachedDevicesMap = null;
         let activeTab = 'unread';
         let activeSeverity = 'all';
+        let activeUserId = 'all';
         let searchQuery = '';
         let historyOffset = 0;
         const HISTORY_PAGE_SIZE = 10;
+        let hasManagedUsers = false;
+        let includeUsers = localStorage.getItem('alerts_include_users') === 'true';
+
+        async function _initManagedUsersOption() {
+            const isAdmin = localStorage.getItem('is_admin') === 'true';
+            const isCompanyAdmin = localStorage.getItem('is_company_admin') === 'true';
+            if ((!isAdmin && !isCompanyAdmin) || typeof apiFetch !== 'function' || typeof API_BASE === 'undefined') {
+                includeUsers = false;
+                return;
+            }
+            try {
+                const res = await apiFetch(`${API_BASE}/alerts/has-managed-users`);
+                if (!res.ok) return;
+                const data = await res.json();
+                hasManagedUsers = Boolean(data?.has_managed_users);
+                const wrap = document.getElementById('alertsIncludeUsersWrap');
+                const chk = document.getElementById('alertsIncludeUsersCheck');
+                if (wrap && chk) {
+                    if (hasManagedUsers) {
+                        chk.checked = includeUsers;
+                        wrap.classList.toggle('active', includeUsers);
+                        wrap.style.display = 'inline-flex';
+                        if (includeUsers) loadAlerts();
+                    } else {
+                        includeUsers = false;
+                        wrap.classList.remove('active');
+                        wrap.style.display = 'none';
+                    }
+                }
+            } catch (_) {}
+        }
 
         async function resolveDevice(deviceId) {
             if (deviceId == null) return null;
@@ -774,6 +842,10 @@
             const vehicleTag = device
                 ? `<span class="alert-vehicle-tag">${emoji} ${escapeHtml(device.name)}</span>`
                 : '<span></span>';
+            const myUid = localStorage.getItem('user_id');
+            const userTag = (alert.username && String(alert.user_id) !== String(myUid))
+                ? `<span class="alert-user-tag" title="User alert owner" style="font-size:0.7rem; padding:0.08rem 0.38rem; border-radius:999px; background:rgba(99,102,241,0.14); color:var(--accent-primary); font-weight:600;"><i class="mdi mdi-account-outline"></i> ${escapeHtml(alert.username)}</span>`
+                : '';
             const timeText = typeof formatDateToLocal === 'function' ? formatDateToLocal(alert.created_at) : (alert.created_at || '');
             const hasGps = alert.latitude != null && alert.longitude != null && !isNaN(Number(alert.latitude)) && !isNaN(Number(alert.longitude));
             const isClickable = hasGps && (onAlertClick || canViewDashboard);
@@ -802,6 +874,8 @@
             item.className = `alert-item ${alert.severity || 'info'}${isClickable ? ' alert-clickable' : ''}`;
             item.dataset.alertId = String(alert.id);
             item.dataset.severity = (alert.severity || 'info').toLowerCase();
+            item.dataset.userId = alert.user_id != null ? String(alert.user_id) : '';
+            item.dataset.username = alert.username || '';
             if (dimmed) item.style.opacity = '0.68';
             if (isClickable) {
                 item.style.cursor = 'pointer';
@@ -817,7 +891,7 @@
                 <div class="alert-icon">${icon}</div>
                 <div class="alert-content">
                     <div class="alert-meta-row">
-                        ${vehicleTag}
+                        <span style="display:inline-flex; align-items:center; gap:0.35rem; flex-wrap:wrap;">${vehicleTag}${userTag}</span>
                         <span class="alert-time">${escapeHtml(timeText)}</span>
                     </div>
                     <div class="alert-title">${escapeHtml(title)}</div>
@@ -851,11 +925,64 @@
             });
         }
 
+        function _updateUserPills(sourceItems) {
+            const container = document.getElementById('alertsUserPills');
+            if (!container) return;
+            if (!hasManagedUsers || !includeUsers) {
+                container.style.display = 'none';
+                container.innerHTML = '';
+                activeUserId = 'all';
+                return;
+            }
+            const userMap = new Map();
+            (sourceItems || []).forEach(item => {
+                const uid = item.user_id != null ? String(item.user_id) : (item.dataset?.userId || '');
+                if (!uid) return;
+                const uname = item.username || item.dataset?.username || `User #${uid}`;
+                const existing = userMap.get(uid);
+                if (existing) existing.count += 1;
+                else userMap.set(uid, { id: uid, name: uname, count: 1 });
+            });
+            if (userMap.size === 0) {
+                container.style.display = 'none';
+                container.innerHTML = '';
+                return;
+            }
+            if (activeUserId !== 'all' && !userMap.has(String(activeUserId))) {
+                activeUserId = 'all';
+            }
+            const myUid = String(localStorage.getItem('user_id') || '');
+            const sortedUsers = Array.from(userMap.values()).sort((a, b) => {
+                if (a.id === myUid) return -1;
+                if (b.id === myUid) return 1;
+                return a.name.localeCompare(b.name);
+            });
+            const totalCount = (sourceItems || []).length;
+            let html = `<button type="button" class="alerts-sev-pill${activeUserId === 'all' ? ' active' : ''}" data-user-id="all">${_tr('common.all', 'All')} (${totalCount})</button>`;
+            sortedUsers.forEach(u => {
+                const isAct = String(activeUserId) === String(u.id);
+                html += `<button type="button" class="alerts-sev-pill${isAct ? ' active' : ''}" data-user-id="${escapeHtml(u.id)}"><i class="mdi mdi-account-outline"></i> ${escapeHtml(u.name)} (${u.count})</button>`;
+            });
+            container.innerHTML = html;
+            container.style.display = 'flex';
+            container.querySelectorAll('.alerts-sev-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeUserId = btn.dataset.userId || 'all';
+                    container.querySelectorAll('.alerts-sev-pill').forEach(b => {
+                        b.classList.toggle('active', b.dataset.userId === activeUserId);
+                    });
+                    if (activeTab === 'unread') _renderUnread();
+                    else _filterHistoryDom();
+                });
+            });
+        }
+
         function _renderUnread() {
             const list = document.getElementById('alertsList');
             if (!list) return;
             list.innerHTML = '';
             _updateSeverityCounts();
+            _updateUserPills(alertsData);
 
             if (alertsData.length === 0) {
                 list.innerHTML = '<div style="text-align:center; padding:2.5rem 1rem; color:var(--text-muted); font-size:0.9rem;"><i class="mdi mdi-check-circle-outline" style="font-size:2rem; display:block; margin-bottom:0.4rem; opacity:0.5;"></i>No unread alerts</div>';
@@ -864,12 +991,14 @@
             const q = searchQuery.toLowerCase();
             const filtered = alertsData.filter(a => {
                 if (activeSeverity !== 'all' && (a.severity || 'info').toLowerCase() !== activeSeverity) return false;
+                if (activeUserId !== 'all' && String(a.user_id) !== String(activeUserId)) return false;
                 if (q) {
                     const dev = resolveDeviceSync(a.device_id);
                     const devName = dev ? dev.name.toLowerCase() : '';
+                    const uname = (a.username || '').toLowerCase();
                     const title = (typeof getAlertDisplayTitle === 'function' ? getAlertDisplayTitle(a) : (a.alert_type || '')).toLowerCase();
                     const msg = (a.alert_metadata?.rule_condition || a.message || '').toLowerCase();
-                    if (!devName.includes(q) && !title.includes(q) && !msg.includes(q)) return false;
+                    if (!devName.includes(q) && !uname.includes(q) && !title.includes(q) && !msg.includes(q)) return false;
                 }
                 return true;
             });
@@ -883,11 +1012,14 @@
         function _filterHistoryDom() {
             const list = document.getElementById('alertsHistoryList');
             if (!list) return;
+            const items = Array.from(list.querySelectorAll('.alert-item'));
+            _updateUserPills(items);
             const q = searchQuery.toLowerCase();
-            list.querySelectorAll('.alert-item').forEach(item => {
+            items.forEach(item => {
                 const sevOk = activeSeverity === 'all' || (item.dataset.severity || 'info') === activeSeverity;
+                const userOk = activeUserId === 'all' || (item.dataset.userId || '') === String(activeUserId);
                 const textOk = !q || item.textContent.toLowerCase().includes(q);
-                item.style.display = (sevOk && textOk) ? '' : 'none';
+                item.style.display = (sevOk && userOk && textOk) ? '' : 'none';
             });
         }
 
@@ -895,7 +1027,8 @@
             if (typeof apiFetch !== 'function' || typeof API_BASE === 'undefined') return;
             try {
                 if (!getDevices && cachedDevicesMap === null) await resolveDevice(0);
-                const res = await apiFetch(`${API_BASE}/alerts?unread_only=true&_t=${Date.now()}`);
+                const incParam = (hasManagedUsers && includeUsers) ? '&include_users=true' : '';
+                const res = await apiFetch(`${API_BASE}/alerts?unread_only=true${incParam}&_t=${Date.now()}`);
                 if (!res.ok) return;
                 alertsData = await res.json();
                 window.loadedAlerts = alertsData;
@@ -912,7 +1045,8 @@
             if (typeof apiFetch !== 'function' || typeof API_BASE === 'undefined') return;
             try {
                 if (!getDevices && cachedDevicesMap === null) await resolveDevice(0);
-                const res = await apiFetch(`${API_BASE}/alerts?read_only=true&limit=${HISTORY_PAGE_SIZE + 1}&offset=${historyOffset}`);
+                const incParam = (hasManagedUsers && includeUsers) ? '&include_users=true' : '';
+                const res = await apiFetch(`${API_BASE}/alerts?read_only=true${incParam}&limit=${HISTORY_PAGE_SIZE + 1}&offset=${historyOffset}`);
                 if (!res.ok) return;
                 const rows = await res.json();
                 const hasMore = rows.length > HISTORY_PAGE_SIZE;
@@ -933,6 +1067,14 @@
         }
 
         async function dismissAlert(alertId) {
+            const targetAlert = alertsData.find(a => String(a.id) === String(alertId));
+            const myUid = localStorage.getItem('user_id');
+            if (targetAlert && String(targetAlert.user_id) !== String(myUid)) {
+                const ownerLabel = targetAlert.username || `User #${targetAlert.user_id}`;
+                if (!confirm(_tr('alerts.confirmDismissOtherUser', `This alert belongs to ${ownerLabel}. Dismissing it will also clear it for that user. Continue?`))) {
+                    return;
+                }
+            }
             try {
                 if (typeof handleAlertDismissedLocally === 'function') handleAlertDismissedLocally(alertId, true);
                 const res = await apiFetch(`${API_BASE}/alerts/${alertId}/read`, { method: 'POST' });
@@ -948,19 +1090,43 @@
         }
 
         async function clearAllAlerts() {
-            if (!alertsData.length || !confirm(_tr('alerts.confirmMarkAllRead', 'Mark all alerts as read?'))) return;
+            if (!alertsData.length) return;
+            const myUid = localStorage.getItem('user_id');
+            const ownAlerts = alertsData.filter(a => String(a.user_id) === String(myUid));
+            if (!ownAlerts.length) {
+                if (typeof showAlert === 'function') {
+                    showAlert({
+                        title: 'Info',
+                        message: "You have no personal alerts to clear. Other users' alerts must be dismissed one by one.",
+                        type: 'info',
+                    });
+                }
+                return;
+            }
+            const hasOthers = alertsData.length > ownAlerts.length;
+            const confirmMsg = hasOthers
+                ? _tr('alerts.confirmMarkOwnRead', 'Mark all of your own alerts as read? (Other users\' alerts will not be cleared.)')
+                : _tr('alerts.confirmMarkAllRead', 'Mark all alerts as read?');
+            if (!confirm(confirmMsg)) return;
             if (typeof handleAlertsClearedLocally === 'function') handleAlertsClearedLocally(true);
             try {
                 await apiFetch(`${API_BASE}/alerts/read-all`, { method: 'POST' });
             } catch (_) {
-                await Promise.all(alertsData.map(a => apiFetch(`${API_BASE}/alerts/${a.id}/read`, { method: 'POST' }).catch(() => {})));
+                await Promise.all(ownAlerts.map(a => apiFetch(`${API_BASE}/alerts/${a.id}/read`, { method: 'POST' }).catch(() => {})));
             }
-            alertsData = [];
-            window.loadedAlerts = [];
-            updateAlertsButtonState(0, false);
+            alertsData = alertsData.filter(a => String(a.user_id) !== String(myUid));
+            window.loadedAlerts = alertsData;
+            const hasCritical = alertsData.some(a => a.severity === 'critical' || a.severity === 'high');
+            updateAlertsButtonState(alertsData.length, hasCritical);
             _renderUnread();
             if (onAlertsChanged) onAlertsChanged(alertsData);
-            if (typeof showAlert === 'function') showAlert({ title: 'Success', message: 'All alerts cleared', type: 'success' });
+            if (typeof showAlert === 'function') {
+                showAlert({
+                    title: 'Success',
+                    message: hasOthers ? 'Your alerts were cleared' : 'All alerts cleared',
+                    type: 'success',
+                });
+            }
         }
 
         function switchTab(tab) {
@@ -982,6 +1148,7 @@
 
         function openAlertsModal() {
             activeSeverity = 'all';
+            activeUserId = 'all';
             searchQuery = '';
             const inp = document.getElementById('alertsSearchInput');
             if (inp) inp.value = '';
@@ -1004,6 +1171,19 @@
         document.getElementById('alertsTabUnread')?.addEventListener('click', () => switchTab('unread'));
         document.getElementById('alertsTabHistory')?.addEventListener('click', () => switchTab('history'));
         document.getElementById('alertsHistoryLoadMoreBtn')?.addEventListener('click', loadAlertHistory);
+        document.getElementById('alertsIncludeUsersCheck')?.addEventListener('change', (e) => {
+            includeUsers = Boolean(e.target.checked);
+            if (!includeUsers) activeUserId = 'all';
+            document.getElementById('alertsIncludeUsersWrap')?.classList.toggle('active', includeUsers);
+            localStorage.setItem('alerts_include_users', includeUsers ? 'true' : 'false');
+            loadAlerts();
+            if (activeTab === 'history') {
+                historyOffset = 0;
+                const histList = document.getElementById('alertsHistoryList');
+                if (histList) histList.innerHTML = '<div style="text-align:center; padding:1.5rem; color:var(--text-muted); font-size:0.85rem;"><i class="mdi mdi-loading mdi-spin"></i> Loading alert history…</div>';
+                loadAlertHistory();
+            }
+        });
 
         document.getElementById('alertsSearchInput')?.addEventListener('input', (e) => {
             searchQuery = (e.target.value || '').trim();
@@ -1043,6 +1223,7 @@
             loadAlerts();
             setInterval(loadAlerts, options.pollIntervalMs);
         }
+        _initManagedUsersOption();
 
         return { loadAlerts, openAlertsModal, closeAlertsModal, updateAlertsButtonState };
     }

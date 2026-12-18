@@ -1710,9 +1710,20 @@ class DatabaseService:
         device_id: Optional[int] = None,
         limit: int = 50,
         offset: int = 0,
+        user_ids: Optional[List[int]] = None,
+        include_all_users: bool = False,
     ) -> List[AlertHistory]:
         async with self.get_session() as session:
-            query = select(AlertHistory).where(AlertHistory.user_id == user_id)
+            query = select(AlertHistory, User.username).join(
+                User, AlertHistory.user_id == User.id, isouter=True
+            )
+            if not include_all_users:
+                if user_ids is not None:
+                    if not user_ids:
+                        return []
+                    query = query.where(AlertHistory.user_id.in_(user_ids))
+                else:
+                    query = query.where(AlertHistory.user_id == user_id)
             if unread_only:
                 query = query.where(AlertHistory.is_read == False)
             elif read_only:
@@ -1721,7 +1732,11 @@ class DatabaseService:
                 query = query.where(AlertHistory.device_id == device_id)
             query = query.order_by(AlertHistory.created_at.desc()).limit(limit).offset(offset)
             result = await session.execute(query)
-            return result.scalars().all()
+            alerts = []
+            for alert, uname in result.all():
+                setattr(alert, "username", uname)
+                alerts.append(alert)
+            return alerts
 
     async def get_alerts_report(
         self,
@@ -1783,12 +1798,23 @@ class DatabaseService:
             )
             return result.rowcount > 0
 
-    async def mark_all_alerts_read(self, user_id: int) -> int:
+    async def mark_all_alerts_read(
+        self,
+        user_id: int,
+        user_ids: Optional[List[int]] = None,
+        include_all_users: bool = False,
+    ) -> int:
         async with self.get_session() as session:
+            stmt = update(AlertHistory).where(AlertHistory.is_read == False)
+            if not include_all_users:
+                if user_ids is not None:
+                    if not user_ids:
+                        return 0
+                    stmt = stmt.where(AlertHistory.user_id.in_(user_ids))
+                else:
+                    stmt = stmt.where(AlertHistory.user_id == user_id)
             result = await session.execute(
-                update(AlertHistory)
-                .where(AlertHistory.user_id == user_id, AlertHistory.is_read == False)
-                .values(is_read=True, read_at=datetime.utcnow())
+                stmt.values(is_read=True, read_at=datetime.utcnow())
             )
             return result.rowcount
 

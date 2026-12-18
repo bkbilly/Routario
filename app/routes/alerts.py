@@ -105,20 +105,62 @@ async def get_alerts_report(
     )
 
 
+async def _resolve_managed_user_ids(db, current_user: User) -> Optional[List[int]]:
+    """Return user IDs managed by current_user, or None for super-admin (all users)."""
+    if current_user.is_admin:
+        return None
+    if current_user.is_company_admin and current_user.company_id is not None:
+        async with db.get_session() as session:
+            result = await session.execute(
+                select(User.id).where(User.company_id == current_user.company_id)
+            )
+            return [r[0] for r in result.all()]
+    return [current_user.id]
+
+
+@router.get("/has-managed-users")
+async def has_managed_users(
+    current_user: User = Depends(get_current_user),
+):
+    if not (current_user.is_admin or (current_user.is_company_admin and current_user.company_id is not None)):
+        return {"has_managed_users": False}
+    db = get_db()
+    async with db.get_session() as session:
+        query = select(User.id).where(User.id != current_user.id)
+        if not current_user.is_admin:
+            query = query.where(User.company_id == current_user.company_id)
+        result = await session.execute(query.limit(1))
+        return {"has_managed_users": result.first() is not None}
+
+
 @router.get("", response_model=List[AlertResponse])
 async def get_alerts(
     unread_only: bool = Query(False),
     read_only: bool = Query(False),
+    include_users: bool = Query(False),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
 ):
     db = get_db()
-    if unread_only:
-        return await db.get_user_alerts(current_user.id, unread_only=True, limit=limit, offset=offset)
-    if read_only:
-        return await db.get_user_alerts(current_user.id, read_only=True, limit=limit, offset=offset)
-    return await db.get_user_alerts(current_user.id, limit=limit, offset=offset)
+    include_all_users = False
+    user_ids: Optional[List[int]] = None
+    if include_users and (current_user.is_admin or current_user.is_company_admin):
+        managed = await _resolve_managed_user_ids(db, current_user)
+        if managed is None:
+            include_all_users = True
+        else:
+            user_ids = managed
+
+    return await db.get_user_alerts(
+        current_user.id,
+        unread_only=unread_only,
+        read_only=read_only,
+        limit=limit,
+        offset=offset,
+        user_ids=user_ids,
+        include_all_users=include_all_users,
+    )
 
 
 async def _get_alert_owned(alert_id: int, current_user: User):
@@ -129,11 +171,18 @@ async def _get_alert_owned(alert_id: int, current_user: User):
             select(AlertHistory).where(AlertHistory.id == alert_id)
         )
         alert = result.scalar_one_or_none()
-    if not alert:
-        raise HTTPException(status_code=404, detail="Alert not found")
-    if not current_user.is_admin and alert.user_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return alert
+        if not alert:
+            raise HTTPException(status_code=404, detail="Alert not found")
+        if current_user.is_admin or alert.user_id == current_user.id:
+            return alert
+        if current_user.is_company_admin and current_user.company_id is not None:
+            owner_res = await session.execute(
+                select(User.company_id).where(User.id == alert.user_id)
+            )
+            owner_company_id = owner_res.scalar_one_or_none()
+            if owner_company_id == current_user.company_id:
+                return alert
+    raise HTTPException(status_code=403, detail="Forbidden")
 
 
 @router.post("/read-all")
@@ -163,7 +212,7 @@ async def mark_alert_read(
     try:
         from main import ws_manager
         await ws_manager.broadcast_alert_dismissed(
-            alert_id=alert_id, user_id=current_user.id, device_id=alert.device_id
+            alert_id=alert_id, user_id=alert.user_id, device_id=alert.device_id
         )
     except Exception as exc:
         logger.debug("Failed broadcasting alert_dismissed: %s", exc)
@@ -183,7 +232,7 @@ async def delete_alert(
     try:
         from main import ws_manager
         await ws_manager.broadcast_alert_dismissed(
-            alert_id=alert_id, user_id=current_user.id, device_id=alert.device_id
+            alert_id=alert_id, user_id=alert.user_id, device_id=alert.device_id
         )
     except Exception as exc:
         logger.debug("Failed broadcasting alert_dismissed: %s", exc)

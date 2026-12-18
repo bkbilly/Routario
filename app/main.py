@@ -306,28 +306,13 @@ class WebSocketManager:
                 pass
 
         db = get_db()
-        if alert.device_id and not recipients:
+        if alert.device_id and notify_user_ids is None:
             try:
                 device = await db.get_device_by_id(alert.device_id)
                 if device and device.users:
                     recipients.update(int(u.id) for u in device.users)
             except Exception:
                 pass
-
-        # Also push to all connected admins / company admins who have an active socket
-        try:
-            active_uids = list(self.active_connections.keys())
-            if active_uids:
-                active_users = await db.get_users_by_ids(active_uids)
-                for u in active_users:
-                    if u.is_admin:
-                        recipients.add(int(u.id))
-                    elif alert.device_id:
-                        device = await db.get_device_by_id(alert.device_id)
-                        if device and device.company_id is not None and u.company_id == device.company_id and u.is_company_admin:
-                            recipients.add(int(u.id))
-        except Exception as exc:
-            logger.debug("Failed adding admin recipients: %s", exc)
 
         message["notify_user_ids"] = list(recipients) if recipients else None
         raw = json.dumps(message)
@@ -353,16 +338,6 @@ class WebSocketManager:
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
         recipients = {int(user_id)}
-        try:
-            db = get_db()
-            active_uids = list(self.active_connections.keys())
-            if active_uids:
-                active_users = await db.get_users_by_ids(active_uids)
-                for u in active_users:
-                    if u.is_admin:
-                        recipients.add(int(u.id))
-        except Exception:
-            pass
 
         raw = json.dumps(message)
         logger.debug("Broadcasting alert_dismissed #%s to users %s", alert_id, recipients)
@@ -381,16 +356,6 @@ class WebSocketManager:
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
         recipients = {int(user_id)}
-        try:
-            db = get_db()
-            active_uids = list(self.active_connections.keys())
-            if active_uids:
-                active_users = await db.get_users_by_ids(active_uids)
-                for u in active_users:
-                    if u.is_admin:
-                        recipients.add(int(u.id))
-        except Exception:
-            pass
 
         raw = json.dumps(message)
         logger.debug("Broadcasting alerts_cleared to users %s", recipients)
