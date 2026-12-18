@@ -628,9 +628,8 @@ class TeltonikaDecoder(BaseProtocolDecoder):
 
         if not valid_gps:
             logger.debug(
-                f"Teltonika: dropping record with lat=0, lon=0 (no fix) for {known_imei}"
+                f"Teltonika: record has no GPS fix (lat=0, lon=0) for {known_imei}, keeping telemetry"
             )
-            return None, consumed
 
         codec_label = ('26' if extended else '16') if event_id_width else ('8E' if extended else '8')
 
@@ -641,6 +640,7 @@ class TeltonikaDecoder(BaseProtocolDecoder):
             server_time=datetime.now(timezone.utc),
             latitude=lat,
             longitude=lon,
+            gps_valid=valid_gps,
             altitude=float(alt),
             speed=float(speed),
             course=float(angle),

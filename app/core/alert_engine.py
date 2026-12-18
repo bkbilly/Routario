@@ -86,6 +86,17 @@ class AlertEngine:
             if state.alert_states is None:
                 state.alert_states = {}
 
+            gps_valid = bool(getattr(position, "gps_valid", True))
+            # Alert keys that depend on valid GPS coordinates/speed
+            _gps_dependent_alerts = {
+                "geofence_alert",
+                "towing_threshold_meters",
+                "proximity_alert",
+                "route_waypoint_skipped",
+                "route_off_route",
+                "speed_tolerance",
+            }
+
             alerts = []
             alert_rows = device.config.get("alert_rows", [])
 
@@ -95,6 +106,9 @@ class AlertEngine:
 
                 alert_key = row.get("alertKey")
                 if not alert_key:
+                    continue
+
+                if not gps_valid and alert_key in _gps_dependent_alerts:
                     continue
 
                 alert_cls = ALERT_REGISTRY.get(alert_key)
@@ -145,9 +159,11 @@ class AlertEngine:
                 db = get_db()
                 await db.update_device_alert_state(device.id, state.alert_states)
 
+            alert_lat = position.latitude if gps_valid else state.last_latitude
+            alert_lon = position.longitude if gps_valid else state.last_longitude
             for alert_data in alerts:
-                alert_data.setdefault("latitude",  position.latitude)
-                alert_data.setdefault("longitude", position.longitude)
+                alert_data.setdefault("latitude",  alert_lat)
+                alert_data.setdefault("longitude", alert_lon)
                 await self._dispatch_alert(users, device, alert_data)
 
         except Exception as e:

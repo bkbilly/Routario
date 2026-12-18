@@ -15,6 +15,39 @@ let _historyZoomLineSwitchAttached = false;
 let _historyZoomLineSwitchActive = false;
 let _historyPopupGridScroll = 0;
 
+function _resolveHistoricalCoordinates(features) {
+    if (!Array.isArray(features)) return [];
+    let lastValidCoords = null;
+    let lastValidTime = null;
+    let lastValidIndex = null;
+    return features.map((f, idx) => {
+        const p = f.properties || {};
+        const coords = f.geometry?.coordinates || [0, 0];
+        const isValid = p.gps_valid !== false && !(coords[0] === 0 && coords[1] === 0);
+        if (isValid) {
+            lastValidCoords = [coords[0], coords[1]];
+            lastValidTime = p.time || null;
+            lastValidIndex = idx;
+            return f;
+        }
+        const resolvedCoords = lastValidCoords ? [lastValidCoords[0], lastValidCoords[1]] : null;
+        return {
+            ...f,
+            geometry: {
+                ...(f.geometry || { type: 'Point' }),
+                coordinates: resolvedCoords || [coords[0], coords[1]],
+            },
+            properties: {
+                ...p,
+                coords_historical: true,
+                coords_missing: !resolvedCoords,
+                coords_raw_time: lastValidTime,
+                coords_raw_index: lastValidIndex,
+            },
+        };
+    });
+}
+
 function _format2LineDatetime(rawGpsTime) {
     if (!rawGpsTime) return '—';
     let raw = rawGpsTime;
@@ -615,7 +648,7 @@ async function loadHistory(deviceId, startTime, endTime, batchOffset = 0, { pres
         if (requestId !== _historyLoadRequestId) return false;
 
         historyHasNext = data.truncated;
-        historyData = data.features;
+        historyData = _resolveHistoricalCoordinates(data.features);
         historyIndex = 0;
         _historyPopupGridScroll = 0;
         if (historyData.length === 0) {
@@ -892,11 +925,14 @@ async function loadMultiHistory(deviceIds, startTime, endTime, batchOffset = 0) 
 
         nonEmpty.forEach((r, idx) => {
             const dev = devices.find(d => d.id === r.id);
+            r.features = _resolveHistoricalCoordinates(r.features);
             const color = _MULTI_HISTORY_COLORS[idx % _MULTI_HISTORY_COLORS.length];
             const times = r.features.map(f => new Date(f.properties.time).getTime());
             times.forEach(t => { if (Number.isFinite(t)) allEpochSet.add(t); });
 
-            const coords = r.features.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
+            const coords = r.features
+                .filter(f => !f.properties?.coords_missing)
+                .map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
             const layerGroup = L.layerGroup();
             const line = L.polyline(coords, { color, weight: 4, opacity: 0.85 });
             line.bindTooltip(dev ? dev.name : `Device ${r.id}`, { sticky: true });
@@ -1095,6 +1131,7 @@ function _buildHistoryLayers() {
     };
 
     historyData.forEach(f => {
+        if (f.properties?.coords_missing) return;
         const tripId = f.properties?.trip_id ?? null;
         const latlng = [f.geometry.coordinates[1], f.geometry.coordinates[0]];
         if (tripId !== currentTripId) {
@@ -1541,8 +1578,8 @@ function _buildHistoryPopupHtml(device, feature, position, pinnedPopupRows = '')
                     <div class="vp-stat-tile">
                         <i class="mdi mdi-crosshairs-gps vp-tile-icon"></i>
                         <div class="vp-tile-body">
-                            <span class="vp-tile-label">Coords</span>
-                            <span class="vp-tile-val" style="font-size:0.64rem;">${position[0].toFixed(4)}, ${position[1].toFixed(4)}</span>
+                            <span class="vp-tile-label">Coords${p.coords_historical && !p.coords_missing ? ' <span class="attr-badge-mini hist" title="Carried over from last valid GPS fix">Historical</span>' : ''}</span>
+                            <span class="vp-tile-val" style="font-size:0.64rem;">${p.coords_missing ? 'No GPS fix' : `${position[0].toFixed(4)}, ${position[1].toFixed(4)}`}</span>
                         </div>
                     </div>
                 </div>
@@ -1702,6 +1739,10 @@ function updatePlaybackUI() {
                 return;
             }
             const feat = tr.data[idx];
+            if (feat.properties?.coords_missing) {
+                if (tr.marker && map.hasLayer(tr.marker)) map.removeLayer(tr.marker);
+                return;
+            }
             const pos = [feat.geometry.coordinates[1], feat.geometry.coordinates[0]];
             const vType = tr.device?.vehicle_type || 'other';
             const heading = feat.properties?.course ?? null;
@@ -1751,6 +1792,19 @@ function updatePlaybackUI() {
             const iconCls = typeof _getSensorIcon === 'function' ? _getSensorIcon(key) : 'mdi-chip';
             return `<span class="vp-label" title="Pinned attribute: ${_esc(key)}"><i class="mdi ${iconCls}" style="color:var(--accent-primary);margin-right:3px;"></i>${_esc(key)}</span><span class="vp-value">${valStr}${tag}</span>`;
         }).join('');
+    }
+
+    if (p.coords_missing) {
+        if (markers['history_pos'] && map.hasLayer(markers['history_pos'])) {
+            map.removeLayer(markers['history_pos']);
+        }
+        if (accuracyCircles['history_pos']) {
+            map.removeLayer(accuracyCircles['history_pos']);
+            delete accuracyCircles['history_pos'];
+        }
+        updatePointDetails(feature);
+        _updateHistoryTripLabel(p.time);
+        return;
     }
 
     _upsertHistoryMarker('history_pos', position, device?.vehicle_type, p.ignition === true, heading);
@@ -1955,10 +2009,21 @@ function _buildPointDetailsHtml(feature, { deviceId = historyDeviceId, useTimeli
     const ignStyle = p.ignition === true ? 'color:var(--accent-success)' : 'color:var(--accent-danger)';
     const ignVal   = p.ignition === true ? 'ON' : p.ignition === false ? 'OFF' : null;
     const coords   = feature.geometry?.coordinates || [];
+    let coordsHtml = null;
+    if (p.coords_missing) {
+        coordsHtml = '<span class="text-muted" style="font-style:italic;">No GPS fix</span>';
+    } else if (coords.length >= 2) {
+        coordsHtml = `${coords[1].toFixed(5)}, ${coords[0].toFixed(5)}`;
+        if (p.coords_historical) {
+            const cTime = _formatHistoryAttrTime(p.coords_raw_time);
+            const cTitle = cTime ? `Carried over from event #${p.coords_raw_index + 1} (${cTime})` : 'Carried over from last valid GPS fix';
+            coordsHtml += ` <span class="attr-badge badge-historical" title="${_esc(cTitle)}"><i class="mdi mdi-history"></i> Historical</span>`;
+        }
+    }
 
     let html = `
         <div class="detail-grid">
-            ${di('Lat/Lon',    coords.length >= 2 ? `${coords[1].toFixed(5)}, ${coords[0].toFixed(5)}` : null)}
+            ${di('Lat/Lon',    coordsHtml)}
             ${di('Driver',     p.driver_name ? `<span style="display:inline-flex;align-items:center;gap:4px;"><img src="${p.driver_avatar_url || '/icons/default-driver.svg'}" style="width:14px;height:14px;border-radius:50%;object-fit:cover;vertical-align:middle;" onerror="this.src='/icons/default-driver.svg'"><span>${_esc(p.driver_name)}</span></span>` : null)}
             ${di('Speed',      p.speed      != null ? fmtSpeed(p.speed)        : null)}
             ${di('Heading',    p.course     != null ? p.course.toFixed(0) + '°': null)}

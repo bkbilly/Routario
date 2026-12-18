@@ -69,13 +69,20 @@ function renderRawDataPage() {
 
         const gpsTime    = formatDateToLocalSplit(p.time);
         const serverTime = p.server_time ? formatDateToLocalSplit(p.server_time) : '—';
+        const gpsValid   = p.gps_valid !== false;
+        const latCell    = coords[1] != null
+            ? (gpsValid ? coords[1].toFixed(5) : `<span style="color:var(--text-muted);" title="No GPS fix">${coords[1].toFixed(5)} <small>(No fix)</small></span>`)
+            : '—';
+        const lonCell    = coords[0] != null
+            ? (gpsValid ? coords[0].toFixed(5) : `<span style="color:var(--text-muted);" title="No GPS fix">${coords[0].toFixed(5)} <small>(No fix)</small></span>`)
+            : '—';
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td style="white-space:nowrap;">${gpsTime}</td>
             <td style="white-space:nowrap;">${serverTime}</td>
-            <td>${coords[1].toFixed(5)}</td>
-            <td>${coords[0].toFixed(5)}</td>
+            <td>${latCell}</td>
+            <td>${lonCell}</td>
             <td>${p.speed != null ? fmtSpeed(p.speed) : '—'}</td>
             <td>${p.course != null ? p.course.toFixed(0) + '°' : '—'}</td>
             <td>${p.satellites != null ? p.satellites : '—'}</td>

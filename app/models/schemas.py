@@ -67,6 +67,7 @@ class NormalizedPosition(BaseModel):
     
     latitude: float = Field(..., ge=-90, le=90)
     longitude: float = Field(..., ge=-180, le=180)
+    gps_valid: bool = True
     altitude: Optional[float] = None
     
     speed: Optional[float] = Field(default=None, ge=0)  # km/h

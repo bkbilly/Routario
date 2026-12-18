@@ -205,6 +205,18 @@ def evaluate_consecutive_positions(
     return result
 
 
+def _is_valid_eco_position(pos: Any) -> bool:
+    if not getattr(pos, "gps_valid", True):
+        return False
+    lat = getattr(pos, "latitude", None)
+    lng = getattr(pos, "longitude", None)
+    if lat is None or lng is None:
+        return False
+    if float(lat) == 0.0 and float(lng) == 0.0:
+        return False
+    return True
+
+
 def calculate_trip_eco_score(
     positions: List[Any],
     distance_km: float = 0.0,
@@ -220,6 +232,14 @@ def calculate_trip_eco_score(
     Optionally accepts `speed_limits_list` (a list of road speed limits corresponding
     to each position in `positions` from Valhalla map-matching).
     """
+    if positions:
+        if speed_limits_list and len(speed_limits_list) == len(positions):
+            paired = [(p, lim) for p, lim in zip(positions, speed_limits_list) if _is_valid_eco_position(p)]
+            positions = [p for p, _ in paired]
+            speed_limits_list = [lim for _, lim in paired]
+        else:
+            positions = [p for p in positions if _is_valid_eco_position(p)]
+
     continuous_mins_fallback = round(duration_minutes or 0.0, 1)
     if not positions:
         fatigue_risk = "high" if continuous_mins_fallback >= FATIGUE_MAX_CONTINUOUS_MINUTES else (
@@ -533,6 +553,7 @@ async def calculate_trip_eco_score_async(
     Asynchronously evaluates trip telematics and queries Valhalla /trace_attributes
     for exact road speed limits along the route polyline when available.
     """
+    positions = [p for p in (positions or []) if _is_valid_eco_position(p)]
     speed_limits_list: Optional[List[Optional[float]]] = None
     if use_valhalla and len(positions) >= 2:
         try:

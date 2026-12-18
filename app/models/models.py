@@ -296,6 +296,7 @@ class PositionRecord(Base):
     server_time: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     latitude:    Mapped[float]          = mapped_column(Float, nullable=False)
     longitude:   Mapped[float]          = mapped_column(Float, nullable=False)
+    gps_valid:   Mapped[bool]           = mapped_column(Boolean, default=True, server_default="1", nullable=False)
     altitude:    Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     speed:       Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     course:      Mapped[Optional[float]] = mapped_column(Float, nullable=True)

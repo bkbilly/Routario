@@ -248,7 +248,7 @@ class GT06Decoder(BaseProtocolDecoder):
                 speed=speed,
                 course=course,
                 satellites=satellites,
-                valid=gps_valid,
+                gps_valid=gps_valid and not (latitude == 0.0 and longitude == 0.0),
                 ignition=ignition,
                 sensors=sensors,
                 raw_data={'protocol': f'0x{protocol_number:02X}'},

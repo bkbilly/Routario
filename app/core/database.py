@@ -192,6 +192,7 @@ class DatabaseService:
             "ALTER TABLE companies ADD COLUMN branding_version INTEGER DEFAULT 1",
             "ALTER TABLE companies ADD COLUMN billing_plan_id INTEGER",
             "ALTER TABLE companies ADD COLUMN billing_email VARCHAR(255)",
+            "ALTER TABLE position_records ADD COLUMN gps_valid BOOLEAN DEFAULT TRUE",
             "ALTER TABLE companies ADD COLUMN billing_status VARCHAR(30) DEFAULT 'active'",
             "ALTER TABLE users ADD COLUMN mfa_enabled BOOLEAN DEFAULT FALSE",
             "ALTER TABLE users ADD COLUMN mfa_secret VARCHAR(64)",
@@ -1299,9 +1300,10 @@ class DatabaseService:
                     return False
 
             state = await self._get_or_create_state(session, device.id)
+            gps_valid = bool(getattr(position, "gps_valid", True))
 
             distance_km = 0.0
-            if state.last_latitude is not None and state.last_longitude is not None:
+            if gps_valid and state.last_latitude is not None and state.last_longitude is not None:
                 raw_dist = calculate_distance_km(
                     state.last_latitude, state.last_longitude,
                     position.latitude, position.longitude,
@@ -1323,30 +1325,33 @@ class DatabaseService:
 
             await self._handle_trip_logic(session, device, state, position, device_time)
 
-            state.total_odometer += distance_km
-            if state.active_trip_id:
-                state.trip_odometer += distance_km
-                trip = await session.get(Trip, state.active_trip_id)
-                if trip:
-                    if position.speed and position.speed > trip.max_speed:
-                        trip.max_speed = position.speed
+            if gps_valid:
+                state.total_odometer += distance_km
+                if state.active_trip_id:
+                    state.trip_odometer += distance_km
+                    trip = await session.get(Trip, state.active_trip_id)
+                    if trip:
+                        if position.speed and position.speed > trip.max_speed:
+                            trip.max_speed = position.speed
 
-            state.last_latitude  = position.latitude
-            state.last_longitude = position.longitude
-            state.last_altitude  = position.altitude
-            state.last_speed     = position.speed
-            state.last_course    = position.course
+                state.last_latitude  = position.latitude
+                state.last_longitude = position.longitude
+                state.last_altitude  = position.altitude
+                state.last_speed     = position.speed
+                state.last_course    = position.course
+                state.is_moving      = (position.speed or 0) > 1.0
+
             state.last_update    = datetime.utcnow()
             if position.ignition is not None:
                 state.ignition_on = position.ignition
-            state.is_moving  = (position.speed or 0) > 1.0
             state.is_online  = True
 
             if position.sensors:
                 state.sensors = position.sensors
             if position.satellites is not None:
                 state.sensors = {**(state.sensors or {}), "last_known_satellites": position.satellites}
-            state.sensors = {**(state.sensors or {}), "last_gps_time": device_time.isoformat()}
+            if gps_valid:
+                state.sensors = {**(state.sensors or {}), "last_gps_time": device_time.isoformat()}
 
             await evaluate_auto_assign(session, device, state, position, device_time)
 
@@ -1368,6 +1373,7 @@ class DatabaseService:
                 device_id=device.id,
                 latitude=position.latitude,
                 longitude=position.longitude,
+                gps_valid=gps_valid,
                 altitude=position.altitude,
                 speed=position.speed,
                 course=position.course,
@@ -1462,13 +1468,16 @@ class DatabaseService:
                         state.last_ignition_on = device_time
                         state.trip_odometer   = prev_trip.distance_km
                         return
+            gps_valid = bool(getattr(position, "gps_valid", True))
+            trip_lat = position.latitude if gps_valid else state.last_latitude
+            trip_lon = position.longitude if gps_valid else state.last_longitude
             start_addr = None
             try:
                 from core.config import get_settings
-                if get_settings().geocoding_enabled and position.latitude is not None and position.longitude is not None:
+                if get_settings().geocoding_enabled and trip_lat is not None and trip_lon is not None:
                     from services.geocoding import get_geocoding_service
                     geo_svc = get_geocoding_service()
-                    start_addr = await geo_svc.reverse_geocode(position.latitude, position.longitude)
+                    start_addr = await geo_svc.reverse_geocode(trip_lat, trip_lon)
             except Exception as _geo_err:
                 logger.warning("Trip start geocode skip: %s", _geo_err)
 
@@ -1482,8 +1491,8 @@ class DatabaseService:
             trip = Trip(
                 device_id=device.id,
                 start_time=device_time,
-                start_latitude=position.latitude,
-                start_longitude=position.longitude,
+                start_latitude=trip_lat,
+                start_longitude=trip_lon,
                 start_address=start_addr,
                 distance_km=0.0,
                 driver_id=state.current_driver_id,
@@ -1499,15 +1508,18 @@ class DatabaseService:
         elif not position.ignition and state.active_trip_id:
             trip = await session.get(Trip, state.active_trip_id, options=[selectinload(Trip.driver)])
             if trip:
+                gps_valid = bool(getattr(position, "gps_valid", True))
+                trip_lat = position.latitude if gps_valid else state.last_latitude
+                trip_lon = position.longitude if gps_valid else state.last_longitude
                 trip.end_time        = device_time
-                trip.end_latitude    = position.latitude
-                trip.end_longitude   = position.longitude
+                trip.end_latitude    = trip_lat
+                trip.end_longitude   = trip_lon
                 try:
                     from core.config import get_settings
-                    if get_settings().geocoding_enabled and position.latitude is not None and position.longitude is not None:
+                    if get_settings().geocoding_enabled and trip_lat is not None and trip_lon is not None:
                         from services.geocoding import get_geocoding_service
                         geo_svc = get_geocoding_service()
-                        trip.end_address = await geo_svc.reverse_geocode(position.latitude, position.longitude)
+                        trip.end_address = await geo_svc.reverse_geocode(trip_lat, trip_lon)
                 except Exception as _geo_err:
                     logger.warning("Trip end geocode skip: %s", _geo_err)
 

@@ -17,15 +17,24 @@ from models.schemas import PositionHistoryRequest, PositionHistoryResponse, Posi
 router = APIRouter(prefix="/api/positions", tags=["positions"])
 
 
+def _is_position_gps_valid(pos) -> bool:
+    if not getattr(pos, "gps_valid", True):
+        return False
+    if pos.latitude == 0.0 and pos.longitude == 0.0:
+        return False
+    sensors = pos.sensors or {}
+    if sensors.get("gnss.status") is False or sensors.get("gnss.state.enum") in (2, 3, "2", "3"):
+        return False
+    return True
+
+
 def _filter_teleport_outliers(positions):
-    """Drop invalid GNSS packets and impossible short-window speed spikes (>300 km/h within 5 min) per device."""
+    """Keep all records (marking invalid GNSS separately) and drop impossible short-window speed spikes (>300 km/h within 5 min) per device."""
     filtered = []
     last_by_dev = {}
     for pos in positions:
-        if pos.latitude == 0.0 and pos.longitude == 0.0:
-            continue
-        sensors = pos.sensors or {}
-        if sensors.get("gnss.status") is False or sensors.get("gnss.state.enum") in (2, 3, "2", "3"):
+        if not _is_position_gps_valid(pos):
+            filtered.append(pos)
             continue
         dev_id = getattr(pos, "device_id", None)
         prev = last_by_dev.get(dev_id)
@@ -111,15 +120,17 @@ async def get_position_history(
     prev_by_dev = {}
 
     for pos in positions:
-        prev = prev_by_dev.get(pos.device_id)
-        if prev is not None:
-            total_distance += calculate_distance_km(
-                prev.latitude, prev.longitude, pos.latitude, pos.longitude
-            )
-        prev_by_dev[pos.device_id] = pos
+        pos_gps_valid = _is_position_gps_valid(pos)
+        if pos_gps_valid:
+            prev = prev_by_dev.get(pos.device_id)
+            if prev is not None:
+                total_distance += calculate_distance_km(
+                    prev.latitude, prev.longitude, pos.latitude, pos.longitude
+                )
+            prev_by_dev[pos.device_id] = pos
 
-        if pos.speed:
-            max_speed = max(max_speed, pos.speed)
+            if pos.speed:
+                max_speed = max(max_speed, pos.speed)
 
         tid = find_trip_id(pos.device_id, pos.device_time)
         driver_info = driver_map.get(pos.driver_id) if pos.driver_id else None
@@ -130,6 +141,7 @@ async def get_position_history(
             geometry={"type": "Point", "coordinates": [pos.longitude, pos.latitude]},
             properties={
                 "device_id": pos.device_id,
+                "gps_valid": pos_gps_valid,
                 "speed":     pos.speed,
                 "course":    pos.course,
                 "ignition":  pos.ignition,

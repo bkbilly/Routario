@@ -312,14 +312,23 @@ class FlespiIntegration(BaseIntegration):
           gnss.hdop
         """
         try:
-            lat = msg.get("position.latitude")
-            lng = msg.get("position.longitude")
-            if lat is None or lng is None:
-                return None
-            lat = float(lat)
-            lng = float(lng)
+            lat_raw = msg.get("position.latitude")
+            lng_raw = msg.get("position.longitude")
+            gps_valid = True
+            lat = 0.0
+            lng = 0.0
+            if lat_raw is None or lng_raw is None:
+                gps_valid = False
+            else:
+                try:
+                    lat = float(lat_raw)
+                    lng = float(lng_raw)
+                except (ValueError, TypeError):
+                    lat = 0.0
+                    lng = 0.0
+                    gps_valid = False
             if lat == 0.0 and lng == 0.0:
-                return None
+                gps_valid = False
 
             # ── Timestamps ────────────────────────────────────────────────────
 
@@ -352,10 +361,10 @@ class FlespiIntegration(BaseIntegration):
             valid_raw  = msg.get("position.valid")
             # position.valid may be absent; treat absence as valid
             if valid_raw is not None and not bool(valid_raw):
-                return None  # skip invalid GPS fixes
+                gps_valid = False
 
             if msg.get("gnss.status") is False or msg.get("gnss.state.enum") in (2, 3, "2", "3"):
-                return None  # skip GNSS off / sleep packets
+                gps_valid = False
 
             # ── Ignition ──────────────────────────────────────────────────────
             ignition_raw = msg.get("engine.ignition.status")
@@ -398,6 +407,7 @@ class FlespiIntegration(BaseIntegration):
                 server_time=server_time,
                 latitude=lat,
                 longitude=lng,
+                gps_valid=gps_valid,
                 altitude=altitude,
                 speed=speed_kph,
                 course=course,

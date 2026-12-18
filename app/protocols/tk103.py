@@ -282,7 +282,7 @@ class TK103Decoder(BaseProtocolDecoder):
                 speed=speed_kmh,
                 course=course,
                 satellites=None,    # TK103 protocol does not carry satellite count
-                valid=valid,
+                gps_valid=valid and not (latitude == 0.0 and longitude == 0.0),
                 ignition=ignition,
                 sensors=sensors,
                 raw_data={'packet_type': command},

@@ -239,21 +239,33 @@ class WebSocketManager:
                 "current_driver_name":       device.state.current_driver_name,
                 "current_driver_avatar_url": device.state.current_driver_avatar_url,
             }
-        position.sensors = {**(position.sensors or {}), "last_gps_time": position.device_time.strftime("%Y-%m-%dT%H:%M:%S")}
+        gps_valid = bool(getattr(position, "gps_valid", True))
+        if gps_valid:
+            position.sensors = {**(position.sensors or {}), "last_gps_time": position.device_time.strftime("%Y-%m-%dT%H:%M:%S")}
+        lat_out = position.latitude if gps_valid else (device.state.last_latitude if device.state else None)
+        lon_out = position.longitude if gps_valid else (device.state.last_longitude if device.state else None)
+        alt_out = position.altitude if gps_valid else (device.state.last_altitude if device.state else None)
+        spd_out = position.speed if gps_valid else (device.state.last_speed if device.state else None)
+        crs_out = position.course if gps_valid else (device.state.last_course if device.state else None)
+        last_upd = (
+            device.state.last_update.isoformat()
+            if (device.state and device.state.last_update)
+            else position.device_time.isoformat()
+        )
         message = {
             "type":      WSMessageType.POSITION_UPDATE.value,
             "device_id": device.id,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "data": {
-                "last_latitude":  position.latitude,
-                "last_longitude": position.longitude,
-                "last_altitude":  position.altitude,
+                "last_latitude":  lat_out,
+                "last_longitude": lon_out,
+                "last_altitude":  alt_out,
                 "satellites":     position.satellites,
                 "sensors":        position.sensors,
-                "last_speed":     position.speed,
-                "last_course":    position.course,
+                "last_speed":     spd_out,
+                "last_course":    crs_out,
                 "ignition_on":    position.ignition,
-                "last_update":    position.device_time.isoformat(),
+                "last_update":    last_upd,
                 **state_data,
             },
         }
@@ -461,11 +473,12 @@ async def process_position_callback(position: NormalizedPosition):
         device = await db.get_device_by_imei(position.imei)
         if not device or not device.state:
             return
-        try:
-            from services.route_progress import process_route_progress_for_position
-            await process_route_progress_for_position(position, device)
-        except Exception as exc:
-            logger.error("Route progress processing error: %s", exc, exc_info=True)
+        if getattr(position, "gps_valid", True):
+            try:
+                from services.route_progress import process_route_progress_for_position
+                await process_route_progress_for_position(position, device)
+            except Exception as exc:
+                logger.error("Route progress processing error: %s", exc, exc_info=True)
         device = await db.get_device_by_imei(position.imei)
         if not device or not device.state:
             return

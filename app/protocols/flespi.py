@@ -396,19 +396,24 @@ class FlespiDecoder(BaseProtocolDecoder):
             latitude  = self._get(message, ['position.latitude',  'lat',  'latitude'])
             longitude = self._get(message, ['position.longitude', 'lon',  'longitude'])
 
+            gps_valid = True
+            lat_f = 0.0
+            lon_f = 0.0
             if latitude is None or longitude is None:
-                logger.debug(f"Flespi: Missing GPS coordinates for {imei}")
-                return None
-
-            try:
-                lat_f = float(latitude)
-                lon_f = float(longitude)
-            except (ValueError, TypeError):
-                return None
+                logger.debug(f"Flespi: Missing GPS coordinates for {imei}, keeping telemetry")
+                gps_valid = False
+            else:
+                try:
+                    lat_f = float(latitude)
+                    lon_f = float(longitude)
+                except (ValueError, TypeError):
+                    lat_f = 0.0
+                    lon_f = 0.0
+                    gps_valid = False
 
             if lat_f == 0.0 and lon_f == 0.0:
-                logger.debug(f"Flespi: Zero GPS coordinates for {imei}")
-                return None
+                logger.debug(f"Flespi: Zero GPS coordinates for {imei}, marking gps_valid=False")
+                gps_valid = False
 
             # ── Position fields ───────────────────────────────────
             altitude   = float(self._get(message, ['position.altitude',  'alt',       'altitude'])  or 0)
@@ -418,14 +423,14 @@ class FlespiDecoder(BaseProtocolDecoder):
 
             valid_raw  = self._get(message, ['position.valid', 'valid'])
             if valid_raw is not None and not bool(valid_raw):
-                logger.debug(f"Flespi: Invalid GPS fix (position.valid=false) for {imei}")
-                return None
+                logger.debug(f"Flespi: Invalid GPS fix (position.valid=false) for {imei}, marking gps_valid=False")
+                gps_valid = False
 
             gnss_status = message.get('gnss.status')
             gnss_state  = message.get('gnss.state.enum')
             if gnss_status is False or gnss_state in (2, 3, '2', '3'):
-                logger.debug(f"Flespi: GNSS inactive (status={gnss_status}, state={gnss_state}) for {imei}")
-                return None
+                logger.debug(f"Flespi: GNSS inactive (status={gnss_status}, state={gnss_state}) for {imei}, marking gps_valid=False")
+                gps_valid = False
 
             # ── Ignition ──────────────────────────────────────────
             ign_raw  = self._get(message, ['engine.ignition.status', 'ignition'])
@@ -470,8 +475,9 @@ class FlespiDecoder(BaseProtocolDecoder):
                 protocol="flespi",
                 device_time=device_time,
                 server_time=datetime.now(timezone.utc),
-                latitude=float(latitude),
-                longitude=float(longitude),
+                latitude=lat_f,
+                longitude=lon_f,
+                gps_valid=gps_valid,
                 altitude=altitude,
                 speed=speed,
                 course=course,
