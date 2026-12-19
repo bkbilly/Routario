@@ -738,9 +738,11 @@ async function lbLogMaintenanceService(uid, deviceId) {
             name:              device.name,
             protocol:          device.protocol,
             vehicle_type:      device.vehicle_type,
+            fuel_type:         device.fuel_type ?? 'fuel',
             license_plate:     device.license_plate,
             custom_attributes: device.custom_attributes,
             company_id:        device.company_id,
+            is_active:         device.is_active ?? true,
             config,
         };
         const res = await apiFetch(`${API_BASE}/devices/${deviceId}`, {

@@ -129,15 +129,20 @@ function populateDeviceCompanySelect(selectedId) {
 async function loadSimCards() {
     if (!isAdmin && !(isCompanyAdmin && hasPermission('manage_sim_cards'))) {
         allSimCards = [];
+        simCardsLoaded = false;
         return;
     }
     try {
         const res = await apiFetch(`${API_BASE}/sim-cards`);
         if (res.ok) {
             allSimCards = await res.json();
+            simCardsLoaded = true;
+        } else {
+            simCardsLoaded = false;
         }
     } catch (e) {
         allSimCards = [];
+        simCardsLoaded = false;
     }
 }
 

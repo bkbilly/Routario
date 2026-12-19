@@ -169,7 +169,10 @@ async def update_device(
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
 
-    if "sim_card_id" in device_data.model_fields_set:
+    can_manage_sim = caller.is_admin or (
+        caller.is_company_admin and "manage_sim_cards" in (caller.permissions or [])
+    )
+    if can_manage_sim and "sim_card_id" in device_data.model_fields_set:
         async with db.get_session() as session:
             # Detach any existing sim card from this device
             await session.execute(

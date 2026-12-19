@@ -8,6 +8,7 @@ function _simCanManage() {
 let _simCards           = [];
 let _simProviders       = [];
 let _simDevices         = [];
+let _simDevicesLoaded   = false;
 let _simCompanies       = [];
 let _editingSimCard     = null;
 let _smsTargetSimId     = null;
@@ -63,8 +64,14 @@ async function _loadSimCompanies() {
 async function _loadSimDevices() {
     try {
         const res = await apiFetch(`${API_BASE}/devices`);
-        if (res.ok) _simDevices = await res.json();
+        if (res.ok) {
+            _simDevices = await res.json();
+            _simDevicesLoaded = true;
+        } else {
+            _simDevicesLoaded = false;
+        }
     } catch (e) {
+        _simDevicesLoaded = false;
         console.error('Failed to load devices for SIM cards:', e);
     }
 }
@@ -348,6 +355,12 @@ function openEditSimCardModal(simId) {
     }
 
     _populateSimDeviceSelect(s.device_id, s.company_id);
+    const _initialDevVal = document.getElementById('simAssignedDevice')?.value || '';
+    _loadSimDevices().then(() => {
+        if (_editingSimCard && _editingSimCard.id === s.id && (document.getElementById('simAssignedDevice')?.value || '') === _initialDevVal) {
+            _populateSimDeviceSelect(s.device_id, s.company_id);
+        }
+    });
     onSimProviderChange(s.credentials || {});
 
     document.getElementById('simRemoteFetchGroup').style.display = 'none';
@@ -592,8 +605,10 @@ async function saveSimCard(event) {
         remaining_data_mb: remaining_data_mb,
         currency: document.getElementById('simCurrency')?.value.trim() || 'EUR',
         expiry_date: getSimInputIso(),
-        device_id: parseInt(document.getElementById('simAssignedDevice')?.value) || null,
     };
+    if (_simDevicesLoaded) {
+        payload.device_id = parseInt(document.getElementById('simAssignedDevice')?.value) || null;
+    }
 
     if (_simIsAdmin) {
         const compSelVal = document.getElementById('simCompanySelect')?.value;

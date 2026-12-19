@@ -51,6 +51,7 @@ let initialDeviceAssignedUserIds = new Set();
 // Companies & SIM cards
 let allCompanies            = [];
 let allSimCards             = [];
+let simCardsLoaded          = false;
 
 // Unsaved-changes guard
 let _deviceModalSnapshot    = null;
@@ -185,6 +186,9 @@ async function initDeviceSection() {
 
     const canManageSim = isAdmin || (isCompanyAdmin && hasPermission('manage_sim_cards'));
     const canManageUsr = isAdmin || (isCompanyAdmin && hasPermission('manage_users'));
+
+    const simCardGroup = document.getElementById('deviceSimCardGroup');
+    if (simCardGroup) simCardGroup.style.display = canManageSim ? '' : 'none';
 
     await Promise.all([
         loadAlertTypes(),
@@ -662,6 +666,14 @@ function openDeviceModal(deviceId, startTab = 'general') {
     renderCustomAttributes(d.custom_attributes || {});
     if (isAdmin) populateDeviceCompanySelect(d.company_id);
     populateDeviceSimCardSelect(d.sim_card_id, d.id, d.company_id);
+    if (isAdmin || (isCompanyAdmin && hasPermission('manage_sim_cards'))) {
+        loadSimCards().then(() => {
+            if (editingDeviceId === d.id && _deviceModalSnapshot && String(_deviceModalSnapshot.simCard || '') === String(document.getElementById('deviceSimCard')?.value || '')) {
+                populateDeviceSimCardSelect(d.sim_card_id, d.id, d.company_id);
+                _deviceModalSnapshot.simCard = document.getElementById('deviceSimCard')?.value;
+            }
+        });
+    }
     renderDeviceUsersMultiSelect();
     if (d.id && hasAdminAccess && (isCompanyAdmin || d.company_id)) {
         loadDeviceAssignedUsers(d.id);
@@ -913,8 +925,10 @@ async function handleSubmit(event) {
             custom_attributes: readCustomAttributes(),
             config:        newConfig,
             is_active:     !document.getElementById('deviceDisabled')?.checked,
-            sim_card_id:   parseInt(document.getElementById('deviceSimCard')?.value) || null,
         };
+        if ((isAdmin || (isCompanyAdmin && hasPermission('manage_sim_cards'))) && simCardsLoaded) {
+            payload.sim_card_id = parseInt(document.getElementById('deviceSimCard')?.value) || null;
+        }
         if (isAdmin) {
             const companyId = parseInt(document.getElementById('deviceCompany').value) || null;
             payload.company_id = companyId;
