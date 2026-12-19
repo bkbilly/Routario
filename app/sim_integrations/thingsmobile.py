@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 class ThingsMobileIntegration(BaseSimIntegration):
     PROVIDER_ID = "thingsmobile"
     DISPLAY_NAME = "Things Mobile"
+    SUPPORTS_SMS = True
     FIELDS = [
         SimProviderField(
             key="username",
@@ -61,6 +62,7 @@ class ThingsMobileIntegration(BaseSimIntegration):
     SIM_LIST_URL = BASE_URL + "simListLite"
     SIM_STATUS_URL = BASE_URL + "simStatus"
     CREDIT_URL = BASE_URL + "credit"
+    SEND_SMS_URL = BASE_URL + "sendSms"
 
     DEFAULT_HEADERS = {
         "User-Agent": "Routario/1.0",
@@ -131,6 +133,39 @@ class ThingsMobileIntegration(BaseSimIntegration):
                 return True, "Connection successful"
             except Exception as e:
                 return False, str(e)
+
+    async def send_sms(
+        self,
+        credentials: Dict[str, Any],
+        msisdn: str,
+        message: str,
+    ) -> Tuple[bool, str]:
+        """Send an SMS message to a Things Mobile SIM card via Business API."""
+        username = str(credentials.get("username") or "").strip()
+        token = str(credentials.get("token") or "").strip()
+        if not username or not token:
+            raise SimProviderError("Username and token are required")
+
+        clean_msisdn = re.sub(r"[\s+\-()]", "", str(msisdn or "").strip())
+        if not clean_msisdn:
+            raise SimProviderError("SIM phone number (MSISDN) is required")
+
+        clean_message = str(message or "").strip()
+        if not clean_message:
+            raise SimProviderError("SMS message cannot be empty")
+        if len(clean_message) > 160:
+            raise SimProviderError("SMS message cannot exceed 160 characters")
+
+        async with httpx.AsyncClient(follow_redirects=True, timeout=30.0, headers=self.DEFAULT_HEADERS) as client:
+            root = await self._post_api(
+                client,
+                self.SEND_SMS_URL,
+                username,
+                token,
+                extra_data={"msisdn": clean_msisdn, "message": clean_message},
+            )
+            detail = root.findtext("message") or root.findtext("description") or "SMS sent successfully"
+            return True, detail
 
     async def fetch_remote_sims(self, credentials: Dict[str, Any]) -> List[RemoteSimCard]:
         """Fetch all SIM cards registered under this account."""

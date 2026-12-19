@@ -24,6 +24,7 @@ class BaseSimIntegration(ABC):
     PROVIDER_ID: str = ""
     DISPLAY_NAME: str = ""
     FIELDS: List[SimProviderField] = []
+    SUPPORTS_SMS: bool = False
 
     @abstractmethod
     async def test_credentials(self, credentials: Dict[str, Any]) -> Tuple[bool, str]:
@@ -45,3 +46,12 @@ class BaseSimIntegration(ABC):
     ) -> DataSessionStats:
         """Fetch data session stats across the date range."""
         raise NotImplementedError
+
+    async def send_sms(
+        self,
+        credentials: Dict[str, Any],
+        msisdn: str,
+        message: str,
+    ) -> Tuple[bool, str]:
+        """Send an SMS message to a SIM card. Override in providers with SUPPORTS_SMS = True."""
+        raise NotImplementedError(f"{self.DISPLAY_NAME or self.PROVIDER_ID} does not support sending SMS")

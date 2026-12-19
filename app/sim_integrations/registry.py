@@ -52,6 +52,7 @@ class SimProviderRegistry:
             result.append({
                 "provider_id": pid,
                 "display_name": cls.DISPLAY_NAME,
+                "supports_sms": bool(getattr(cls, "SUPPORTS_SMS", False)),
                 "fields": fields_data,
             })
         return result

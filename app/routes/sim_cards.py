@@ -30,6 +30,10 @@ class FetchRemoteRequest(BaseModel):
     credentials: Dict[str, Any]
 
 
+class SendSmsRequest(BaseModel):
+    message: str
+
+
 async def require_sim_admin(current_user: User = Depends(get_current_user)) -> User:
     """Ensure caller is either a Super Admin or a Company Admin with manage_sim_cards permission."""
     if current_user.is_admin:
@@ -306,3 +310,59 @@ async def delete_sim_card(
             request=request,
         )
         return {"ok": True}
+
+
+@router.post("/{sim_id}/send-sms")
+async def send_sim_sms(
+    sim_id: int,
+    payload: SendSmsRequest,
+    request: Request,
+    current_user: User = Depends(require_sim_admin),
+):
+    """Send an SMS message to a SIM card via its configured provider."""
+    clean_msg = (payload.message or "").strip()
+    if not clean_msg:
+        raise HTTPException(status_code=400, detail="SMS message cannot be empty")
+    if len(clean_msg) > 160:
+        raise HTTPException(status_code=400, detail="SMS message cannot exceed 160 characters")
+
+    db = get_db()
+    async with db.get_session() as session:
+        sim = await session.get(SimCard, sim_id)
+        if not sim:
+            raise HTTPException(status_code=404, detail="SIM card not found")
+        _check_sim_access(sim, current_user)
+
+        if not sim.provider_id:
+            raise HTTPException(status_code=400, detail="This SIM card has no provider configured")
+
+        integration = SimProviderRegistry.get(sim.provider_id)
+        if not integration:
+            raise HTTPException(status_code=404, detail=f"Provider '{sim.provider_id}' not found")
+        if not getattr(integration, "SUPPORTS_SMS", False):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Provider '{integration.DISPLAY_NAME or sim.provider_id}' does not support sending SMS",
+            )
+
+        try:
+            ok, detail = await integration.send_sms(sim.credentials or {}, sim.phone_number, clean_msg)
+        except NotImplementedError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+        await write_audit_log(
+            "sim_card.sms_sent",
+            actor=current_user,
+            company_id=sim.company_id,
+            target_type="sim_card",
+            target_id=str(sim.id),
+            request=request,
+            metadata={
+                "phone_number": sim.phone_number,
+                "provider_id": sim.provider_id,
+                "message_length": len(clean_msg),
+            },
+        )
+        return {"ok": ok, "message": detail}

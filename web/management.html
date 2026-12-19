@@ -1546,6 +1546,38 @@
     </div>
 </div>
 
+<!-- =============================================================
+     SEND SIM SMS MODAL
+============================================================= -->
+<div class="modal" id="simSmsModal">
+    <div class="modal-content" style="max-width:480px;height:auto;">
+        <div class="modal-header">
+            <h2 class="modal-title"><i class="mdi mdi-message-text-outline"></i> Send SMS to SIM</h2>
+            <button type="button" class="modal-close" onclick="closeSimSmsModal()"><i class="mdi mdi-close"></i></button>
+        </div>
+        <div class="modal-scrollable" style="padding:1.25rem;">
+            <div id="simSmsTargetInfo" style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.9rem;padding:0.6rem 0.75rem;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;"></div>
+            <div class="form-group">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+                    <label class="form-label" style="margin-bottom:0;">Message <span style="color:var(--color-danger,#ef4444)">*</span></label>
+                    <span id="simSmsCharCount" style="font-size:0.78rem;color:var(--text-muted);">0 / 160</span>
+                </div>
+                <textarea id="simSmsMessage" class="form-input" rows="4" maxlength="160" placeholder="Enter SMS command or message (max 160 characters)..." oninput="updateSimSmsCharCount()"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <div style="display:flex;gap:0.75rem;margin-left:auto;">
+                <button type="button" class="btn btn-secondary" onclick="closeSimSmsModal()" data-i18n="common.cancel">Cancel</button>
+                <button type="button" class="btn btn-primary" id="simSmsSendBtn" onclick="sendSimSms()">
+                    <i id="simSmsSendIcon" class="mdi mdi-send"></i>
+                    <span id="simSmsSendText">Send SMS</span>
+                    <span id="simSmsSendLoading" class="loading" style="display:none;margin-left:0.35rem;"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal" id="routeModal">
     <div class="modal-content wide">
         <div class="modal-header">
@@ -2253,6 +2285,7 @@
             ['userModal',         () => closeUserModal()],
             ['driverAssignModal', () => (typeof closeDriverAssignModal === 'function' ? closeDriverAssignModal() : document.getElementById('driverAssignModal')?.classList.remove('active'))],
             ['driverModal',      () => closeDriverModal()],
+            ['simSmsModal',      () => closeSimSmsModal()],
             ['simCardModal',     () => closeSimCardModal()],
             ['alertEditorModal', () => closeAlertEditor()],
             ['companyModal',     () => closeCompanyModal()],

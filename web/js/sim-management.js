@@ -10,6 +10,7 @@ let _simProviders       = [];
 let _simDevices         = [];
 let _simCompanies       = [];
 let _editingSimCard     = null;
+let _smsTargetSimId     = null;
 let _simSortCol         = 'phone_number';
 let _simSortDir         = 1;
 let _simSectionInitialized = false;
@@ -131,6 +132,12 @@ function _renderProviderBadge(providerId) {
     return `<span class="badge" style="background:${pal.bg};color:${pal.color};border:1px solid ${pal.border};font-size:0.78rem;padding:0.2rem 0.55rem;border-radius:6px;font-weight:600;">${RoutarioUI.escapeHtml(provName)}</span>`;
 }
 
+function _simProviderSupportsSms(providerId) {
+    if (!providerId) return false;
+    const provObj = _simProviders.find(p => p.provider_id === providerId);
+    return Boolean(provObj && provObj.supports_sms);
+}
+
 function _renderSimTable() {
     const query = (document.getElementById('simCardSearch')?.value ?? '').toLowerCase().trim();
     const list = [..._simCards.filter(s =>
@@ -180,6 +187,7 @@ function _renderSimTable() {
             ${_simIsAdmin ? `<td>${RoutarioUI.companyChip(compName)}</td>` : ''}
             <td>${RoutarioUI.deviceChip(dev)}</td>
             <td style="text-align:center;white-space:nowrap;">
+                ${_simProviderSupportsSms(s.provider_id) ? `<button class="btn btn-secondary tbl-btn" onclick="openSimSmsModal(${s.id})" title="Send SMS" style="margin-right:0.25rem;"><i class="mdi mdi-message-text-outline"></i></button>` : ''}
                 <button class="btn btn-secondary tbl-btn" onclick="openEditSimCardModal(${s.id})" title="Edit SIM Card"><i class="mdi mdi-pencil"></i></button>
             </td>
         </tr>`;
@@ -641,6 +649,83 @@ async function deleteSimCard(simId) {
         await _loadSimCards();
     } catch (e) {
         showAlert(e.message, 'error');
+    }
+}
+
+function openSimSmsModal(simId) {
+    const sim = _simCards.find(s => s.id === simId);
+    if (!sim) return;
+    _smsTargetSimId = sim.id;
+
+    const targetEl = document.getElementById('simSmsTargetInfo');
+    if (targetEl) {
+        const label = sim.account_label ? `${RoutarioUI.escapeHtml(sim.account_label)} · ` : '';
+        const dev = sim.device_name ? ` (${RoutarioUI.escapeHtml(sim.device_name)})` : '';
+        targetEl.innerHTML = `<i class="mdi mdi-sim"></i> ${label}<strong style="font-family:var(--font-mono);">${RoutarioUI.escapeHtml(sim.phone_number)}</strong>${dev}`;
+    }
+
+    const msgEl = document.getElementById('simSmsMessage');
+    if (msgEl) msgEl.value = '';
+    updateSimSmsCharCount();
+
+    const modal = document.getElementById('simSmsModal');
+    if (modal) modal.classList.add('active');
+    if (msgEl) setTimeout(() => msgEl.focus(), 50);
+}
+
+function closeSimSmsModal() {
+    const modal = document.getElementById('simSmsModal');
+    if (modal) modal.classList.remove('active');
+    _smsTargetSimId = null;
+}
+
+function updateSimSmsCharCount() {
+    const msgEl = document.getElementById('simSmsMessage');
+    const countEl = document.getElementById('simSmsCharCount');
+    if (!msgEl || !countEl) return;
+    const len = msgEl.value.length;
+    countEl.textContent = `${len} / 160`;
+    countEl.style.color = len >= 160 ? 'var(--color-danger, #ef4444)' : 'var(--text-muted)';
+}
+
+async function sendSimSms() {
+    if (!_smsTargetSimId) return;
+    const msgEl = document.getElementById('simSmsMessage');
+    const message = (msgEl?.value || '').trim();
+    if (!message) {
+        showAlert('Please enter an SMS message', 'error');
+        return;
+    }
+    if (message.length > 160) {
+        showAlert('SMS message cannot exceed 160 characters', 'error');
+        return;
+    }
+
+    const sendBtn = document.getElementById('simSmsSendBtn');
+    const sendIcon = document.getElementById('simSmsSendIcon');
+    const sendLoading = document.getElementById('simSmsSendLoading');
+    if (sendBtn) sendBtn.disabled = true;
+    if (sendIcon) sendIcon.style.display = 'none';
+    if (sendLoading) sendLoading.style.display = 'inline-block';
+
+    try {
+        const res = await apiFetch(`${API_BASE}/sim-cards/${_smsTargetSimId}/send-sms`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(data.detail || 'Failed to send SMS');
+        }
+        showAlert(data.message || 'SMS sent successfully', 'success');
+        closeSimSmsModal();
+    } catch (e) {
+        showAlert(e.message, 'error');
+    } finally {
+        if (sendBtn) sendBtn.disabled = false;
+        if (sendIcon) sendIcon.style.display = '';
+        if (sendLoading) sendLoading.style.display = 'none';
     }
 }
 
