@@ -196,7 +196,7 @@ class TeltonikaDecoder(BaseProtocolDecoder):
         {'id': 249, 'name': 'jamming'},
         {'id': 250, 'name': 'trip_event'},
         {'id': 251, 'name': 'idling'},
-        {'id': 252, 'name': 'unplug_detection'},
+        {'id': 252, 'name': 'unplug'},
         {'id': 253, 'name': 'green_driving_type'},
         {'id': 254, 'name': 'green_driving_value'},
         {'id': 257, 'name': 'crash_trace_data'},

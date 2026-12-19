@@ -55,7 +55,7 @@ _EVENT_MAP: Dict[str, Dict[str, str]] = {
     'GTSOS': {'alert_type': 'sos'},
     'GTSPD': {'alert_type': 'overspeed'},
     'GTPNA': {'event':      'power_on'},
-    'GTPFA': {'event':      'power_off'},
+    'GTPFA': {'alert_type': 'power_off'},
     'GTTOW': {'alert_type': 'towing'},
     'GTDOG': {'alert_type': 'heartbeat'},
 }
