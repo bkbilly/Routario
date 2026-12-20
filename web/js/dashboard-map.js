@@ -1197,7 +1197,8 @@ function zoomToClusterWithSidebarOffset(cluster) {
     const sidebarBottom = getSidebarBottomOffset();
     const headerOffset = getHeaderOffset();
     const bounds = cluster.getBounds?.();
-    const maxZoom = clusterGroup?.options?.disableClusteringAtZoom || map.getMaxZoom();
+    const disableZoom = clusterGroup?.options?.disableClusteringAtZoom || 14;
+    const maxZoom = Math.min(map.getMaxZoom?.() || 18, 18);
 
     if (bounds?.isValid?.() && bounds.getNorthEast && !bounds.getNorthEast().equals(bounds.getSouthWest())) {
         map.fitBounds(bounds.pad(0.2), {
@@ -1208,7 +1209,7 @@ function zoomToClusterWithSidebarOffset(cluster) {
         return;
     }
 
-    const targetZoom = Math.min(maxZoom, map.getZoom() + 2);
+    const targetZoom = Math.min(maxZoom, Math.max(disableZoom, map.getZoom() + 3));
     map.setView(applyLatLngOffset(cluster.getLatLng(), targetZoom), targetZoom);
 }
 
@@ -1699,6 +1700,7 @@ function _findNearestVehicleFromPoint(latlng) {
 function _openMapContextMenu(e) {
     if (e.originalEvent) e.originalEvent.preventDefault();
     _closeMapContextMenu();
+    if (typeof _closeDeviceContextMenu === 'function') _closeDeviceContextMenu();
     _mapContextMenuOpenedAt = Date.now();
 
     const latlng = e.latlng.wrap();

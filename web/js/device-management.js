@@ -201,6 +201,32 @@ async function initDeviceSection() {
         ...(canManageUsr ? [loadAllUsers()] : []),
     ]);
     populateAddAlertDropdown();
+
+    // Re-evaluate supports_commands now that protocolInfo is guaranteed loaded
+    const canSendCmds = hasPermission('send_commands');
+    devices.forEach(d => {
+        d.supports_commands = canSendCmds && (protocolInfo[d.protocol]?.supports_commands ?? false);
+    });
+    renderDeviceTable(devices);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetDeviceId = parseInt(urlParams.get('device_id'), 10);
+    const requestedTab = urlParams.get('tab') || 'general';
+    if (Number.isFinite(targetDeviceId)) {
+        const targetDevice = devices.find(x => x.id === targetDeviceId);
+        if (targetDevice) {
+            let startTab = 'general';
+            if (requestedTab === 'alerts' && hasPermission('manage_alerts')) {
+                startTab = 'alerts';
+            } else if (requestedTab === 'commands' && targetDevice.is_active !== false && targetDevice.supports_commands && canSendCmds) {
+                startTab = 'commands';
+            } else if (requestedTab === 'rawdata' && hasPermission('view_history')) {
+                startTab = 'rawdata';
+            }
+            openDeviceModal(targetDevice.id, startTab);
+        }
+        window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+    }
 }
 
 // ── API Loaders ───────────────────────────────────────────────────

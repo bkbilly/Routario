@@ -1195,6 +1195,36 @@ body.light-theme .cmp-chip {
     gap: 0.5rem;
 }
 
+.device-menu-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+.device-menu-btn:hover,
+.device-menu-btn:active {
+    background: var(--bg-hover, rgba(255, 255, 255, 0.1));
+    color: var(--text-primary);
+}
+.device-menu-btn i {
+    font-size: 1.05rem;
+    line-height: 1;
+}
+@media (max-width: 768px), (hover: none) {
+    .device-menu-btn {
+        display: inline-flex;
+    }
+}
+
 .device-status {
     font-size: 0.62rem;
     font-weight: 700;
@@ -6118,6 +6148,10 @@ body.light-theme .cluster-pie-inner {
     position: fixed;
     z-index: 2500;
     min-width: 220px;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--bg-secondary, #1e293b);
     color: var(--text-primary, #f1f5f9);
     border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
@@ -6126,6 +6160,22 @@ body.light-theme .cluster-pie-inner {
     padding: 0.35rem;
     font-size: 0.85rem;
     backdrop-filter: blur(10px);
+}
+.map-context-title {
+    padding: 0.45rem 0.65rem 0.3rem;
+    font-weight: 600;
+    font-size: 0.84rem;
+    color: var(--text-primary, #f1f5f9);
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 260px;
+}
+.map-context-title + .map-context-sep {
+    margin-top: 0.15rem;
 }
 .map-context-coords {
     padding: 0.4rem 0.65rem;

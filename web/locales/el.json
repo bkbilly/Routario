@@ -154,6 +154,17 @@
       "rulerStart": "Αρχή",
       "rulerHint": "Κάντε κλικ στον χάρτη για σημεία"
     },
+    "deviceMenu": {
+      "copyImei": "Αντιγραφή IMEI",
+      "copiedImei": "Αντιγράφηκε το IMEI",
+      "sendCommand": "Αποστολή Εντολής",
+      "editAlerts": "Επεξεργασία Ειδοποιήσεων",
+      "manageDevice": "Διαχείριση Συσκευής",
+      "unassignDriver": "Αφαίρεση Οδηγού",
+      "driverUnassigned": "Ο οδηγός αφαιρέθηκε",
+      "driverUnassignFailed": "Αποτυχία αφαίρεσης οδηγού",
+      "moreActions": "Περισσότερες ενέργειες"
+    },
     "geofence": {
       "detailsTitle": "Λεπτομέρειες Γεωφράκτη",
       "type": "Τύπος",

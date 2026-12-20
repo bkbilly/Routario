@@ -154,6 +154,17 @@
       "rulerStart": "Start",
       "rulerHint": "Click map to add points"
     },
+    "deviceMenu": {
+      "copyImei": "Copy IMEI",
+      "copiedImei": "Copied IMEI",
+      "sendCommand": "Send Command",
+      "editAlerts": "Edit Alerts",
+      "manageDevice": "Manage Device",
+      "unassignDriver": "Unassign Driver",
+      "driverUnassigned": "Driver unassigned",
+      "driverUnassignFailed": "Failed to unassign driver",
+      "moreActions": "More actions"
+    },
     "geofence": {
       "detailsTitle": "Geofence Details",
       "type": "Type",

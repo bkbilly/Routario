@@ -44,6 +44,9 @@ async function loadDevices(options = {}) {
         }
 
         // Single render after all states are present — sort is now correct
+        if (typeof _ensureDashboardProtocolInfo === 'function' && hasPermission('send_commands')) {
+            _ensureDashboardProtocolInfo();
+        }
         renderDeviceList();
         devices.forEach(device => updateDeviceMarker(device.id, device));
 
@@ -256,6 +259,7 @@ function renderDeviceList() {
         card.id = `device-card-${device.id}`; // Add ID for easier updates
         card.title = device.name || '';
         card.onclick = () => selectDevice(device.id);
+        card.addEventListener('contextmenu', (e) => _openDeviceContextMenu(e, device.id));
 
         const vehicleIcon = (VEHICLE_ICONS[device?.vehicle_type] || VEHICLE_ICONS['other']).emoji;
 
@@ -327,6 +331,12 @@ function getDeviceCardContent(device, icon) {
                 ${ignBadge}
                 <span class="device-status ${vs.cls}" id="status-${device.id}"
                       title="${statusTooltip}">${vs.label}</span>
+                <button type="button" class="device-menu-btn"
+                        onclick="event.stopPropagation(); _openDeviceContextMenu(event, ${device.id})"
+                        title="${_esc(_tr('dashboard.deviceMenu.moreActions', null, 'More actions'))}"
+                        aria-label="${_esc(_tr('dashboard.deviceMenu.moreActions', null, 'More actions'))}">
+                    <i class="mdi mdi-dots-vertical"></i>
+                </button>
             </div>
         </div>
         <div class="device-info">
@@ -920,5 +930,295 @@ async function revokeShareLink(token) {
         showAlert('Link revoked.', 'success');
     } catch (e) {
         showAlert('Failed to revoke link.', 'error');
+    }
+}
+
+// ── Sidebar Device Context Menu ──────────────────────────────────────────────
+
+let _deviceContextMenuEl = null;
+let _deviceContextMenuOpenedAt = 0;
+let _dashboardProtocolInfo = null;
+let _dashboardProtocolInfoPromise = null;
+
+async function _ensureDashboardProtocolInfo() {
+    if (_dashboardProtocolInfo) return _dashboardProtocolInfo;
+    if (_dashboardProtocolInfoPromise) return _dashboardProtocolInfoPromise;
+    _dashboardProtocolInfoPromise = (async () => {
+        try {
+            const res = await apiFetch(`${API_BASE}/protocols`);
+            if (res.ok) {
+                const data = await res.json();
+                _dashboardProtocolInfo = data.protocol_info || {};
+                return _dashboardProtocolInfo;
+            }
+        } catch (e) {
+            console.warn('Failed to load protocol info for device menu:', e);
+        }
+        _dashboardProtocolInfo = {};
+        return _dashboardProtocolInfo;
+    })();
+    return _dashboardProtocolInfoPromise;
+}
+
+function _deviceSupportsCommands(device) {
+    if (!device || device.is_active === false) return false;
+    if (typeof device.supports_commands === 'boolean') return device.supports_commands;
+    if (!_dashboardProtocolInfo) return false;
+    const proto = device.protocol || '';
+    const direct = _dashboardProtocolInfo[proto]?.supports_commands;
+    if (typeof direct === 'boolean') return direct;
+    if (proto.startsWith('integration:')) {
+        const providerId = proto.split(':')[1];
+        return Boolean(_dashboardProtocolInfo[providerId]?.supports_commands);
+    }
+    return false;
+}
+
+function _tDevMenu(key, fallback) {
+    return typeof window.t === 'function' ? window.t(key, fallback) : fallback;
+}
+
+function _closeDeviceContextMenu() {
+    if (_deviceContextMenuEl) {
+        _deviceContextMenuEl.remove();
+        _deviceContextMenuEl = null;
+    }
+}
+window._closeDeviceContextMenu = _closeDeviceContextMenu;
+
+function _copyDeviceText(text, successMsg) {
+    const notify = () => {
+        if (typeof showAlert === 'function') {
+            showAlert(successMsg, 'success', 2000);
+        }
+    };
+    if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(notify).catch(() => {});
+    } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        notify();
+    }
+}
+
+function _getDeviceMenuCoords(device) {
+    const st = typeof markerState !== 'undefined' ? markerState[device.id] : null;
+    const lat = st?.lat ?? device.last_latitude;
+    const lng = st?.lng ?? device.last_longitude;
+    if (typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)) {
+        return { lat, lng };
+    }
+    return null;
+}
+
+function _openDeviceContextMenu(e, deviceId) {
+    if (e) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+    }
+    _closeDeviceContextMenu();
+    if (typeof _closeMapContextMenu === 'function') _closeMapContextMenu();
+
+    const device = devices.find(d => d.id === deviceId);
+    if (!device) return;
+
+    _deviceContextMenuOpenedAt = Date.now();
+
+    const coords = _getDeviceMenuCoords(device);
+    const coordStr = coords ? `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}` : null;
+    const vehicleIcon = (VEHICLE_ICONS[device?.vehicle_type] || VEHICLE_ICONS['other']).emoji;
+    const vs = getVehicleStatus(device);
+
+    const canLogbook = vs.cls !== 'pending' && (hasPermission('manage_logbook') || hasPermission('manage_fuel') || hasPermission('manage_maintenance'));
+    const canShare   = vs.cls !== 'pending' && hasPermission('live_share');
+    const canHistory = vs.cls !== 'pending' && hasPermission('view_history');
+    const canManage  = hasPermission('edit_devices');
+    const canAlerts  = hasPermission('manage_alerts');
+    const canCommand = hasPermission('send_commands') && _deviceSupportsCommands(device);
+    const hasDriver  = Boolean(device.current_driver_id || device.current_driver_name);
+    const canUnassignDriver = hasDriver && hasPermission('manage_drivers');
+
+    const copyItems = device.imei ? `
+        <button type="button" class="map-context-item" data-action="copy-imei">
+            <i class="mdi mdi-content-copy"></i>
+            <span>${_tDevMenu('dashboard.deviceMenu.copyImei', 'Copy IMEI')}</span>
+        </button>` : '';
+
+    const primaryActions = [
+        canHistory ? `
+        <button type="button" class="map-context-item" data-action="history">
+            <i class="mdi mdi-history"></i>
+            <span>${_tDevMenu('dashboard.devices.history', 'History')}</span>
+        </button>` : '',
+        canLogbook ? `
+        <button type="button" class="map-context-item" data-action="logbook">
+            <i class="mdi mdi-clipboard-list"></i>
+            <span>${_tDevMenu('dashboard.devices.logbook', 'Logbook')}</span>
+        </button>` : '',
+        canShare ? `
+        <button type="button" class="map-context-item" data-action="share">
+            <i class="mdi mdi-share"></i>
+            <span>${_tDevMenu('dashboard.devices.share', 'Share')}</span>
+        </button>` : '',
+    ].filter(Boolean).join('');
+
+    const adminActions = [
+        canCommand ? `
+        <button type="button" class="map-context-item" data-action="command">
+            <i class="mdi mdi-antenna"></i>
+            <span>${_tDevMenu('dashboard.deviceMenu.sendCommand', 'Send Command')}</span>
+        </button>` : '',
+        canAlerts ? `
+        <button type="button" class="map-context-item" data-action="alerts">
+            <i class="mdi mdi-bell-cog-outline"></i>
+            <span>${_tDevMenu('dashboard.deviceMenu.editAlerts', 'Edit Alerts')}</span>
+        </button>` : '',
+        canManage ? `
+        <button type="button" class="map-context-item" data-action="manage">
+            <i class="mdi mdi-cog-outline"></i>
+            <span>${_tDevMenu('dashboard.deviceMenu.manageDevice', 'Manage Device')}</span>
+        </button>` : '',
+        canUnassignDriver ? `
+        <button type="button" class="map-context-item" data-action="unassign-driver">
+            <i class="mdi mdi-account-off-outline"></i>
+            <span>${_tDevMenu('dashboard.deviceMenu.unassignDriver', 'Unassign Driver')}</span>
+        </button>` : '',
+    ].filter(Boolean).join('');
+
+    const bodySections = [copyItems, primaryActions, adminActions].filter(Boolean);
+    const bodyHtml = bodySections.join('<div class="map-context-sep"></div>');
+
+    const menu = document.createElement('div');
+    menu.className = 'map-context-menu';
+    menu.innerHTML = `
+        <div class="map-context-title" title="${_esc(device.name || '')}">
+            <span>${vehicleIcon}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;">${_esc(device.name || '')}</span>
+        </div>
+        ${coordStr ? `
+        <div class="map-context-coords" data-action="copy-coords" title="${_esc(_tDevMenu('dashboard.mapMenu.copiedCoords', 'Copy coordinates'))}">
+            <span>${coordStr}</span>
+            <i class="mdi mdi-content-copy"></i>
+        </div>` : (bodyHtml ? '<div class="map-context-sep"></div>' : '')}
+        ${bodyHtml}
+    `;
+
+    document.body.appendChild(menu);
+
+    const triggerBtn = e?.target?.closest?.('.device-menu-btn');
+    let clientX = e?.clientX ?? e?.touches?.[0]?.clientX ?? e?.changedTouches?.[0]?.clientX ?? 100;
+    let clientY = e?.clientY ?? e?.touches?.[0]?.clientY ?? e?.changedTouches?.[0]?.clientY ?? 100;
+    const rect = menu.getBoundingClientRect();
+
+    if (triggerBtn) {
+        const btnRect = triggerBtn.getBoundingClientRect();
+        clientX = btnRect.right - rect.width;
+        const spaceBelow = window.innerHeight - btnRect.bottom - 8;
+        const spaceAbove = btnRect.top - 8;
+        if (rect.height <= spaceBelow || spaceBelow >= spaceAbove) {
+            clientY = btnRect.bottom + 4;
+        } else {
+            clientY = btnRect.top - rect.height - 4;
+        }
+    }
+
+    const clampedHeight = Math.min(rect.height, window.innerHeight - 16);
+    const left = Math.min(clientX, window.innerWidth - rect.width - 8);
+    const top  = Math.min(clientY, window.innerHeight - clampedHeight - 8);
+    menu.style.left = `${Math.max(8, left)}px`;
+    menu.style.top  = `${Math.max(8, top)}px`;
+
+    menu.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        _closeDeviceContextMenu();
+
+        if (action === 'copy-coords' && coords) {
+            _copyDeviceText(
+                `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`,
+                `${_tDevMenu('dashboard.mapMenu.copiedCoords', 'Copied coordinates')}: ${coordStr}`
+            );
+        } else if (action === 'copy-imei' && device.imei) {
+            _copyDeviceText(
+                String(device.imei),
+                `${_tDevMenu('dashboard.deviceMenu.copiedImei', 'Copied IMEI')}: ${device.imei}`
+            );
+        } else if (action === 'history') {
+            openHistoryModal(device.id);
+        } else if (action === 'logbook') {
+            openLogbookModal(device.id);
+        } else if (action === 'share') {
+            openShareModal(device.id);
+        } else if (action === 'command') {
+            window.location.href = `management.html?device_id=${device.id}&tab=commands#devices`;
+        } else if (action === 'alerts') {
+            window.location.href = `management.html?device_id=${device.id}&tab=alerts#devices`;
+        } else if (action === 'manage') {
+            window.location.href = `management.html?device_id=${device.id}&tab=general#devices`;
+        } else if (action === 'unassign-driver') {
+            _unassignDeviceDriver(device.id);
+        }
+    });
+
+    _deviceContextMenuEl = menu;
+}
+window._openDeviceContextMenu = _openDeviceContextMenu;
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        _closeDeviceContextMenu();
+    }
+});
+
+document.addEventListener('click', (e) => {
+    if (Date.now() - _deviceContextMenuOpenedAt < 350) return;
+    if (_deviceContextMenuEl && !_deviceContextMenuEl.contains(e.target)) {
+        _closeDeviceContextMenu();
+    }
+});
+
+document.getElementById('deviceList')?.addEventListener('scroll', () => {
+    _closeDeviceContextMenu();
+}, { passive: true });
+
+async function _unassignDeviceDriver(deviceId) {
+    try {
+        const res = await apiFetch(`${API_BASE}/drivers/assign?device_id=${deviceId}`, { method: 'POST' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const dev = devices.find(d => d.id === deviceId);
+        if (dev) {
+            dev.current_driver_id = null;
+            dev.current_driver_name = null;
+            dev.current_driver_avatar_url = null;
+            updateSidebarCard(deviceId);
+            if (typeof updateDeviceMarker === 'function') {
+                updateDeviceMarker(deviceId, dev);
+            }
+        }
+        try {
+            const bc = new BroadcastChannel('routario_driver_updates');
+            bc.postMessage({
+                device_id: deviceId,
+                current_driver_id: null,
+                current_driver_name: null,
+                current_driver_avatar_url: null,
+            });
+            bc.close();
+        } catch (_) {}
+        if (typeof showAlert === 'function') {
+            showAlert(_tDevMenu('dashboard.deviceMenu.driverUnassigned', 'Driver unassigned'), 'success', 2500);
+        }
+    } catch (e) {
+        if (typeof showAlert === 'function') {
+            showAlert(e.message || _tDevMenu('dashboard.deviceMenu.driverUnassignFailed', 'Failed to unassign driver'), 'error', 3000);
+        }
     }
 }
