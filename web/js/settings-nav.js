@@ -461,10 +461,10 @@
                     </div>
                 </div>
 
-                <div class="header-menu-divider"></div>
+                <div class="header-menu-divider header-menu-nav-divider"></div>
 
                 ${(typeof hasPermission === 'function' ? hasPermission('view_dashboard') : true)
-                    ? `<a href="gps-dashboard.html" class="header-menu-item" id="snDashboardLink" onclick="if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) { event.preventDefault(); location.replace('gps-dashboard.html'); }">
+                    ? `<a href="gps-dashboard.html" class="header-menu-item header-menu-nav-item" id="snDashboardLink" onclick="if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) { event.preventDefault(); location.replace('gps-dashboard.html'); }">
                         <span class="header-menu-item-icon">
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
                                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -475,12 +475,12 @@
                         <span data-i18n="nav.dashboard">${_tr('nav.dashboard', 'Dashboard')}</span>
                         ${chevron}
                        </a>
-                       <div class="header-menu-divider"></div>`
+                       <div class="header-menu-divider header-menu-nav-divider"></div>`
                     : ''
                 }
 
                 ${(typeof hasPermission === 'undefined' || hasPermission('view_management'))
-                    ? `<a href="management.html" class="header-menu-item${isManagement ? ' active-page' : ''}">
+                    ? `<a href="management.html" class="header-menu-item header-menu-nav-item${isManagement ? ' active-page' : ''}">
                         <span class="header-menu-item-icon">
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
                                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -494,13 +494,13 @@
                 }
 
                 ${(typeof hasPermission === 'function' && (hasPermission('view_reports') || hasPermission('view_audit') || hasPermission('view_health')))
-                    ? `<a href="reports.html" class="header-menu-item${isReports ? ' active-page' : ''}">
+                    ? `<a href="reports.html" class="header-menu-item header-menu-nav-item${isReports ? ' active-page' : ''}">
                         <span class="header-menu-item-icon"><i class="mdi mdi-chart-bar" style="font-size:15px;"></i></span>
                         <span data-i18n="nav.reports">${_tr('nav.reports', 'Fleet Reports')}</span>${chevron}
                        </a>`
                     : ''}
 
-                <a href="user-settings.html" class="header-menu-item${isSettings ? ' active-page' : ''}">
+                <a href="user-settings.html" class="header-menu-item header-menu-nav-item${isSettings ? ' active-page' : ''}">
                     <span class="header-menu-item-icon">
                         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
                              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

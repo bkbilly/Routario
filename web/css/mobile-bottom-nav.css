@@ -1,0 +1,102 @@
+/* ── Mobile Bottom Navigation Bar ─────────────────────────────────────────── */
+:root {
+    --mobile-bottom-nav-height: 0px;
+}
+
+.mobile-bottom-nav {
+    display: none;
+}
+
+@media (max-width: 768px) and (min-height: 500px) {
+    :root {
+        --mobile-bottom-nav-height: calc(58px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .mobile-bottom-nav {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1060;
+        display: flex;
+        align-items: stretch;
+        justify-content: space-around;
+        height: var(--mobile-bottom-nav-height);
+        padding: 0 4px env(safe-area-inset-bottom, 0px);
+        background: var(--bg-secondary);
+        border-top: 1px solid var(--border-color);
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.28);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    [data-theme="light"] .mobile-bottom-nav,
+    body.light-theme .mobile-bottom-nav {
+        box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    .mobile-bottom-nav-item {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 6px 4px;
+        text-decoration: none;
+        color: var(--text-muted);
+        position: relative;
+        transition: color 0.15s ease, transform 0.1s ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .mobile-bottom-nav-item:active {
+        transform: scale(0.95);
+    }
+
+    .mobile-bottom-nav-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 26px;
+        border-radius: 999px;
+        font-size: 21px;
+        line-height: 1;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mobile-bottom-nav-label {
+        font-family: var(--font-display, inherit);
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    .mobile-bottom-nav-item.active {
+        color: var(--accent-primary);
+    }
+
+    .mobile-bottom-nav-item.active .mobile-bottom-nav-icon {
+        background: rgba(99, 102, 241, 0.16);
+    }
+
+    /* Hide page navigation links from the top gear dropdown on mobile */
+    .header-menu-nav-item,
+    .header-menu-nav-divider {
+        display: none !important;
+    }
+
+    /* Ensure non-dashboard pages leave room for the fixed bottom bar */
+    body:not(.dashboard-page) .container {
+        padding-bottom: calc(var(--mobile-bottom-nav-height) + 1rem);
+    }
+}

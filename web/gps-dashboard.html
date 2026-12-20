@@ -37,6 +37,7 @@
     <link rel="stylesheet" href="css/tables.css">
     <link rel="stylesheet" href="css/dashboard.css">
     <link rel="stylesheet" href="css/app-lock.css">
+    <link rel="stylesheet" href="css/mobile-bottom-nav.css">
 
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -96,7 +97,7 @@
                 <div class="header-menu-divider"></div>
 
                 <!-- Navigation items -->
-                <a href="management.html" class="header-menu-item" id="dashManagementLink">
+                <a href="management.html" class="header-menu-item header-menu-nav-item" id="dashManagementLink">
                     <span class="header-menu-item-icon">
                         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
                              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -112,7 +113,7 @@
                     </svg>
                 </a>
 
-                <a href="reports.html" class="header-menu-item" id="dashReportsLink">
+                <a href="reports.html" class="header-menu-item header-menu-nav-item" id="dashReportsLink">
                     <span class="header-menu-item-icon"><i class="mdi mdi-chart-bar" style="font-size:15px;"></i></span>
                     <span data-i18n="nav.reports">Fleet Reports</span>
                     <svg class="header-menu-chevron" xmlns="http://www.w3.org/2000/svg" width="13" height="13"
@@ -120,7 +121,7 @@
                          stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </a>
 
-<a href="user-settings.html" class="header-menu-item">
+<a href="user-settings.html" class="header-menu-item header-menu-nav-item">
                     <span class="header-menu-item-icon">
                         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
                              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -144,7 +145,7 @@
                     </svg>
                 </a>
 
-                <div class="header-menu-divider"></div>
+                <div class="header-menu-divider header-menu-nav-divider"></div>
 
                 <div id="headerMenuToolsSlot" class="header-menu-tools-slot">
                 <!-- Voice PTT -->
@@ -1266,5 +1267,6 @@
 
 <script src="js/ai-copilot.js"></script>
 <script src="js/voice-ptt.js"></script>
+<script src="js/mobile-bottom-nav.js"></script>
 </body>
 </html>

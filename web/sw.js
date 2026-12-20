@@ -4,7 +4,7 @@
  * Place this file at: /web/sw.js  (root of your web directory)
  */
 
-const CACHE_NAME = 'gps-dashboard-v154';
+const CACHE_NAME = 'gps-dashboard-v155';
 const TILE_CACHE_NAME = 'routario-map-tiles-v1';
 const MAX_CACHED_TILES = 1500;
 let tileInsertCount = 0;
@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   '/css/dashboard.css',
   '/css/device-management.css',
   '/css/user-settings.css',
+  '/css/mobile-bottom-nav.css',
   '/js/config.js',
   '/js/i18n.js',
   '/js/ui-utils.js',
@@ -39,6 +40,7 @@ const STATIC_ASSETS = [
   '/js/dashboard-utils.js',
   '/js/drivers.js',
   '/js/settings-nav.js',
+  '/js/mobile-bottom-nav.js',
   '/js/device-management.js',
   '/js/device-alerts.js',
   '/js/device-alert-editor.js',

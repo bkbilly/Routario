@@ -72,8 +72,13 @@
     }
 
     function getMaxViewportHeight() {
-        // Allows dragging up freely while leaving room for the top header bar
-        return Math.max(MIN_HEIGHT, Math.min(window.innerHeight - 60, Math.round(window.innerHeight * 0.88)));
+        // Allows dragging up freely while leaving room for the top header bar and mobile bottom nav
+        const navEl = document.getElementById('mobileBottomNav');
+        const navHeight = (window.innerWidth <= MOBILE_MAX_WIDTH && window.innerHeight >= MIN_REQUIRED_HEIGHT)
+            ? (navEl ? navEl.offsetHeight : 58)
+            : 0;
+        const usableHeight = Math.max(MIN_HEIGHT, window.innerHeight - navHeight);
+        return Math.max(MIN_HEIGHT, Math.min(usableHeight - 60, Math.round(usableHeight * 0.88)));
     }
 
     function isHistoryActive() {

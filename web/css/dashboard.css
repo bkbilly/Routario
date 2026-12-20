@@ -4620,7 +4620,7 @@ path.leaflet-interactive:focus-visible,
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: var(--mobile-bottom-nav-height, 0px);
     top: auto;
     width: 100% !important;
     max-width: 100vw;
