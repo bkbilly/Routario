@@ -175,6 +175,11 @@ def install_runtime_log_handler() -> RuntimeLogHandler:
     return handler
 
 
+_raw_logs_enabled = False
+_raw_logger = logging.getLogger("core.gateway")
+_MAX_RAW_LOG_BYTES = 1024
+
+
 def is_debug_mode() -> bool:
     root = logging.getLogger()
     return root.level <= logging.DEBUG
@@ -188,3 +193,44 @@ def set_debug_mode(enabled: bool) -> bool:
         if isinstance(handler, RuntimeLogHandler):
             handler.setLevel(level)
     return is_debug_mode()
+
+
+def is_raw_logs_enabled() -> bool:
+    return _raw_logs_enabled
+
+
+def set_raw_logs_enabled(enabled: bool) -> bool:
+    global _raw_logs_enabled
+    _raw_logs_enabled = bool(enabled)
+    return _raw_logs_enabled
+
+
+def log_raw_packet(
+    protocol: str,
+    transport: str,
+    ip: str,
+    port: int,
+    data: bytes,
+    imei: str | None = None,
+) -> None:
+    """Log an incoming raw tracker packet at INFO level when raw logging is enabled."""
+    if not _raw_logs_enabled or not data:
+        return
+    total_len = len(data)
+    sample = data[:_MAX_RAW_LOG_BYTES]
+    hex_str = sample.hex(" ")
+    ascii_str = "".join(chr(b) if 32 <= b < 127 else "." for b in sample)
+    trunc_note = f" (truncated from {total_len}B)" if total_len > _MAX_RAW_LOG_BYTES else ""
+    imei_part = f" imei={imei}" if imei else ""
+    _raw_logger.info(
+        "RAW [%s %s %s:%s]%s (%dB%s) hex=%s | ascii=%s",
+        protocol.upper(),
+        transport.upper(),
+        ip,
+        port,
+        imei_part,
+        total_len,
+        trunc_note,
+        hex_str,
+        ascii_str,
+    )

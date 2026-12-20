@@ -3,6 +3,7 @@
 // Runtime Logs & System Health Tabs
 
 let _runtimeLogDebugMode = false;
+let _runtimeLogRawMode = false;
 
 async function fetchRuntimeLogDebugMode() {
     try {
@@ -14,6 +15,19 @@ async function fetchRuntimeLogDebugMode() {
         }
     } catch (e) {
         console.warn('Failed to fetch debug mode status', e);
+    }
+}
+
+async function fetchRuntimeLogRawMode() {
+    try {
+        const res = await apiFetch(`${API_BASE}/runtime-logs/raw-logs`);
+        if (res.ok) {
+            const data = await res.json();
+            _runtimeLogRawMode = !!data.enabled;
+            if (_activeTab === 'logs') _injectNavScheduleAction();
+        }
+    } catch (e) {
+        console.warn('Failed to fetch raw logs status', e);
     }
 }
 
@@ -40,6 +54,29 @@ async function toggleRuntimeLogDebugMode() {
     }
 }
 
+async function toggleRuntimeLogRawMode() {
+    const nextState = !_runtimeLogRawMode;
+    try {
+        const res = await apiFetch(`${API_BASE}/runtime-logs/raw-logs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: nextState })
+        });
+        if (res.ok) {
+            const data = await res.json();
+            _runtimeLogRawMode = !!data.enabled;
+            showAlert(`Raw logs ${_runtimeLogRawMode ? 'enabled' : 'disabled'}`, 'info');
+            _injectNavScheduleAction();
+            await refreshRuntimeLogs();
+        } else {
+            const err = await res.json().catch(() => ({}));
+            showAlert(err.detail || 'Failed to toggle raw logs', 'error');
+        }
+    } catch (e) {
+        showAlert('Failed to toggle raw logs', 'error');
+    }
+}
+
 window.addEventListener('settingsnav:ready', () => {
     _injectNavScheduleAction();
 });
@@ -58,6 +95,8 @@ function _injectNavScheduleAction() {
     if (_activeTab === 'logs') {
         const debugLabel = _runtimeLogDebugMode ? 'Disable Debug Mode' : 'Enable Debug Mode';
         const debugIcon = _runtimeLogDebugMode ? 'mdi-bug' : 'mdi-bug-outline';
+        const rawLabel = _runtimeLogRawMode ? 'Disable Raw Logs' : 'Enable Raw Logs';
+        const rawIcon = _runtimeLogRawMode ? 'mdi-code-tags-check' : 'mdi-code-tags';
         const groupIcon = _runtimeLogGroupDuplicates ? 'mdi-checkbox-marked-outline' : 'mdi-checkbox-blank-outline';
         el.innerHTML = `
             <button class="header-menu-item" onclick="toggleRuntimeLogGrouping();${closeMenu}">
@@ -67,6 +106,10 @@ function _injectNavScheduleAction() {
             <button class="header-menu-item" onclick="toggleRuntimeLogDebugMode();${closeMenu}">
                 <span class="header-menu-item-icon"><i class="mdi ${debugIcon}" style="font-size:15px;"></i></span>
                 <span>${debugLabel}</span>
+            </button>
+            <button class="header-menu-item" onclick="toggleRuntimeLogRawMode();${closeMenu}">
+                <span class="header-menu-item-icon"><i class="mdi ${rawIcon}" style="font-size:15px;"></i></span>
+                <span>${rawLabel}</span>
             </button>
             <button class="header-menu-item" onclick="clearRuntimeLogs();${closeMenu}" style="color:var(--accent-danger,#ef4444);">
                 <span class="header-menu-item-icon"><i class="mdi mdi-delete-sweep-outline" style="font-size:15px;"></i></span>
@@ -83,7 +126,7 @@ function _injectNavScheduleAction() {
 
 async function initRuntimeLogs() {
     if (!_CAN_SEE_LOGS) return;
-    await fetchRuntimeLogDebugMode();
+    await Promise.all([fetchRuntimeLogDebugMode(), fetchRuntimeLogRawMode()]);
     await refreshRuntimeLogs();
     connectRuntimeLogWebSocket();
 }

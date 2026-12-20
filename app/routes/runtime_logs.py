@@ -10,7 +10,13 @@ from core.auth import require_admin
 from core.config import get_settings
 from core.database import get_db
 from pydantic import BaseModel
-from core.runtime_logs import runtime_log_buffer, is_debug_mode, set_debug_mode
+from core.runtime_logs import (
+    runtime_log_buffer,
+    is_debug_mode,
+    set_debug_mode,
+    is_raw_logs_enabled,
+    set_raw_logs_enabled,
+)
 
 router = APIRouter(prefix="/api/runtime-logs", tags=["runtime-logs"])
 
@@ -43,6 +49,20 @@ async def toggle_debug_mode(
     current_user: User = Depends(require_admin),
 ):
     enabled = set_debug_mode(body.enabled)
+    return {"enabled": enabled}
+
+
+@router.get("/raw-logs")
+async def get_raw_logs_mode(current_user: User = Depends(require_admin)):
+    return {"enabled": is_raw_logs_enabled()}
+
+
+@router.post("/raw-logs")
+async def toggle_raw_logs_mode(
+    body: DebugModeRequest,
+    current_user: User = Depends(require_admin),
+):
+    enabled = set_raw_logs_enabled(body.enabled)
     return {"enabled": enabled}
 
 

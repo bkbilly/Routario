@@ -11,6 +11,7 @@ from datetime import datetime
 from sqlalchemy import select
 
 from core.database import get_db
+from core.runtime_logs import log_raw_packet
 from protocols import ProtocolRegistry
 from models import Device
 from models.schemas import NormalizedPosition
@@ -90,6 +91,9 @@ class TCPDeviceHandler:
                     chunk = await asyncio.wait_for(self.reader.read(4096), timeout=300.0)
                     if not chunk:
                         break
+                    log_raw_packet(
+                        self.protocol, "tcp", self.client_ip, self.client_port, chunk, self.imei
+                    )
                     self.buffer += chunk
 
                     # Inner loop: drain the buffer completely before reading again
@@ -257,6 +261,7 @@ class UDPProtocol(asyncio.DatagramProtocol):
     async def _process(self, data: bytes, addr):
         if not self.decoder:
             return
+        log_raw_packet(self.protocol, "udp", addr[0], addr[1], data)
         try:
             res, _ = await self.decoder.decode(
                 data, {"ip": addr[0], "port": addr[1], "transport": "udp"}, None
