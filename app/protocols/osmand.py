@@ -75,73 +75,81 @@ class OsmAndDecoder(BaseProtocolDecoder):
         known_imei: Optional[str] = None,
     ) -> Tuple[Union[NormalizedPosition, Dict[str, Any], None], int]:
 
-        if not data:
-            return None, 0
+        try:
+            if not data:
+                return None, 0
 
-        header_end = data.find(b'\r\n\r\n')
-        if header_end == -1:
-            if len(data) > 65536:
-                logger.warning("OsmAnd: Buffer overflow, resetting")
-                return None, len(data)
-            return None, 0
+            header_end = data.find(b'\r\n\r\n')
+            if header_end == -1:
+                if len(data) > 65536:
+                    logger.warning("OsmAnd: Buffer overflow, resetting")
+                    return None, len(data)
+                return None, 0
 
-        header_bytes = data[:header_end + 4]
-        req = _HTTPRequest(header_bytes)
-        if req.error_code:
-            logger.warning("OsmAnd: HTTP parse error %s", req.error_code)
-            return None, header_end + 4
+            header_bytes = data[:header_end + 4]
+            req = _HTTPRequest(header_bytes)
+            if req.error_code:
+                logger.warning("OsmAnd: HTTP parse error %s", req.error_code)
+                return None, header_end + 4
 
-        content_length = int(req.headers.get('Content-Length', 0))
-        total_length   = header_end + 4 + content_length
-        if len(data) < total_length:
-            return None, 0
+            content_length_str = req.headers.get('Content-Length')
+            try:
+                content_length = max(0, int(content_length_str)) if content_length_str else 0
+            except (ValueError, TypeError):
+                content_length = 0
+            total_length = header_end + 4 + content_length
+            if len(data) < total_length:
+                return None, 0
 
-        consumed     = total_length
-        body_bytes   = data[header_end + 4:total_length]
-        body_str     = body_bytes.decode('utf-8', errors='ignore').strip()
-        content_type = req.headers.get('Content-Type', '').lower()
+            consumed     = total_length
+            body_bytes   = data[header_end + 4:total_length]
+            body_str     = body_bytes.decode('utf-8', errors='ignore').strip()
+            content_type = req.headers.get('Content-Type', '').lower()
 
-        # ── Collect params from every source and merge them ───────────────────
-        # Later sources override earlier ones for the same key.
-        # Order: URL query string → body (url-encoded or JSON)
-        params: Dict[str, Any] = {}
+            # ── Collect params from every source and merge them ───────────────
+            # Later sources override earlier ones for the same key.
+            # Order: URL query string → body (url-encoded or JSON)
+            params: Dict[str, Any] = {}
 
-        # 1. URL query string
-        params.update(self._parse_qs(req.path.split('?', 1)[1] if '?' in req.path else ''))
+            # 1. URL query string
+            params.update(self._parse_qs(req.path.split('?', 1)[1] if '?' in req.path else ''))
 
-        # 2. Body
-        if body_str:
-            if 'application/json' in content_type or body_str.startswith('{'):
-                try:
-                    json_body = json.loads(body_str)
-                    params.update(self._flatten_json(json_body))
-                except json.JSONDecodeError:
-                    # Malformed JSON — try as url-encoded
+            # 2. Body
+            if body_str:
+                if 'application/json' in content_type or body_str.startswith('{'):
+                    try:
+                        json_body = json.loads(body_str)
+                        params.update(self._flatten_json(json_body))
+                    except json.JSONDecodeError:
+                        # Malformed JSON — try as url-encoded
+                        params.update(self._parse_qs(body_str))
+                else:
+                    # URL-encoded body
                     params.update(self._parse_qs(body_str))
-            else:
-                # URL-encoded body
-                params.update(self._parse_qs(body_str))
 
-        if not params:
-            logger.warning("OsmAnd: No parameters found in request")
+            if not params:
+                logger.warning("OsmAnd: No parameters found in request")
+                return {'response': HTTP_200}, consumed
+
+            device_id = (
+                params.get('id')
+                or params.get('deviceid')
+                or params.get('device_id')
+                or known_imei
+            )
+            if not device_id:
+                logger.warning("OsmAnd: No device ID")
+                return {'response': HTTP_200}, consumed
+
+            device_id = str(device_id)
+            pos = self._build_position(params, device_id)
+            if pos:
+                return {'imei': device_id, 'position': pos, 'response': HTTP_200}, consumed
+
             return {'response': HTTP_200}, consumed
-
-        device_id = (
-            params.get('id')
-            or params.get('deviceid')
-            or params.get('device_id')
-            or known_imei
-        )
-        if not device_id:
-            logger.warning("OsmAnd: No device ID")
-            return {'response': HTTP_200}, consumed
-
-        device_id = str(device_id)
-        pos = self._build_position(params, device_id)
-        if pos:
-            return {'imei': device_id, 'position': pos, 'response': HTTP_200}, consumed
-
-        return {'response': HTTP_200}, consumed
+        except Exception as exc:
+            logger.error("OsmAnd decode error: %s", exc, exc_info=True)
+            return None, len(data) if data else 1
 
     # ── Query-string parser ───────────────────────────────────────────────────
 

@@ -175,25 +175,19 @@ class MeitrackDecoder(BaseProtocolDecoder):
             if not data:
                 return None, 0
 
-            try:
-                text = data.decode('ascii', errors='ignore')
-            except Exception:
-                logger.error("Meitrack: Failed to decode ASCII")
-                return None, len(data)
-
-            start = text.find('$$')
+            start = data.find(b'$$')
             if start == -1:
                 return None, len(data)
 
-            end = text.find('\n', start)
+            end = data.find(b'\n', start)
             if end == -1:
                 if len(data) > 2048:
                     logger.warning("Meitrack: Buffer too large, resetting")
                     return None, len(data)
                 return None, 0
 
-            message  = text[start:end + 1]
-            consumed = len(text[:end + 1].encode('ascii'))
+            consumed = end + 1
+            message  = data[start:consumed].decode('ascii', errors='ignore')
 
             match = self.pattern.match(message)
             if not match:

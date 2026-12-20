@@ -99,7 +99,7 @@ class TCPDeviceHandler:
 
                         result, consumed = await self.decoder.decode(
                             self.buffer,
-                            {"ip": self.client_ip, "port": self.client_port},
+                            {"ip": self.client_ip, "port": self.client_port, "transport": "tcp"},
                             self.imei,
                         )
 
@@ -246,6 +246,10 @@ class UDPProtocol(asyncio.DatagramProtocol):
         self.protocol = protocol
         self.position_callback = position_callback
         self.decoder = ProtocolRegistry.get_decoder(protocol)
+        self.transport = None
+
+    def connection_made(self, transport):
+        self.transport = transport
 
     def datagram_received(self, data: bytes, addr):
         asyncio.create_task(self._process(data, addr))
@@ -255,13 +259,15 @@ class UDPProtocol(asyncio.DatagramProtocol):
             return
         try:
             res, _ = await self.decoder.decode(
-                data, {"ip": addr[0], "port": addr[1]}, None
+                data, {"ip": addr[0], "port": addr[1], "transport": "udp"}, None
             )
             if isinstance(res, NormalizedPosition):
                 if not res.protocol:
                     res.protocol = self.protocol
                 await self.position_callback(res)
             elif isinstance(res, dict):
+                if "response" in res and res["response"] and self.transport:
+                    self.transport.sendto(res["response"], addr)
                 if "position" in res and isinstance(res["position"], NormalizedPosition):
                     pos = res["position"]
                     if not pos.protocol:
@@ -272,8 +278,8 @@ class UDPProtocol(asyncio.DatagramProtocol):
                         if not extra_pos.protocol:
                             extra_pos.protocol = self.protocol
                         await self.position_callback(extra_pos)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.error(f"UDP {self.protocol.upper()} error from {addr}: {exc}", exc_info=True)
 
 
 class UDPServer:

@@ -129,26 +129,22 @@ class TK103Decoder(BaseProtocolDecoder):
             if not data:
                 return None, 0
 
-            try:
-                text = data.decode('ascii', errors='ignore')
-            except Exception:
-                logger.error("TK103: Failed to decode ASCII")
+            start = data.find(b'(')
+            if start == -1:
                 return None, len(data)
 
-            if not text:
-                return None, len(data)
-
-            match = self.pattern.search(text)
-
-            if not match:
+            end = data.find(b')', start)
+            if end == -1:
                 if len(data) > 1024:
                     logger.warning("TK103: Buffer too large, resetting")
                     return None, len(data)
-                if '(' in text:
-                    return None, 0
-                return None, len(data)
+                return None, 0
 
-            consumed = len(text[:match.end()].encode('ascii'))
+            consumed = end + 1
+            frame = data[start:consumed].decode('ascii', errors='ignore')
+            match = self.pattern.search(frame)
+            if not match:
+                return None, consumed
 
             imei    = match.group(1)
             command = match.group(2)

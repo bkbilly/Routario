@@ -175,25 +175,19 @@ class QueclinkDecoder(BaseProtocolDecoder):
             if not data:
                 return None, 0
 
-            try:
-                text = data.decode('ascii', errors='ignore')
-            except Exception:
-                logger.error("Queclink: Failed to decode ASCII")
-                return None, len(data)
-
-            start = text.find('+')
-            end   = text.find('$', start)
-
+            start = data.find(b'+')
             if start == -1:
                 return None, len(data)
+
+            end = data.find(b'$', start)
             if end == -1:
                 if len(data) > 2048:
                     logger.warning("Queclink: Buffer too large, resetting")
                     return None, len(data)
                 return None, 0
 
-            message  = text[start:end + 1]
-            consumed = len(text[:end + 1].encode('ascii'))
+            consumed = end + 1
+            message  = data[start:consumed].decode('ascii', errors='ignore')
 
             match = self.pattern.match(message)
             if not match:

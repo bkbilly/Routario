@@ -235,119 +235,212 @@ class TeltonikaDecoder(BaseProtocolDecoder):
         known_imei: Optional[str] = None,
     ) -> Tuple[Union[NormalizedPosition, Dict[str, Any], None], int]:
         try:
-            # ---- TCP data packet ----------------------------------------
-            if len(data) >= 8 and data[0:4] == b'\x00\x00\x00\x00':
+            if not data:
+                return None, 0
+
+            # 1-byte 0xFF keepalive packet (handled in both TCP and UDP per Traccar)
+            if data[0] == 0xFF:
+                return None, 1
+
+            # Fast-reject non-telematics probes (TLS handshakes, HTTP scanners)
+            if data.startswith((b'\x16\x03', b'GET ', b'POST ', b'HEAD ', b'PRI *', b'OPTIONS ')):
+                logger.debug(
+                    f"Teltonika: Discarding non-telematics probe ({data[:8]!r}) from {client_info.get('ip')}"
+                )
+                return None, len(data)
+
+            transport = client_info.get('transport')
+            if transport == 'udp':
+                return self._decode_udp(data, client_info, known_imei)
+
+            # ---- TCP data packet (4-byte 0x00000000 preamble) ------------
+            if len(data) < 4 and data == b'\x00' * len(data):
+                return None, 0  # partial zero preamble, wait for more bytes
+
+            if data.startswith(b'\x00\x00\x00\x00'):
+                if len(data) < 8:
+                    return None, 0
+
                 data_length = struct.unpack('>I', data[4:8])[0]
+                if data_length <= 0 or data_length > 65535:
+                    logger.warning(
+                        f"Teltonika: Invalid TCP data length {data_length} from {client_info.get('ip')}. Resyncing."
+                    )
+                    return None, 4
+
                 total_len = 8 + data_length + 4
                 if len(data) < total_len:
                     return None, 0  # wait for more bytes
 
                 packet_data = data[8:8 + data_length]
-                consumed = total_len
+                result = self._decode_avl_payload(
+                    packet_data, known_imei, connectionless=False
+                )
+                return result, total_len
 
-                if len(packet_data) < 2:
-                    return None, consumed
-
-                codec_id = packet_data[0]
-                record_count = packet_data[1]
-
-                if codec_id in (0x08, 0x8E):
-                    # Codec 8 / 8E — standard position records
-                    extended  = (codec_id == 0x8E)
-                    positions = self._decode_all_records(
-                        packet_data[2:], known_imei, extended
-                    )
-                    ack = struct.pack('>I', record_count)
-                    if positions:
-                        return {
-                            'position':        positions[0],
-                            'response':        ack,
-                            'extra_positions': positions[1:],
-                        }, consumed
-                    else:
-                        return {'response': ack}, consumed
-
-                elif codec_id in (0x10, 0x1A):
-                    # Codec 16 / 26 — identical to 8 / 8E but each record
-                    # carries an extra 2-byte event ID after the event code.
-                    extended  = (codec_id == 0x1A)
-                    positions = self._decode_all_records(
-                        packet_data[2:], known_imei, extended,
-                        event_id_width=2,
-                    )
-                    ack = struct.pack('>I', record_count)
-                    if positions:
-                        return {
-                            'position':        positions[0],
-                            'response':        ack,
-                            'extra_positions': positions[1:],
-                        }, consumed
-                    else:
-                        return {'response': ack}, consumed
-
-                elif codec_id in (0x0C, 0x0D):
-                    # Codec 12 (0x0C) & Codec 13 (0x0D) — text command response (device → server)
-                    # Layout (packet_data indices):
-                    #   [0]      codec_id  (0x0C or 0x0D)
-                    #   [1]      quantity  (always 1)
-                    #   [2]      type      (0x05 or 0x06 = response)
-                    #   [3:7]    response length N (big-endian uint32)
-                    #   [7:7+N]  response text (ASCII)
-                    #   [7+N]    quantity again
-                    response_text = ""
-                    try:
-                        if len(packet_data) >= 7:
-                            resp_len = struct.unpack('>I', packet_data[3:7])[0]
-                            if len(packet_data) >= 7 + resp_len:
-                                response_text = packet_data[7:7 + resp_len].decode(
-                                    'ascii', errors='replace'
-                                ).strip()
-                    except Exception as e:
-                        logger.warning(f"Teltonika: Failed to parse codec 0x{codec_id:02X} response: {e}")
-                    logger.info(
-                        f"Teltonika: Text command response from {known_imei!r}: {response_text!r}"
-                    )
-                    return {'event': 'command_ack', 'response_text': response_text}, consumed
-
-                elif codec_id == 0x0F:
-                    # Codec 15 — binary command response (device → server)
-                    # Same framing as 0x0D; payload is arbitrary binary → hex.
-                    response_hex = ""
-                    try:
-                        if len(packet_data) >= 7:
-                            resp_len = struct.unpack('>I', packet_data[3:7])[0]
-                            if len(packet_data) >= 7 + resp_len:
-                                response_hex = packet_data[7:7 + resp_len].hex()
-                    except Exception as e:
-                        logger.warning(f"Teltonika: Failed to parse codec 0x0F response: {e}")
-                    logger.info(
-                        f"Teltonika: Binary command response from {known_imei!r}: {response_hex!r}"
-                    )
-                    return {'event': 'command_ack', 'response_text': response_hex}, consumed
-
-                else:
-                    logger.warning(f"Teltonika: unsupported codec 0x{codec_id:02X}")
-                    return None, consumed
-
-            # ---- IMEI login packet --------------------------------------
-            elif len(data) >= 2:
+            # ---- TCP IMEI login packet ----------------------------------
+            if not known_imei and len(data) >= 2:
                 imei_len = struct.unpack('>H', data[0:2])[0]
                 if imei_len == 0:
                     return None, 1 if len(data) >= 4 else 0
-                if len(data) >= imei_len + 2:
+                if 8 <= imei_len <= 20:
+                    if len(data) < imei_len + 2:
+                        return None, 0
                     try:
-                        imei = data[2:2 + imei_len].decode('ascii')
+                        imei = data[2:2 + imei_len].decode('ascii').strip()
+                    except UnicodeDecodeError:
+                        imei = ""
+                    if imei.isdigit() and 8 <= len(imei) <= 20:
                         logger.debug(f"Teltonika login: IMEI={imei}")
                         return {'event': 'login', 'imei': imei, 'response': b'\x01'}, imei_len + 2
-                    except UnicodeDecodeError:
-                        return None, 1
+
+            # Fallback for callers that omit client_info['transport'] on UDP datagrams
+            if transport is None and len(data) >= 10:
+                udp_res, udp_consumed = self._decode_udp(data, client_info, known_imei)
+                if udp_consumed > 0 and udp_res is not None:
+                    return udp_res, udp_consumed
+
+            if len(data) < 2:
                 return None, 0
 
-            return None, 0
+            return None, 1
 
         except Exception as exc:
             logger.error(f"Teltonika decode error: {exc}", exc_info=True)
             return None, 1
+
+    def _decode_udp(
+        self,
+        data: bytes,
+        client_info: Dict[str, Any],
+        known_imei: Optional[str] = None,
+    ) -> Tuple[Optional[Dict[str, Any]], int]:
+        """Decode Teltonika UDP (connectionless) datagrams following Traccar framing."""
+        # Rare UDP packets with 4-byte 0x00000000 preamble
+        if len(data) >= 8 and data.startswith(b'\x00\x00\x00\x00'):
+            data_length = struct.unpack('>I', data[4:8])[0]
+            if data_length <= 0 or data_length > 65535 or len(data) < 8 + data_length:
+                return None, len(data)
+            payload = data[8:8 + data_length]
+            res = self._decode_avl_payload(
+                payload, known_imei, connectionless=True, avl_packet_id=0, send_ack=True
+            )
+            return res, 8 + data_length
+
+        # Standard UDP header:
+        #   [0:2]   Packet length (excluding these 2 bytes)
+        #   [2:4]   Packet ID
+        #   [4]     Packet type (0x00 = ACK required, 0x01 = no ACK)
+        #   [5]     AVL packet ID
+        #   [6:8]   IMEI length (N)
+        #   [8:8+N] IMEI (ASCII digits)
+        #   [8+N:]  AVL payload (codec_id, record_count, records...) — no trailing CRC
+        if len(data) < 10:
+            return None, 0
+
+        udp_packet_len = struct.unpack('>H', data[0:2])[0]
+        packet_type = data[4]
+        avl_packet_id = data[5]
+        imei_len = struct.unpack('>H', data[6:8])[0]
+
+        if not (8 <= imei_len <= 20) or len(data) < 8 + imei_len + 2:
+            return None, len(data)
+
+        try:
+            imei = data[8:8 + imei_len].decode('ascii').strip()
+        except UnicodeDecodeError:
+            return None, len(data)
+
+        if not (imei.isdigit() and 8 <= len(imei) <= 20):
+            return None, len(data)
+
+        total_udp_len = udp_packet_len + 2
+        if total_udp_len < 8 + imei_len + 2 or len(data) < total_udp_len:
+            return None, 0
+
+        avl_payload = data[8 + imei_len:total_udp_len]
+        res = self._decode_avl_payload(
+            avl_payload,
+            imei,
+            connectionless=True,
+            avl_packet_id=avl_packet_id,
+            send_ack=(packet_type == 0),
+        )
+        if res is not None:
+            res.setdefault('imei', imei)
+        return res, total_udp_len
+
+    def _decode_avl_payload(
+        self,
+        packet_data: bytes,
+        known_imei: Optional[str],
+        connectionless: bool = False,
+        avl_packet_id: int = 0,
+        send_ack: bool = True,
+    ) -> Optional[Dict[str, Any]]:
+        """Decode AVL payload (shared between TCP and UDP)."""
+        if len(packet_data) < 2:
+            return None
+
+        codec_id = packet_data[0]
+        record_count = packet_data[1]
+
+        if codec_id in (0x08, 0x8E, 0x10, 0x1A):
+            extended = codec_id in (0x8E, 0x1A)
+            event_id_width = 2 if codec_id in (0x10, 0x1A) else 0
+            positions = self._decode_all_records(
+                packet_data[2:], known_imei, extended, event_id_width=event_id_width
+            )
+
+            result: Dict[str, Any] = {}
+            if positions:
+                result['position'] = positions[0]
+                result['extra_positions'] = positions[1:]
+
+            if send_ack:
+                if connectionless:
+                    # Traccar UDP ACK: length=5, packet_id=0, type=0x01, avl_packet_id, count
+                    result['response'] = struct.pack('>HHBBB', 5, 0, 0x01, avl_packet_id, record_count)
+                else:
+                    result['response'] = struct.pack('>I', record_count)
+
+            return result or None
+
+        elif codec_id in (0x0C, 0x0D):
+            # Codec 12 (0x0C) & Codec 13 (0x0D) — text command response (device → server)
+            response_text = ""
+            try:
+                if len(packet_data) >= 7:
+                    resp_len = struct.unpack('>I', packet_data[3:7])[0]
+                    if len(packet_data) >= 7 + resp_len:
+                        response_text = packet_data[7:7 + resp_len].decode(
+                            'ascii', errors='replace'
+                        ).strip()
+            except Exception as e:
+                logger.warning(f"Teltonika: Failed to parse codec 0x{codec_id:02X} response: {e}")
+            logger.info(
+                f"Teltonika: Text command response from {known_imei!r}: {response_text!r}"
+            )
+            return {'event': 'command_ack', 'response_text': response_text}
+
+        elif codec_id == 0x0F:
+            # Codec 15 — binary command response (device → server)
+            response_hex = ""
+            try:
+                if len(packet_data) >= 7:
+                    resp_len = struct.unpack('>I', packet_data[3:7])[0]
+                    if len(packet_data) >= 7 + resp_len:
+                        response_hex = packet_data[7:7 + resp_len].hex()
+            except Exception as e:
+                logger.warning(f"Teltonika: Failed to parse codec 0x0F response: {e}")
+            logger.info(
+                f"Teltonika: Binary command response from {known_imei!r}: {response_hex!r}"
+            )
+            return {'event': 'command_ack', 'response_text': response_hex}
+
+        else:
+            logger.warning(f"Teltonika: unsupported codec 0x{codec_id:02X}")
+            return None
 
     async def encode_command(self, command_type: str, params: Dict[str, Any]) -> bytes:
         if not params:
