@@ -408,6 +408,7 @@ class DatabaseService:
                 account_label VARCHAR(200),
                 credentials JSON DEFAULT '{}',
                 phone_number VARCHAR(50) NOT NULL UNIQUE,
+                iccid VARCHAR(32),
                 plan_name VARCHAR(100),
                 balance FLOAT,
                 remaining_data_mb FLOAT,
@@ -417,6 +418,7 @@ class DatabaseService:
             )""",
             "CREATE UNIQUE INDEX IF NOT EXISTS ix_sim_cards_phone_number ON sim_cards (phone_number)",
             "ALTER TABLE sim_cards ADD COLUMN remaining_data_mb FLOAT",
+            "ALTER TABLE sim_cards ADD COLUMN iccid VARCHAR(32)",
             "CREATE INDEX IF NOT EXISTS ix_position_records_device_id_device_time ON position_records (device_id, device_time)",
             "CREATE INDEX IF NOT EXISTS ix_trips_device_id_start_time ON trips (device_id, start_time)",
             "CREATE INDEX IF NOT EXISTS ix_alert_history_device_id_created_at ON alert_history (device_id, created_at)",
@@ -446,6 +448,7 @@ class DatabaseService:
                 "ALTER TABLE scheduled_reports ADD COLUMN IF NOT EXISTS trigger_options JSON DEFAULT '{}'",
                 "ALTER TABLE scheduled_reports ADD COLUMN IF NOT EXISTS last_triggered_at TIMESTAMP",
                 "ALTER TABLE sim_cards ADD COLUMN IF NOT EXISTS remaining_data_mb FLOAT",
+                "ALTER TABLE sim_cards ADD COLUMN IF NOT EXISTS iccid VARCHAR(32)",
             ])
             migrations.append("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_activity TIMESTAMP")
             migrations.append("ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number VARCHAR(50)")
@@ -540,7 +543,7 @@ class DatabaseService:
                 async with self.engine.begin() as conn:
                     res = await conn.execute(text("PRAGMA table_info(sim_cards)"))
                     cols = {row[1]: row for row in res.fetchall()}
-                    if "provider_id" in cols and (cols["provider_id"][3] == 1 or "iccid" in cols):
+                    if "provider_id" in cols and cols["provider_id"][3] == 1:
                         await conn.execute(text("""
                             CREATE TABLE sim_cards_dg_tmp (
                                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -550,6 +553,7 @@ class DatabaseService:
                                 account_label VARCHAR(200),
                                 credentials JSON DEFAULT '{}',
                                 phone_number VARCHAR(50) NOT NULL UNIQUE,
+                                iccid VARCHAR(32),
                                 plan_name VARCHAR(100),
                                 balance FLOAT,
                                 remaining_data_mb FLOAT,
@@ -560,9 +564,10 @@ class DatabaseService:
                         """))
                         has_rem = "remaining_data_mb" in cols
                         rem_col_select = "remaining_data_mb" if has_rem else "NULL"
+                        iccid_col_select = "iccid" if "iccid" in cols else "NULL"
                         await conn.execute(text(f"""
-                            INSERT INTO sim_cards_dg_tmp (id, company_id, device_id, provider_id, account_label, credentials, phone_number, plan_name, balance, remaining_data_mb, currency, expiry_date, created_at)
-                            SELECT id, company_id, device_id, provider_id, account_label, credentials, phone_number, plan_name, balance, {rem_col_select}, currency, expiry_date, created_at FROM sim_cards
+                            INSERT INTO sim_cards_dg_tmp (id, company_id, device_id, provider_id, account_label, credentials, phone_number, iccid, plan_name, balance, remaining_data_mb, currency, expiry_date, created_at)
+                            SELECT id, company_id, device_id, provider_id, account_label, credentials, phone_number, {iccid_col_select}, plan_name, balance, {rem_col_select}, currency, expiry_date, created_at FROM sim_cards
                         """))
                         await conn.execute(text("DROP TABLE sim_cards"))
                         await conn.execute(text("ALTER TABLE sim_cards_dg_tmp RENAME TO sim_cards"))

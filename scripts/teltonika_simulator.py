@@ -132,7 +132,8 @@ class TeltonikaSimulator:
             (241, 20201),                             # gsm_operator
         ]
         io_8b = [
-            (11, 8930010000000001234),                # iccid1
+            (11, 8930010000),                         # iccid1
+            (14, 123456789),                          # iccid2
         ]
         nx    = [(385, beacon_payload)] if beacon_payload else []
 

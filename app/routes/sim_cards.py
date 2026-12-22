@@ -62,6 +62,7 @@ def _sim_to_response(sim: SimCard) -> dict:
         "provider_id": sim.provider_id,
         "account_label": sim.account_label,
         "phone_number": sim.phone_number,
+        "iccid": sim.iccid,
         "plan_name": sim.plan_name,
         "balance": sim.balance,
         "remaining_data_mb": sim.remaining_data_mb,
@@ -111,6 +112,7 @@ async def fetch_remote_sims(
         return [
             {
                 "phone_number": s.phone_number,
+                "iccid": s.iccid,
                 "plan_name": s.plan_name,
                 "balance": s.balance,
                 "remaining_data_mb": s.remaining_data_mb,
@@ -180,6 +182,7 @@ async def create_sim_card(
             account_label=account_label,
             credentials=data.credentials or {},
             phone_number=clean_phone,
+            iccid=data.iccid.strip() if data.iccid and data.iccid.strip() else None,
             plan_name=data.plan_name,
             balance=data.balance,
             remaining_data_mb=data.remaining_data_mb,
@@ -244,6 +247,8 @@ async def update_sim_card(
                 if existing_phone.scalar_one_or_none():
                     raise HTTPException(status_code=400, detail="A SIM card with this phone number already exists")
             sim.phone_number = clean_phone
+        if "iccid" in data.model_fields_set:
+            sim.iccid = data.iccid.strip() if data.iccid and data.iccid.strip() else None
         if "plan_name" in data.model_fields_set:
             sim.plan_name = data.plan_name
         if "balance" in data.model_fields_set:

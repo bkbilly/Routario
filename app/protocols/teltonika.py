@@ -709,6 +709,14 @@ class TeltonikaDecoder(BaseProtocolDecoder):
         parse_io_group(4, lambda b: struct.unpack('>I', b)[0])
         parse_io_group(8, lambda b: struct.unpack('>Q', b)[0])
 
+        # Combine Teltonika split ICCID1 (IO 11) + ICCID2 (IO 14) into a single iccid string
+        if 'iccid1' in sensors and 'iccid2' in sensors:
+            part1 = str(sensors.pop('iccid1'))
+            part2 = str(sensors.pop('iccid2'))
+            if len(part1) == 10 and len(part2) < 9:
+                part2 = part2.zfill(9)
+            sensors['iccid'] = f"{part1}{part2}"
+
         # NX group: variable-length elements — Codec 8E / 26 only
         if extended:
             nx_count = read_count()

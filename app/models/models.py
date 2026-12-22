@@ -226,6 +226,7 @@ class SimCard(Base):
     account_label: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     credentials:   Mapped[dict]          = mapped_column(JsonType, nullable=False, default={})
     phone_number:  Mapped[str]           = mapped_column(String(50), nullable=False, unique=True, index=True)
+    iccid:         Mapped[Optional[str]] = mapped_column(String(32), nullable=True, index=True)
     plan_name:     Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     balance:       Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     remaining_data_mb: Mapped[Optional[float]] = mapped_column(Float, nullable=True)

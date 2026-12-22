@@ -149,6 +149,7 @@ function _renderSimTable() {
     const query = (document.getElementById('simCardSearch')?.value ?? '').toLowerCase().trim();
     const list = [..._simCards.filter(s =>
         (s.phone_number || '').toLowerCase().includes(query) ||
+        (s.iccid || '').toLowerCase().includes(query) ||
         (s.account_label || '').toLowerCase().includes(query) ||
         (s.provider_id || '').toLowerCase().includes(query) ||
         (s.device_name || '').toLowerCase().includes(query)
@@ -157,6 +158,7 @@ function _renderSimTable() {
         switch (_simSortCol) {
             case 'account_label':     av = a.account_label || ''; bv = b.account_label || ''; break;
             case 'provider':          av = a.provider_id || ''; bv = b.provider_id || ''; break;
+            case 'iccid':             av = a.iccid || ''; bv = b.iccid || ''; break;
             case 'expiry_date':       av = a.expiry_date || ''; bv = b.expiry_date || ''; break;
             case 'company':           av = _simCompanies.find(c => c.id === a.company_id)?.name || ''; bv = _simCompanies.find(c => c.id === b.company_id)?.name || ''; break;
             case 'device':            av = a.device_name || ''; bv = b.device_name || ''; break;
@@ -168,7 +170,7 @@ function _renderSimTable() {
     const countEl = document.getElementById('simCardCount');
     if (countEl) countEl.textContent = `${list.length} SIM card${list.length !== 1 ? 's' : ''}`;
 
-    const colSpan = _simIsAdmin ? 7 : 6;
+    const colSpan = _simIsAdmin ? 8 : 7;
     const tbody = document.getElementById('simCardsTableBody');
     if (!tbody) return;
 
@@ -190,6 +192,7 @@ function _renderSimTable() {
             <td style="font-weight:600;color:var(--text-primary);">${RoutarioUI.escapeHtml(s.account_label || s.phone_number || '—')}</td>
             <td>${_renderProviderBadge(s.provider_id)}</td>
             <td style="font-family:var(--font-mono);font-size:0.88rem;font-weight:600;">${RoutarioUI.escapeHtml(s.phone_number)}</td>
+            <td style="font-family:var(--font-mono);font-size:0.82rem;color:var(--text-secondary);">${s.iccid ? RoutarioUI.escapeHtml(s.iccid) : '<span style="color:var(--text-muted);">—</span>'}</td>
             <td>${expHtml}</td>
             ${_simIsAdmin ? `<td>${RoutarioUI.companyChip(compName)}</td>` : ''}
             <td>${RoutarioUI.deviceChip(dev)}</td>
@@ -289,6 +292,7 @@ function openAddSimCardModal() {
 
     document.getElementById('simAccountLabel').value = '';
     document.getElementById('simPhoneNumber').value = '';
+    document.getElementById('simIccid').value = '';
     document.getElementById('simPlanName').value = '';
     document.getElementById('simBalance').value = '';
     document.getElementById('simRemainingDataMb').value = '';
@@ -332,6 +336,7 @@ function openEditSimCardModal(simId) {
 
     document.getElementById('simAccountLabel').value = s.account_label || '';
     document.getElementById('simPhoneNumber').value = s.phone_number || '';
+    document.getElementById('simIccid').value = s.iccid || '';
     document.getElementById('simPlanName').value = s.plan_name || '';
     document.getElementById('simBalance').value = s.balance != null ? s.balance : '';
     document.getElementById('simRemainingDataMb').value = s.remaining_data_mb != null ? s.remaining_data_mb : '';
@@ -555,6 +560,7 @@ async function fetchRemoteSims() {
             const chosen = remoteSims[parseInt(sel.value)];
             if (chosen) {
                 document.getElementById('simPhoneNumber').value = chosen.phone_number || '';
+                document.getElementById('simIccid').value = chosen.iccid || '';
                 if (chosen.plan_name) document.getElementById('simPlanName').value = chosen.plan_name;
                 if (chosen.balance != null) document.getElementById('simBalance').value = chosen.balance;
                 if (chosen.remaining_data_mb != null) document.getElementById('simRemainingDataMb').value = chosen.remaining_data_mb;
@@ -600,6 +606,7 @@ async function saveSimCard(event) {
         account_label: accountLabel,
         credentials: credentials,
         phone_number: phoneNumber,
+        iccid: document.getElementById('simIccid')?.value.trim() || null,
         plan_name: document.getElementById('simPlanName')?.value.trim() || null,
         balance: balance,
         remaining_data_mb: remaining_data_mb,

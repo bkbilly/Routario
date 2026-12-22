@@ -817,6 +817,7 @@ class SimCardCreate(BaseModel):
     account_label: Optional[str] = None
     credentials: Optional[Dict[str, Any]] = None
     phone_number: str
+    iccid: Optional[str] = None
     plan_name: Optional[str] = None
     balance: Optional[float] = None
     remaining_data_mb: Optional[float] = None
@@ -831,6 +832,7 @@ class SimCardUpdate(BaseModel):
     account_label: Optional[str] = None
     credentials: Optional[Dict[str, Any]] = None
     phone_number: Optional[str] = None
+    iccid: Optional[str] = None
     plan_name: Optional[str] = None
     balance: Optional[float] = None
     remaining_data_mb: Optional[float] = None
@@ -850,6 +852,7 @@ class SimCardResponse(BaseModel):
     provider_id: Optional[str] = None
     account_label: Optional[str] = None
     phone_number: str
+    iccid: Optional[str] = None
     plan_name: Optional[str] = None
     balance: Optional[float] = None
     remaining_data_mb: Optional[float] = None

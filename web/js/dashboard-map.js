@@ -395,7 +395,7 @@ function _buildGroupedSensorRows(sensors, deviceId, canViewHist, _tr) {
         'gsm_mcc', 'gsm.mcc', 'mcc',
         'gsm_mnc', 'gsm.mnc', 'mnc',
         'gsm_area_code', 'cell_id_gsm', 'cell_id_4g',
-        'iccid1', 'iccid2',
+        'iccid', 'iccid1', 'iccid2',
     ]);
 
     const makeToken = (item, text, lbl, titleText = null) => {
@@ -432,10 +432,11 @@ function _buildGroupedSensorRows(sensors, deviceId, canViewHist, _tr) {
     const mnc = pick('gsm_mnc', 'gsm.mnc', 'mnc');
     const lac = pick('gsm_area_code');
     const cid = pick('cell_id_4g', 'cell_id_gsm');
+    const iccid = pick('iccid');
     const iccid1 = pick('iccid1');
     const iccid2 = pick('iccid2');
 
-    if (netType || op || mcc || mnc || lac || cid || iccid1 || iccid2) {
+    if (netType || op || mcc || mnc || lac || cid || iccid || iccid1 || iccid2) {
         const cellParts = [];
         if (netType) cellParts.push(makeToken(netType, _esc(String(netType.val)), 'Network Type'));
         const mccMncParts = [
@@ -454,13 +455,15 @@ function _buildGroupedSensorRows(sensors, deviceId, canViewHist, _tr) {
         if (cid) cellParts.push(makeToken(cid, `CID ${_esc(String(cid.val))}`, 'Cell ID'));
 
         const simParts = [];
-        if (iccid1) {
-            const s = String(iccid1.val);
-            simParts.push(makeToken(iccid1, `SIM1 ${_esc(s)}`, 'ICCID 1'));
-        }
-        if (iccid2) {
-            const s = String(iccid2.val);
-            simParts.push(makeToken(iccid2, `SIM2 ${_esc(s)}`, 'ICCID 2'));
+        if (iccid) {
+            simParts.push(makeToken(iccid, `ICCID ${_esc(String(iccid.val))}`, 'ICCID'));
+        } else {
+            if (iccid1) {
+                simParts.push(makeToken(iccid1, `SIM1 ${_esc(String(iccid1.val))}`, 'ICCID 1'));
+            }
+            if (iccid2) {
+                simParts.push(makeToken(iccid2, `SIM2 ${_esc(String(iccid2.val))}`, 'ICCID 2'));
+            }
         }
 
         const line1 = cellParts.join(' · ');
