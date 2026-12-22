@@ -462,13 +462,40 @@ async function selectDevice(deviceId, { zoom = true } = {}) {
             const hasActiveRoute = assignedRoute && typeof DASHBOARD_ACTIVE_ROUTE_STATUSES !== 'undefined'
                 && DASHBOARD_ACTIVE_ROUTE_STATUSES.has(String(assignedRoute.status || '').toLowerCase());
             if (hasActiveRoute && typeof fitDashboardRouteWithVehicle === 'function') {
-                const openPopup = () => marker.openPopup();
-                map.once('moveend', openPopup);
+                const openWhenReady = () => {
+                    if (markers[deviceId] !== marker) return;
+                    if (clusterGroup && typeof clusterGroup.getVisibleParent === 'function') {
+                        const visibleParent = clusterGroup.getVisibleParent(marker);
+                        if (visibleParent && visibleParent !== marker && typeof clusterGroup.zoomToShowLayer === 'function') {
+                            clusterGroup.zoomToShowLayer(marker, () => {
+                                if (markers[deviceId] === marker) marker.openPopup();
+                            });
+                            return;
+                        }
+                    }
+                    marker.openPopup();
+                };
+                const prevCenter = map.getCenter();
+                const prevZoom = map.getZoom();
+                let moveHandled = false;
+                const onMoveEnd = () => {
+                    moveHandled = true;
+                    if (clusterGroup && clusterGroup._inZoomAnimation > 0 && typeof clusterGroup.once === 'function') {
+                        clusterGroup.once('animationend', openWhenReady);
+                    } else {
+                        openWhenReady();
+                    }
+                };
+                map.once('moveend', onMoveEnd);
                 const fitted = fitDashboardRouteWithVehicle(assignedRoute, marker.getLatLng());
                 if (fitted) {
+                    if (!moveHandled && prevZoom === map.getZoom() && prevCenter.equals(map.getCenter(), 1e-6)) {
+                        map.off('moveend', onMoveEnd);
+                        openWhenReady();
+                    }
                     return;
                 }
-                map.off('moveend', openPopup);
+                map.off('moveend', onMoveEnd);
             }
             const targetZoom = 15;
             const currentZoom = map.getZoom();

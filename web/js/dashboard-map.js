@@ -358,19 +358,101 @@ window.followVehicle = followVehicle;
 window.stopFollowingVehicle = stopFollowingVehicle;
 window.updateFollowPill = updateFollowPill;
 
+function _isPercentageSensor(key, numVal) {
+    if (numVal === null || numVal < 0 || numVal > 100) return false;
+    const k = String(key || '').toLowerCase();
+    if (/(pct|percent|percentage|\bsoc\b|_soc$|^soc_)/i.test(k)) return true;
+    if (/(volt|current|amp|watt|power|temp|used|rate|flow|consum|press|capacit|cycle|mah|kwh|wh|mv|ma|signal|rssi|csq|gsm|alarm|low_|charging|health|count|time|duration|age|distance|odo|speed|freq|hz|ohm|resist)/i.test(k)) {
+        return false;
+    }
+    return /(batt|fuel|level)/i.test(k);
+}
+
+function _getSensorUnit(key, isPct, numVal, display) {
+    const raw = String(display || '');
+    if (isPct) return raw.includes('%') ? '' : '%';
+    if (numVal === null || /[a-z]/i.test(raw)) return '';
+    const k = String(key || '').toLowerCase();
+    if (k.includes('volt') || k.includes('ext_v')) return ' V';
+    if (k.includes('current')) return ' A';
+    return '';
+}
+
+function _formatPopupSensorValueHtml(key, v, boolCls, unitSuffix) {
+    let parsed = v;
+    if (typeof v === 'string') {
+        const trimmed = v.trim();
+        if ((trimmed.startsWith('[') && trimmed.endsWith(']')) || (trimmed.startsWith('{') && trimmed.endsWith('}'))) {
+            try {
+                parsed = JSON.parse(trimmed);
+            } catch (_) {
+                parsed = v;
+            }
+        }
+    }
+
+    if (String(key || '').toLowerCase().includes('beacon') && Array.isArray(parsed)) {
+        if (parsed.length === 0) return '<span class="vp-sensor-val">—</span>';
+        const items = parsed.map(b => {
+            if (b && typeof b === 'object') {
+                const idPart = b.id ?? b.uuid ?? JSON.stringify(b);
+                const rssiPart = b.rssi !== undefined ? ` <span class="vp-sensor-beacon-rssi">(${_esc(b.rssi)} dBm)</span>` : '';
+                return `<span class="vp-sensor-beacon-item">${_esc(idPart)}${rssiPart}</span>`;
+            }
+            return `<span class="vp-sensor-beacon-item">${_esc(String(b))}</span>`;
+        }).join('');
+        return `<span class="vp-sensor-val vp-sensor-beacons">${items}</span>`;
+    }
+
+    if (Array.isArray(parsed)) {
+        if (parsed.length === 0) return '<span class="vp-sensor-val">—</span>';
+        const allPrimitives = parsed.every(item => item === null || (typeof item !== 'object'));
+        if (allPrimitives) {
+            return `<span class="vp-sensor-val">${_esc(parsed.join(', '))}</span>`;
+        }
+        return `<span class="vp-sensor-val vp-sensor-json">${_esc(JSON.stringify(parsed))}</span>`;
+    }
+
+    if (parsed !== null && typeof parsed === 'object') {
+        const entries = Object.entries(parsed);
+        if (entries.length === 0) return '<span class="vp-sensor-val">—</span>';
+        const allPrimitives = entries.every(([, val]) => val === null || typeof val !== 'object');
+        if (allPrimitives) {
+            const lines = entries.map(([ek, ev]) => `${_esc(ek)}: ${_esc(String(ev))}`).join('<br>');
+            return `<span class="vp-sensor-val">${lines}</span>`;
+        }
+        return `<span class="vp-sensor-val vp-sensor-json">${_esc(JSON.stringify(parsed))}</span>`;
+    }
+
+    return `<span class="vp-sensor-val${boolCls}">${_esc(String(v))}${unitSuffix}</span>`;
+}
+
 function _getSensorIcon(key) {
     const k = String(key || '').toLowerCase();
+    if (k.includes('failure') || k.includes('alarm') || k.includes('towing') || k.includes('unauthorized') || k.includes('vibration') || k.includes('tamper') || k.includes('jamming') || k === 'sos') return 'mdi-alert-outline';
+    if (k.includes('volt') || k.includes('ext_v') || k === 'power') return 'mdi-car-battery';
+    if (k.includes('current')) return 'mdi-current-dc';
     if (k.includes('batt') || k === 'soc') return 'mdi-battery-charging';
     if (k.includes('fuel')) return 'mdi-gas-station';
-    if (k.includes('volt') || k === 'power' || k.includes('ext_v')) return 'mdi-car-battery';
+    if (k.includes('coolant')) return 'mdi-coolant-temperature';
     if (k.includes('temp')) return 'mdi-thermometer';
     if (k.includes('rpm')) return 'mdi-gauge';
-    if (k.includes('signal') || k.includes('gsm') || k.includes('rssi') || k.includes('csq')) return 'mdi-signal';
+    if (k.includes('speed')) return 'mdi-speedometer';
+    if (k.includes('odometer') || k.includes('mileage')) return 'mdi-counter';
+    if (k.includes('accuracy') || k.includes('hdop') || k.includes('pdop')) return 'mdi-crosshairs-gps';
+    if (k.includes('gnss') || k.includes('gps')) return 'mdi-satellite-variant';
+    if (k.includes('address')) return 'mdi-map-marker-outline';
+    if (k.includes('ignition') || k.includes('engine')) return 'mdi-engine';
+    if (k.includes('signal') || k.includes('rssi') || k.includes('csq')) return 'mdi-signal';
+    if (k.includes('iccid') || k.includes('mcc') || k.includes('mnc') || k.includes('operator') || k.includes('gsm')) return 'mdi-sim';
     if (k.includes('door')) return 'mdi-car-door';
     if (k.includes('lock')) return 'mdi-lock-outline';
     if (k.includes('motion') || k.includes('move')) return 'mdi-run-fast';
     if (k.includes('charge')) return 'mdi-ev-station';
-    if (k.includes('coolant')) return 'mdi-coolant-temperature';
+    if (k.includes('eco')) return 'mdi-leaf';
+    if (k.includes('sleep')) return 'mdi-power-sleep';
+    if (k.includes('beacon')) return 'mdi-bluetooth';
+    if (/\b(din|dout)\b/.test(k.replace(/[_.]/g, ' '))) return 'mdi-electric-switch';
     return 'mdi-chip';
 }
 
@@ -452,7 +534,6 @@ function updateDeviceMarker(deviceId, state) {
     const HIDDEN_SENSOR_KEYS = new Set([
         'last_gps_time',
         'last_known_satellites',
-        'accuracy',
     ]);
 
     const sensors = Object.fromEntries(
@@ -491,22 +572,35 @@ function updateDeviceMarker(deviceId, state) {
         .filter(([k, v]) => !skipKeys.has(k) && v !== null && v !== undefined)
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([k, v]) => {
-            const label = k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            const label = k.replace(/[_.]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
             const iconCls = _getSensorIcon(k);
             let display = Array.isArray(v) || (v !== null && typeof v === 'object')
                 ? JSON.stringify(v)
                 : String(v);
-            const numVal = typeof v === 'number' ? v : (typeof v === 'string' && /^\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null);
-            const isPct = numVal !== null && numVal >= 0 && numVal <= 100 && /(batt|fuel|soc|level|pct|percent)/i.test(k);
-            const barColor = numVal !== null && numVal <= 20 ? '#ef4444' : numVal !== null && numVal <= 45 ? '#f59e0b' : '#10b981';
+            const boolVal = typeof v === 'boolean'
+                ? v
+                : (typeof v === 'string' && /^(true|false)$/i.test(v.trim()) ? v.trim().toLowerCase() === 'true' : null);
+            const isAlertBool = /(failure|alarm|towing_on|unauthorized_.*_on|vibration_on|\bsos\b|tamper|jamming|crash|low_battery)/i.test(k);
+            const boolCls = boolVal === null
+                ? ''
+                : (boolVal !== isAlertBool ? ' vp-sensor-val-true' : ' vp-sensor-val-false');
+            const numVal = typeof v === 'number' ? v : (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null);
+            const isPct = _isPercentageSensor(k, numVal);
+            const unitSuffix = _getSensorUnit(k, isPct, numVal, display);
+            const barColor = numVal !== null && numVal <= 20
+                ? 'var(--accent-danger, #ef4444)'
+                : numVal !== null && numVal <= 45
+                    ? 'var(--accent-warning, #f59e0b)'
+                    : 'var(--accent-success, #10b981)';
             const barHtml = isPct
                 ? `<div class="vp-sensor-bar-wrap"><div class="vp-sensor-bar" style="width:${Math.round(numVal)}%;background:${barColor};"></div></div>`
                 : '';
+            const valueHtml = _formatPopupSensorValueHtml(k, v, boolCls, unitSuffix);
             const clickAttr = canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, '${_esc(k)}', '${_esc(label)}')" role="button" title="${_esc(_tr('dashboard.popup.viewSensorHistory', { label }, `Click to view ${label} history`))}"` : '';
             return `<div class="vp-sensor-row ${canViewHist ? 'vp-sensor-row-clickable' : ''}" ${clickAttr}>
                         <span class="vp-sensor-key"><i class="mdi ${iconCls}"></i> ${label}</span>
                         <span class="vp-sensor-val-wrap">
-                            <span class="vp-sensor-val">${_esc(display)}${isPct && !String(display).includes('%') ? '%' : ''}</span>
+                            ${valueHtml}
                             ${barHtml}
                         </span>
                     </div>`;

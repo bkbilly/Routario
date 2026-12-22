@@ -3663,19 +3663,26 @@ body.light-theme .leaflet-bar a:hover {
     border-radius: 4px;
 }
 
+.vp-sensor-row:last-child {
+    border-bottom: none;
+}
+
 .vp-sensor-key {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
     color: var(--text-muted);
     font-size: 0.74rem;
-    flex-shrink: 0;
+    min-width: 64px;
+    flex: 1 1 auto;
+    line-height: 1.25;
 }
 
 .vp-sensor-key .mdi {
     font-size: 0.88rem;
     color: var(--accent-primary);
     opacity: 0.85;
+    flex-shrink: 0;
 }
 
 .vp-sensor-val-wrap {
@@ -3693,6 +3700,37 @@ body.light-theme .leaflet-bar a:hover {
     color: var(--text-primary);
     word-break: break-all;
     text-align: right;
+}
+
+.vp-sensor-val-true {
+    color: var(--accent-success, #10b981);
+}
+
+.vp-sensor-val-false {
+    color: var(--accent-danger, #ef4444);
+}
+
+.vp-sensor-beacons {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.12rem;
+}
+
+.vp-sensor-beacon-item {
+    display: block;
+    line-height: 1.25;
+}
+
+.vp-sensor-beacon-rssi {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.vp-sensor-json {
+    font-size: 0.66rem;
+    font-weight: 500;
+    line-height: 1.25;
 }
 
 .vp-sensor-bar-wrap {
@@ -3848,7 +3886,7 @@ body.sidebar-compact .vp-actions,
 }
 
 .vp-sensor-row-clickable:hover {
-    background: rgba(99, 102, 241, 0.12) !important;
+    background: var(--bg-hover) !important;
 }
 
 .vp-clickable {

@@ -137,30 +137,30 @@ class TeltonikaDecoder(BaseProtocolDecoder):
         {'id': 14, 'name': 'iccid2'},
         {'id': 15, 'name': 'eco_score', 'multiplier': 0.01},
         {'id': 16, 'name': 'odometer', 'multiplier': 0.001},  # m -> km
-        {'id': 17, 'name': 'axis_x'},
-        {'id': 18, 'name': 'axis_y'},
-        {'id': 19, 'name': 'axis_z'},
+        {'id': 17, 'name': 'axis_x', 'signed': True},
+        {'id': 18, 'name': 'axis_y', 'signed': True},
+        {'id': 19, 'name': 'axis_z', 'signed': True},
         {'id': 20, 'name': 'ble_battery2'},
         {'id': 21, 'name': 'gsm_signal'},
         {'id': 22, 'name': 'ble_battery3'},
         {'id': 23, 'name': 'ble_battery4'},
         {'id': 24, 'name': 'speed'},
-        {'id': 25, 'name': 'ble_temp1', 'multiplier': 0.01},
-        {'id': 26, 'name': 'ble_temp2', 'multiplier': 0.01},
-        {'id': 27, 'name': 'ble_temp3', 'multiplier': 0.01},
-        {'id': 28, 'name': 'ble_temp4', 'multiplier': 0.01},
+        {'id': 25, 'name': 'ble_temp1', 'multiplier': 0.01, 'signed': True},
+        {'id': 26, 'name': 'ble_temp2', 'multiplier': 0.01, 'signed': True},
+        {'id': 27, 'name': 'ble_temp3', 'multiplier': 0.01, 'signed': True},
+        {'id': 28, 'name': 'ble_temp4', 'multiplier': 0.01, 'signed': True},
         {'id': 29, 'name': 'ble_battery1'},
         {'id': 31, 'name': 'obd_engine_load'},
         {'id': 32, 'name': 'obd_coolant_temp'},
         {'id': 36, 'name': 'obd_rpm'},
         {'id': 66, 'name': 'external_voltage', 'multiplier': 0.001},
         {'id': 67, 'name': 'battery_voltage', 'multiplier': 0.001},
-        {'id': 68, 'name': 'battery_current', 'multiplier': 0.001},
+        {'id': 68, 'name': 'battery_current', 'multiplier': 0.001, 'signed': True},
         {'id': 69, 'name': 'gnss_status'},
-        {'id': 72, 'name': 'dallas_temp1', 'multiplier': 0.1},
-        {'id': 73, 'name': 'dallas_temp2', 'multiplier': 0.1},
-        {'id': 74, 'name': 'dallas_temp3', 'multiplier': 0.1},
-        {'id': 75, 'name': 'dallas_temp4', 'multiplier': 0.1},
+        {'id': 72, 'name': 'dallas_temp1', 'multiplier': 0.1, 'signed': True},
+        {'id': 73, 'name': 'dallas_temp2', 'multiplier': 0.1, 'signed': True},
+        {'id': 74, 'name': 'dallas_temp3', 'multiplier': 0.1, 'signed': True},
+        {'id': 75, 'name': 'dallas_temp4', 'multiplier': 0.1, 'signed': True},
         {'id': 80, 'name': 'data_mode'},
         {'id': 81, 'name': 'obd_speed'},
         {'id': 82, 'name': 'obd_throttle'},
@@ -174,7 +174,7 @@ class TeltonikaDecoder(BaseProtocolDecoder):
         {'id': 106, 'name': 'ble_humidity3', 'multiplier': 0.1},
         {'id': 108, 'name': 'ble_humidity4', 'multiplier': 0.1},
         {'id': 113, 'name': 'battery_level_percent'},
-        {'id': 115, 'name': 'engine_temp', 'multiplier': 0.1},
+        {'id': 115, 'name': 'engine_temp', 'multiplier': 0.1, 'signed': True},
         {'id': 175, 'name': 'auto_geofence'},
         {'id': 179, 'name': 'dout1'},
         {'id': 180, 'name': 'dout2'},
@@ -202,12 +202,13 @@ class TeltonikaDecoder(BaseProtocolDecoder):
         {'id': 257, 'name': 'crash_trace_data'},
         {'id': 385, 'name': 'beacon_ids'},
         {'id': 636, 'name': 'cell_id_4g'},
-        {'id': 13201, 'name': 'pcb_temp', 'multiplier': 0.1},
+        {'id': 13201, 'name': 'pcb_temp', 'multiplier': 0.1, 'signed': True},
     ]
 
     # Pre-calculated lookups for O(1) access during decode
     _io_name_map: Dict[int, str] = {}
     _io_mult_map: Dict[int, float] = {}
+    _io_signed_set: set = set()
 
     def __init__(self):
         super().__init__()
@@ -223,6 +224,8 @@ class TeltonikaDecoder(BaseProtocolDecoder):
             cls._io_name_map[io_id] = item['name']
             if 'multiplier' in item:
                 cls._io_mult_map[io_id] = item['multiplier']
+            if item.get('signed'):
+                cls._io_signed_set.add(io_id)
 
     # ================================================================== #
     #  Public interface                                                    #
@@ -678,7 +681,7 @@ class TeltonikaDecoder(BaseProtocolDecoder):
                     break
                 io_id     = read_id()
                 val_bytes = data[offset:offset + byte_width]
-                raw       = unpack_fn(val_bytes)
+                raw       = int.from_bytes(val_bytes, 'big', signed=True) if io_id in self._io_signed_set else unpack_fn(val_bytes)
                 offset   += byte_width
 
                 # IO 239 = ignition (special top-level field)
