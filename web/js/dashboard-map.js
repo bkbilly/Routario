@@ -994,10 +994,15 @@ function updateAllAccuracyCirclesVisibility() {
 
     for (const [deviceIdStr, circle] of Object.entries(accuracyCircles)) {
         if (!circle) continue;
-        const devId = Number(deviceIdStr) || deviceIdStr;
-        const marker = markers[devId];
-        const isClustered = _isDeviceClustered(devId);
-        const shouldBeVisible = !isHistoryActive && !isClustered && marker && clusterGroup && clusterGroup.hasLayer(marker);
+        let shouldBeVisible = false;
+        if (deviceIdStr.startsWith('history_')) {
+            shouldBeVisible = isHistoryActive && Boolean(markers[deviceIdStr] && map.hasLayer(markers[deviceIdStr]));
+        } else {
+            const devId = Number(deviceIdStr) || deviceIdStr;
+            const marker = markers[devId];
+            const isClustered = _isDeviceClustered(devId);
+            shouldBeVisible = !isHistoryActive && !isClustered && marker && clusterGroup && clusterGroup.hasLayer(marker);
+        }
 
         if (shouldBeVisible) {
             if (!map.hasLayer(circle)) {

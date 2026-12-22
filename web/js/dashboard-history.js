@@ -756,6 +756,12 @@ function _clearMultiHistoryLayers() {
             delete markers[key];
         }
     });
+    Object.keys(accuracyCircles).forEach(key => {
+        if (key.startsWith('history_multi_')) {
+            try { map.removeLayer(accuracyCircles[key]); } catch (e) {}
+            delete accuracyCircles[key];
+        }
+    });
     historyMultiDevices = [];
     historyMultiTracks = {};
     historyMultiTimeline = [];
@@ -1722,6 +1728,24 @@ function _updateHistoryTripLabel(isoTime) {
     });
 }
 
+function _upsertHistoryAccuracyCircle(circleKey, pos, accuracyM) {
+    if (accuracyM != null && accuracyM > 0) {
+        if (accuracyCircles[circleKey]) {
+            accuracyCircles[circleKey].setLatLng(pos).setRadius(accuracyM);
+        } else {
+            accuracyCircles[circleKey] = L.circle(pos, {
+                radius: accuracyM,
+                className: 'device-accuracy-circle',
+                interactive: false,
+            }).addTo(map);
+            accuracyCircles[circleKey].bringToBack();
+        }
+    } else if (accuracyCircles[circleKey]) {
+        map.removeLayer(accuracyCircles[circleKey]);
+        delete accuracyCircles[circleKey];
+    }
+}
+
 function updatePlaybackUI() {
     if (historyMultiDevices.length > 1 && historyMultiTimeline.length > 0) {
         const ts = historyMultiTimeline[historyIndex];
@@ -1733,21 +1757,25 @@ function updatePlaybackUI() {
         historyMultiDevices.forEach(id => {
             const tr = historyMultiTracks[id];
             if (!tr || !tr.data.length) return;
+            const circleKey = `history_multi_${id}`;
             const idx = _findIndexAtTime(tr.times, ts);
             if (idx < 0) {
                 if (tr.marker && map.hasLayer(tr.marker)) map.removeLayer(tr.marker);
+                _upsertHistoryAccuracyCircle(circleKey, null, null);
                 return;
             }
             const feat = tr.data[idx];
             if (feat.properties?.coords_missing) {
                 if (tr.marker && map.hasLayer(tr.marker)) map.removeLayer(tr.marker);
+                _upsertHistoryAccuracyCircle(circleKey, null, null);
                 return;
             }
             const pos = [feat.geometry.coordinates[1], feat.geometry.coordinates[0]];
             const vType = tr.device?.vehicle_type || 'other';
             const heading = feat.properties?.course ?? null;
             const ignOn = feat.properties?.ignition === true;
-            tr.marker = _upsertHistoryMarker(`history_multi_${id}`, pos, vType, ignOn, heading);
+            tr.marker = _upsertHistoryMarker(circleKey, pos, vType, ignOn, heading);
+            _upsertHistoryAccuracyCircle(circleKey, pos, feat.properties?.sensors?.accuracy ?? null);
             const popupHtml = _buildHistoryPopupHtml(tr.device, feat, pos);
             _bindOrUpdateHistoryPopup(tr.marker, popupHtml);
         });
@@ -1816,22 +1844,7 @@ function updatePlaybackUI() {
     }
 
     // History accuracy circle
-    const histAccuracy = p.sensors?.accuracy ?? null;
-    if (histAccuracy != null && histAccuracy > 0) {
-        if (accuracyCircles['history_pos']) {
-            accuracyCircles['history_pos'].setLatLng(position).setRadius(histAccuracy);
-        } else {
-            accuracyCircles['history_pos'] = L.circle(position, {
-                radius: histAccuracy,
-                className: 'device-accuracy-circle',
-                interactive: false,
-            }).addTo(map);
-            accuracyCircles['history_pos'].bringToBack();
-        }
-    } else if (accuracyCircles['history_pos']) {
-        map.removeLayer(accuracyCircles['history_pos']);
-        delete accuracyCircles['history_pos'];
-    }
+    _upsertHistoryAccuracyCircle('history_pos', position, p.sensors?.accuracy ?? null);
 
     updatePointDetails(feature);
 
