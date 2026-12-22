@@ -378,6 +378,107 @@ function _getSensorUnit(key, isPct, numVal, display) {
     return '';
 }
 
+function _buildGroupedSensorRows(sensors, deviceId, canViewHist, _tr) {
+    const pick = (...keys) => {
+        for (const k of keys) {
+            if (sensors[k] !== null && sensors[k] !== undefined && sensors[k] !== '') {
+                return { key: k, val: sensors[k] };
+            }
+        }
+        return null;
+    };
+
+    const groupedKeys = new Set([
+        'hdop', 'position.hdop', 'pdop', 'position.pdop',
+        'network_type', 'gsm.network.mode.enum',
+        'gsm_operator', 'gsm.operator.code',
+        'gsm_mcc', 'gsm.mcc', 'mcc',
+        'gsm_mnc', 'gsm.mnc', 'mnc',
+        'gsm_area_code', 'cell_id_gsm', 'cell_id_4g',
+        'iccid1', 'iccid2',
+    ]);
+
+    const makeToken = (item, text, lbl, titleText = null) => {
+        if (!canViewHist) {
+            return `<span class="vp-sensor-chip"${titleText ? ` title="${_esc(titleText)}"` : ''}>${text}</span>`;
+        }
+        const tip = titleText || _tr('dashboard.popup.viewSensorHistory', { label: lbl }, `Click to view ${lbl} history`);
+        return `<span class="vp-sensor-chip vp-clickable" onclick="openSensorHistoryModal(${deviceId}, '${_esc(item.key)}', '${_esc(lbl)}')" role="button" title="${_esc(tip)}">${text}</span>`;
+    };
+
+    const rows = [];
+
+    // 1. GNSS DOP summary row (HDOP / PDOP)
+    const hdop = pick('hdop', 'position.hdop');
+    const pdop = pick('pdop', 'position.pdop');
+    if (hdop || pdop) {
+        const parts = [
+            hdop ? makeToken(hdop, `HDOP ${_esc(String(hdop.val))}`, 'HDOP') : '',
+            pdop ? makeToken(pdop, `PDOP ${_esc(String(pdop.val))}`, 'PDOP') : '',
+        ].filter(Boolean).join(' · ');
+        rows.push({
+            sortKey: 'gnss_dop',
+            html: `<div class="vp-sensor-row">
+                        <span class="vp-sensor-key"><i class="mdi mdi-crosshairs-gps"></i> GNSS DOP</span>
+                        <span class="vp-sensor-val-wrap"><span class="vp-sensor-val">${parts}</span></span>
+                    </div>`,
+        });
+    }
+
+    // 2. Cellular / SIM summary row
+    const netType = pick('network_type', 'gsm.network.mode.enum');
+    const op = pick('gsm_operator', 'gsm.operator.code');
+    const mcc = pick('gsm_mcc', 'gsm.mcc', 'mcc');
+    const mnc = pick('gsm_mnc', 'gsm.mnc', 'mnc');
+    const lac = pick('gsm_area_code');
+    const cid = pick('cell_id_4g', 'cell_id_gsm');
+    const iccid1 = pick('iccid1');
+    const iccid2 = pick('iccid2');
+
+    if (netType || op || mcc || mnc || lac || cid || iccid1 || iccid2) {
+        const cellParts = [];
+        if (netType) cellParts.push(makeToken(netType, _esc(String(netType.val)), 'Network Type'));
+        const mccMncParts = [
+            mcc ? makeToken(mcc, _esc(String(mcc.val)), 'MCC') : '',
+            mnc ? makeToken(mnc, _esc(String(mnc.val)), 'MNC') : '',
+        ].filter(Boolean).join('/');
+        if (op && mccMncParts) {
+            cellParts.push(`${makeToken(op, _esc(String(op.val)), 'GSM Operator')} (${mccMncParts})`);
+        } else if (op) {
+            cellParts.push(makeToken(op, _esc(String(op.val)), 'GSM Operator'));
+        } else if (mccMncParts) {
+            cellParts.push(mccMncParts);
+        }
+
+        if (lac) cellParts.push(makeToken(lac, `LAC ${_esc(String(lac.val))}`, 'GSM Area Code'));
+        if (cid) cellParts.push(makeToken(cid, `CID ${_esc(String(cid.val))}`, 'Cell ID'));
+
+        const simParts = [];
+        if (iccid1) {
+            const s = String(iccid1.val);
+            simParts.push(makeToken(iccid1, `SIM1 ${_esc(s)}`, 'ICCID 1'));
+        }
+        if (iccid2) {
+            const s = String(iccid2.val);
+            simParts.push(makeToken(iccid2, `SIM2 ${_esc(s)}`, 'ICCID 2'));
+        }
+
+        const line1 = cellParts.join(' · ');
+        const line2 = simParts.join(' · ');
+        const body = [line1, line2].filter(Boolean).join('<br>');
+
+        rows.push({
+            sortKey: 'cellular',
+            html: `<div class="vp-sensor-row">
+                        <span class="vp-sensor-key"><i class="mdi mdi-sim"></i> Cellular</span>
+                        <span class="vp-sensor-val-wrap"><span class="vp-sensor-val">${body}</span></span>
+                    </div>`,
+        });
+    }
+
+    return { groupedKeys, groupedRows: rows };
+}
+
 function _formatPopupSensorValueHtml(key, v, boolCls, unitSuffix) {
     let parsed = v;
     if (typeof v === 'string') {
@@ -568,9 +669,9 @@ function updateDeviceMarker(deviceId, state) {
     // Build sensors rows with icons & mini bars for percentages
     const canViewHist = hasPermission('view_history');
     const skipKeys = new Set(['raw', 'event_code']);
-    const sensorRows = Object.entries(sensors)
-        .filter(([k, v]) => !skipKeys.has(k) && v !== null && v !== undefined)
-        .sort(([a], [b]) => a.localeCompare(b))
+    const { groupedKeys, groupedRows } = _buildGroupedSensorRows(sensors, deviceId, canViewHist, _tr);
+    const individualRows = Object.entries(sensors)
+        .filter(([k, v]) => !skipKeys.has(k) && !groupedKeys.has(k) && v !== null && v !== undefined)
         .map(([k, v]) => {
             const label = k.replace(/[_.]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
             const iconCls = _getSensorIcon(k);
@@ -597,14 +698,21 @@ function updateDeviceMarker(deviceId, state) {
                 : '';
             const valueHtml = _formatPopupSensorValueHtml(k, v, boolCls, unitSuffix);
             const clickAttr = canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, '${_esc(k)}', '${_esc(label)}')" role="button" title="${_esc(_tr('dashboard.popup.viewSensorHistory', { label }, `Click to view ${label} history`))}"` : '';
-            return `<div class="vp-sensor-row ${canViewHist ? 'vp-sensor-row-clickable' : ''}" ${clickAttr}>
+            return {
+                sortKey: k,
+                html: `<div class="vp-sensor-row ${canViewHist ? 'vp-sensor-row-clickable' : ''}" ${clickAttr}>
                         <span class="vp-sensor-key"><i class="mdi ${iconCls}"></i> ${label}</span>
                         <span class="vp-sensor-val-wrap">
                             ${valueHtml}
                             ${barHtml}
                         </span>
-                    </div>`;
-        }).join('');
+                    </div>`,
+            };
+        });
+    const sortedIndividual = individualRows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    const sensorRows = [...sortedIndividual, ...groupedRows]
+        .map(r => r.html)
+        .join('');
 
     // ── Check if sensor panel should be expanded & save scroll positions ─────────
     let sensorsExpanded = _popupSensorsExpanded.has(deviceId);

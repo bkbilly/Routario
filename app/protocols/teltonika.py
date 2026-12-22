@@ -209,6 +209,14 @@ class TeltonikaDecoder(BaseProtocolDecoder):
     _io_name_map: Dict[int, str] = {}
     _io_mult_map: Dict[int, float] = {}
     _io_signed_set: set = set()
+    _NETWORK_TYPE_MAP = {
+        0: '3G',
+        1: 'GSM',
+        2: '4G',
+        3: 'LTE CAT M1',
+        4: 'LTE CAT NB1',
+        99: 'Unknown',
+    }
 
     def __init__(self):
         super().__init__()
@@ -690,6 +698,8 @@ class TeltonikaDecoder(BaseProtocolDecoder):
 
                 multiplier = self._io_mult_map.get(io_id)
                 val = round(float(raw) * multiplier, 3) if multiplier is not None else raw
+                if io_id == 237:
+                    val = self._NETWORK_TYPE_MAP.get(raw, val)
 
                 key = self._io_name_map.get(io_id, f'io_{io_id}')
                 sensors[key] = val

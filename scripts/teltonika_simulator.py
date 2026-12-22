@@ -105,11 +105,35 @@ class TeltonikaSimulator:
         self.battery_voltage += random.randint(-5, 5)
 
         digital_input_1 = 1 if self.speed > 0 else 0
+        battery_current = random.randint(-500, 1200) & 0xFFFF
 
-        io_1b = [(239, 1), (1, digital_input_1), (69, 1)]   # ignition ON
-        io_2b = [(66, self.ext_voltage), (67, self.battery_voltage), (70, 450)]
-        io_4b = [(16, 100000 + int(time.time() % 10000))]
-        io_8b = []
+        io_1b = [
+            (239, 1),                        # ignition ON
+            (1, digital_input_1),            # din1
+            (69, 1),                         # gnss_status
+            (21, random.randint(3, 5)),      # gsm_signal
+            (113, random.randint(65, 100)),  # battery_level_percent
+            (237, 2),                        # network_type (4G)
+            (240, 1 if self.speed > 0 else 0),  # movement
+        ]
+        io_2b = [
+            (66, self.ext_voltage),          # external_voltage (mV)
+            (67, self.battery_voltage),      # battery_voltage (mV)
+            (68, battery_current),           # battery_current (mA, signed)
+            (70, 450),                       # pcb_temp / legacy
+            (181, random.randint(10, 25)),   # pdop (0.1)
+            (182, random.randint(8, 18)),    # hdop (0.1)
+            (206, 1234),                     # gsm_area_code
+            (13201, random.randint(250, 420)),  # pcb_temp (0.1 C)
+        ]
+        io_4b = [
+            (16, 100000 + int(time.time() % 10000)),  # odometer
+            (205, 56789),                             # cell_id_gsm
+            (241, 20201),                             # gsm_operator
+        ]
+        io_8b = [
+            (11, 8930010000000001234),                # iccid1
+        ]
         nx    = [(385, beacon_payload)] if beacon_payload else []
 
         total = len(io_1b) + len(io_2b) + len(io_4b) + len(io_8b) + len(nx)

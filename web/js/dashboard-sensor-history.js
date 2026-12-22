@@ -73,7 +73,7 @@
             return `<span style="display:inline-block;padding:0.15rem 0.5rem;border-radius:4px;font-weight:700;font-size:0.75rem;color:${color};background:${bg};">${val ? 'ON' : 'OFF'}</span>`;
         }
         if (typeof val === 'number') {
-            const formatted = isNumeric ? val.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(val);
+            const formatted = isNumeric ? val.toLocaleString(undefined, { maximumFractionDigits: 2, useGrouping: false }) : String(val);
             return `<span style="font-family:JetBrains Mono,monospace;font-weight:600;color:var(--text-primary);">${formatted}</span>${unit ? ` <span style="font-size:0.75rem;color:var(--text-muted);">${_esc(unit)}</span>` : ''}`;
         }
         if (typeof val === 'object') {
@@ -527,13 +527,16 @@
     window.panToSensorLocation = panToSensorLocation;
     window.goToHistoryAtReading = goToHistoryAtReading;
 
-    // Handle ESC key to close modal
+    // Handle ESC key to close modal (capture phase prevents Leaflet from also closing the vehicle popup)
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
             const modal = document.getElementById('sensorHistoryModal');
             if (modal && modal.classList.contains('active')) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
                 closeSensorHistoryModal();
             }
         }
-    });
+    }, true);
 })();
