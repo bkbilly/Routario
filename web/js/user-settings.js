@@ -1497,7 +1497,9 @@ const SYSTEM_DEPENDENCIES = {
     sso_enabled: ['sso_provider_name', 'sso_issuer_url', 'sso_client_id', 'sso_client_secret', 'sso_redirect_uri', 'sso_scopes', 'sso_allowed_domains', 'sso_require_verified_email'],
     valhalla_enabled: ['valhalla_url'],
     geocoding_enabled: ['geocoding_provider'],
+    lbs_enabled: ['lbs_provider', 'lbs_api_key', 'lbs_no_gps_delay_seconds', 'lbs_cache_ttl_seconds'],
     history_retention_enabled: ['history_retention_days'],
+    history_downsample_enabled: ['history_downsample_days', 'history_downsample_interval_seconds'],
     llm_enabled: ['llm_active_provider', 'llm_gemini_api_key', 'llm_gemini_model', 'llm_openai_api_key', 'llm_openai_model', 'llm_anthropic_api_key', 'llm_anthropic_model', 'llm_ollama_base_url', 'llm_ollama_model', 'llm_ollama_api_key', 'llm_temperature'],
     smtp_enabled: ['smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_use_tls', 'smtp_from_email', 'smtp_from_name'],
     voip_enabled: [
@@ -1589,6 +1591,19 @@ function updateLlmProviderFieldsVisibility() {
             }
         });
     });
+}
+
+function updateLbsProviderInstructions() {
+    const helpEl = document.getElementById('sys_lbs_api_key_help');
+    if (!helpEl) return;
+    const providerEl = document.getElementById('sys_lbs_provider');
+    const provider = providerEl ? providerEl.value : 'unwiredlabs';
+
+    if (provider === 'google') {
+        helpEl.innerHTML = `<i class="mdi mdi-information-outline" style="color:var(--accent-primary);"></i> In <a href="https://console.cloud.google.com/apis/library/geolocation.googleapis.com" target="_blank" rel="noopener noreferrer" style="color:var(--accent-primary);">Google Cloud Console</a>, enable the <strong>Geolocation API</strong> (billing required), then create an API key under <strong>APIs &amp; Services → Credentials</strong>.`;
+    } else {
+        helpEl.innerHTML = `<i class="mdi mdi-information-outline" style="color:var(--accent-primary);"></i> Sign up at <a href="https://my.unwiredlabs.com/dashboard#accesstoken" target="_blank" rel="noopener noreferrer" style="color:var(--accent-primary);">my.unwiredlabs.com</a> and copy your <strong>API Token</strong>.`;
+    }
 }
 
 async function triggerManualHistoryPurge() {
@@ -1779,6 +1794,8 @@ function renderSystemSettings(restoreScrollPos = null) {
                         </button>
                     </div>
                 `;
+            } else if (item.key === 'lbs_api_key') {
+                extraActions = `<div id="sys_lbs_api_key_help" class="system-setting-desc" style="margin-top:0.45rem;"></div>`;
             }
 
             const masterKey = SYSTEM_MASTER_TOGGLES[item.key];
@@ -1889,6 +1906,9 @@ function renderSystemSettings(restoreScrollPos = null) {
             if (e.target && e.target.id === 'sys_voip_tts_engine') {
                 updateVoipTtsFieldsVisibility();
             }
+            if (e.target && e.target.id === 'sys_lbs_provider') {
+                updateLbsProviderInstructions();
+            }
             checkSystemSettingsDirty();
         });
         container.addEventListener('input', checkSystemSettingsDirty);
@@ -1897,6 +1917,7 @@ function renderSystemSettings(restoreScrollPos = null) {
 
     updateLlmProviderFieldsVisibility();
     updateVoipTtsFieldsVisibility();
+    updateLbsProviderInstructions();
     checkSystemSettingsDirty();
 
     if (restoreScrollPos !== null) {

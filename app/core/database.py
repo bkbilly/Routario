@@ -1305,6 +1305,35 @@ class DatabaseService:
 
             state = await self._get_or_create_state(session, device.id)
             gps_valid = bool(getattr(position, "gps_valid", True))
+            prev_last_gps_time = (state.sensors or {}).get("last_gps_time")
+            pos_lat = position.latitude
+            pos_lon = position.longitude
+            lbs_loc = None
+
+            if not gps_valid:
+                from core.config import get_settings
+                from core.lbs import resolve_cell_location
+
+                lbs_settings = get_settings()
+                if getattr(lbs_settings, "lbs_enabled", False):
+                    delay_s = max(0, int(getattr(lbs_settings, "lbs_no_gps_delay_seconds", 300) or 0))
+                    no_gps_long_enough = state.last_latitude is None or state.last_longitude is None
+                    if not no_gps_long_enough and prev_last_gps_time:
+                        try:
+                            last_gps_dt = datetime.fromisoformat(str(prev_last_gps_time).rstrip("Z"))
+                            no_gps_long_enough = (device_time - last_gps_dt).total_seconds() >= delay_s
+                        except Exception:
+                            no_gps_long_enough = True
+                    if no_gps_long_enough:
+                        lbs_loc = await resolve_cell_location(position.sensors, lbs_settings)
+                        if lbs_loc:
+                            pos_lat = lbs_loc["latitude"]
+                            pos_lon = lbs_loc["longitude"]
+                            merged_sensors = dict(position.sensors or {})
+                            merged_sensors["position_source"] = "lbs"
+                            if "accuracy" in lbs_loc:
+                                merged_sensors["accuracy"] = lbs_loc["accuracy"]
+                            position.sensors = merged_sensors
 
             distance_km = 0.0
             if gps_valid and state.last_latitude is not None and state.last_longitude is not None:
@@ -1344,6 +1373,9 @@ class DatabaseService:
                 state.last_speed     = position.speed
                 state.last_course    = position.course
                 state.is_moving      = (position.speed or 0) > 1.0
+            elif lbs_loc:
+                state.last_latitude  = pos_lat
+                state.last_longitude = pos_lon
 
             state.last_update    = datetime.utcnow()
             if position.ignition is not None:
@@ -1356,6 +1388,8 @@ class DatabaseService:
                 state.sensors = {**(state.sensors or {}), "last_known_satellites": position.satellites}
             if gps_valid:
                 state.sensors = {**(state.sensors or {}), "last_gps_time": device_time.isoformat()}
+            elif prev_last_gps_time and "last_gps_time" not in (state.sensors or {}):
+                state.sensors = {**(state.sensors or {}), "last_gps_time": prev_last_gps_time}
 
             await evaluate_auto_assign(session, device, state, position, device_time)
 
@@ -1375,8 +1409,8 @@ class DatabaseService:
 
             rec = PositionRecord(
                 device_id=device.id,
-                latitude=position.latitude,
-                longitude=position.longitude,
+                latitude=pos_lat,
+                longitude=pos_lon,
                 gps_valid=gps_valid,
                 altitude=position.altitude,
                 speed=position.speed,

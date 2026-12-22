@@ -59,6 +59,13 @@ class Settings(BaseSettings):
     geocoding_enabled: bool = True
     geocoding_provider: str = "nominatim"  # nominatim, google, mapbox
     geocoding_api_key: Optional[str] = None
+
+    # Cell-Tower (LBS) Fallback Geolocation
+    lbs_enabled: bool = False
+    lbs_provider: str = "unwiredlabs"  # unwiredlabs, google
+    lbs_api_key: str = ""
+    lbs_no_gps_delay_seconds: int = 300
+    lbs_cache_ttl_seconds: int = 86400
     
     # AI & LLM Integration
     llm_enabled: bool = False
@@ -415,6 +422,11 @@ SYSTEM_SETTINGS_METADATA = {
     # Maps, Geocoding & Routing
     "geocoding_enabled": {"type": "bool", "category": "Maps, Geocoding & Routing", "label": "Geocoding Enabled", "description": "Enable reverse geocoding on incoming GPS coordinates (Nominatim)", "secret": False},
     "geocoding_provider": {"type": "str", "category": "Maps, Geocoding & Routing", "label": "Geocoding Provider", "description": "Reverse geocoding provider (Nominatim supported)", "secret": False, "readonly": True},
+    "lbs_enabled": {"type": "bool", "category": "Maps, Geocoding & Routing", "label": "Cell-Tower (LBS) Fallback Enabled", "description": "Estimate position from cell-tower data when a device has no GPS fix for the configured delay", "secret": False, "default": False},
+    "lbs_provider": {"type": "str", "category": "Maps, Geocoding & Routing", "label": "LBS Geolocation Provider", "description": "Cell-tower geolocation provider", "secret": False, "options": ["unwiredlabs", "google"], "default": "unwiredlabs"},
+    "lbs_api_key": {"type": "str", "category": "Maps, Geocoding & Routing", "label": "LBS API Key", "description": "API key for UnwiredLabs or Google Geolocation API", "secret": True, "default": ""},
+    "lbs_no_gps_delay_seconds": {"type": "int", "category": "Maps, Geocoding & Routing", "label": "LBS No-GPS Delay (s)", "description": "Seconds without a valid GPS fix before falling back to cell-tower lookup", "secret": False, "default": 300},
+    "lbs_cache_ttl_seconds": {"type": "int", "category": "Maps, Geocoding & Routing", "label": "LBS Cache TTL (s)", "description": "How long to cache resolved cell-tower coordinates in seconds", "secret": False, "default": 86400},
     "valhalla_enabled": {"type": "bool", "category": "Maps, Geocoding & Routing", "label": "Valhalla Enabled", "description": "Enable Valhalla road-snapping & speed limits engine", "secret": False},
     "valhalla_url": {"type": "str", "category": "Maps, Geocoding & Routing", "label": "Valhalla Service URL", "description": "URL of the Valhalla routing service (e.g. http://localhost:8002)", "secret": False},
 
