@@ -861,3 +861,18 @@ class SimCardResponse(BaseModel):
     credentials: Optional[Dict[str, Any]] = None
     created_at: datetime
 
+
+class SimSmsLogResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    sim_card_id: int
+    user_id: Optional[int] = None
+    sender_name: Optional[str] = None
+    phone_number: str
+    provider_id: Optional[str] = None
+    message: str
+    status: str
+    provider_response: Optional[str] = None
+    sent_at: datetime
+

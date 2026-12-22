@@ -4,7 +4,7 @@ from .models import (
     Driver, FuelLog, VoiceMessage, VoiceMessageRead, ScheduledReport,
     ScheduledReportRun, AuditLog, ApiKey, BillingPlan, UsageEvent,
     BillingInvoice, CurrencyRate, SupportTicket, SupportTicketComment,
-    PlannedRoute, RouteStop, UserPasskey, SystemSetting, SimCard,
+    PlannedRoute, RouteStop, UserPasskey, SystemSetting, SimCard, SimSmsLog,
     SipCallLog,
 )
 from .schemas import (
@@ -18,7 +18,7 @@ from .schemas import (
     GeofenceCreate, GeofenceResponse,
     WSMessage, WSMessageType,
     DeviceStatistics,
-    SimCardCreate, SimCardUpdate, SimCardResponse,
+    SimCardCreate, SimCardUpdate, SimCardResponse, SimSmsLogResponse,
 )
 from .logbook import LogbookEntry
 from integrations.integration_model import IntegrationAccount

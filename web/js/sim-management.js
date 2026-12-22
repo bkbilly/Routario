@@ -674,6 +674,18 @@ async function deleteSimCard(simId) {
     }
 }
 
+function switchSimSmsTab(tabId, btn) {
+    const modal = document.getElementById('simSmsModal');
+    if (!modal) return;
+    modal.querySelectorAll('.modal-tab-content').forEach(el => el.classList.remove('active'));
+    modal.querySelectorAll('.modal-tab').forEach(el => el.classList.remove('active'));
+    document.getElementById(`tab-sim-sms-${tabId}`)?.classList.add('active');
+    (btn || modal.querySelector(`.modal-tab[data-tab="sim-sms-${tabId}"]`))?.classList.add('active');
+
+    const sendBtn = document.getElementById('simSmsSendBtn');
+    if (sendBtn) sendBtn.style.display = tabId === 'send' ? '' : 'none';
+}
+
 function openSimSmsModal(simId) {
     const sim = _simCards.find(s => s.id === simId);
     if (!sim) return;
@@ -690,9 +702,75 @@ function openSimSmsModal(simId) {
     if (msgEl) msgEl.value = '';
     updateSimSmsCharCount();
 
+    const tabsEl = document.getElementById('simSmsModalTabs');
+    const historyCountEl = document.getElementById('simSmsHistoryCount');
+    const historyListEl = document.getElementById('simSmsHistoryList');
+    if (tabsEl) tabsEl.style.display = 'none';
+    if (historyCountEl) historyCountEl.textContent = '';
+    if (historyListEl) historyListEl.innerHTML = '';
+
+    switchSimSmsTab('send');
+
     const modal = document.getElementById('simSmsModal');
     if (modal) modal.classList.add('active');
     if (msgEl) setTimeout(() => msgEl.focus(), 50);
+
+    _loadSimSmsHistory(sim.id);
+}
+
+async function _loadSimSmsHistory(simId) {
+    try {
+        const res = await apiFetch(`${API_BASE}/sim-cards/${simId}/sms-history`);
+        if (!res.ok) return;
+        const logs = await res.json();
+        if (_smsTargetSimId !== simId) return;
+
+        const tabsEl = document.getElementById('simSmsModalTabs');
+        const historyCountEl = document.getElementById('simSmsHistoryCount');
+        const historyListEl = document.getElementById('simSmsHistoryList');
+        if (!Array.isArray(logs) || logs.length === 0) {
+            if (tabsEl) tabsEl.style.display = 'none';
+            if (historyListEl) historyListEl.innerHTML = '';
+            return;
+        }
+
+        if (tabsEl) tabsEl.style.display = '';
+        if (historyCountEl) historyCountEl.textContent = `(${logs.length})`;
+        if (historyListEl) historyListEl.innerHTML = logs.map(_renderSimSmsHistoryItem).join('');
+    } catch (e) {
+        console.error('Failed to load SIM SMS history:', e);
+    }
+}
+
+function _renderSimSmsHistoryItem(entry) {
+    const isFailed = entry.status === 'failed';
+    const statusColor = isFailed ? 'var(--color-danger, #ef4444)' : 'var(--color-success, #22c55e)';
+    const statusLabel = isFailed ? 'Failed' : 'Sent';
+    const ts = entry.sent_at
+        ? (typeof formatDateTimeValue === 'function'
+            ? formatDateTimeValue(entry.sent_at, { withSeconds: true })
+            : new Date(entry.sent_at).toLocaleString())
+        : '';
+    const senderHtml = entry.sender_name
+        ? `<span><i class="mdi mdi-account-outline"></i> ${RoutarioUI.escapeHtml(entry.sender_name)}</span>`
+        : '';
+    const errHtml = isFailed && entry.provider_response
+        ? `<div style="font-size:0.75rem;color:var(--color-danger,#ef4444);margin-top:0.35rem;">${RoutarioUI.escapeHtml(entry.provider_response)}</div>`
+        : '';
+
+    return `
+        <div style="padding:0.65rem 0.75rem;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;font-size:0.75rem;color:var(--text-muted);">
+                <div style="display:flex;align-items:center;gap:0.6rem;">
+                    <span style="font-weight:600;color:${statusColor};">${statusLabel}</span>
+                    ${senderHtml}
+                </div>
+                <span>${RoutarioUI.escapeHtml(ts)}</span>
+            </div>
+            <div style="font-size:0.86rem;color:var(--text-primary);white-space:pre-wrap;word-break:break-word;font-family:var(--font-mono);">${RoutarioUI.escapeHtml(entry.message || '')}</div>
+            ${errHtml}
+        </div>
+    `;
 }
 
 function closeSimSmsModal() {

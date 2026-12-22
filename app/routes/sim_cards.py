@@ -13,8 +13,8 @@ from sqlalchemy.orm import selectinload
 from core.audit import write_audit_log
 from core.auth import get_current_user, require_permission
 from core.database import get_db
-from models import Device, SimCard, User
-from models.schemas import SimCardCreate, SimCardResponse, SimCardUpdate
+from models import Device, SimCard, SimSmsLog, User
+from models.schemas import SimCardCreate, SimCardResponse, SimCardUpdate, SimSmsLogResponse
 from sim_integrations import RemoteSimCard, SimProviderRegistry
 
 router = APIRouter(prefix="/api/sim-cards", tags=["sim_cards"])
@@ -350,24 +350,90 @@ async def send_sim_sms(
                 detail=f"Provider '{integration.DISPLAY_NAME or sim.provider_id}' does not support sending SMS",
             )
 
+        sms_status = "sent"
+        detail = ""
+        ok = False
+        send_error: Optional[str] = None
         try:
             ok, detail = await integration.send_sms(sim.credentials or {}, sim.phone_number, clean_msg)
+            sms_status = "sent" if ok else "failed"
         except NotImplementedError as e:
             raise HTTPException(status_code=400, detail=str(e))
         except Exception as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            sms_status = "failed"
+            send_error = str(e)
+            detail = send_error
 
-        await write_audit_log(
-            "sim_card.sms_sent",
-            actor=current_user,
+        sms_log = SimSmsLog(
+            sim_card_id=sim.id,
             company_id=sim.company_id,
-            target_type="sim_card",
-            target_id=str(sim.id),
-            request=request,
-            metadata={
-                "phone_number": sim.phone_number,
-                "provider_id": sim.provider_id,
-                "message_length": len(clean_msg),
-            },
+            user_id=current_user.id,
+            phone_number=sim.phone_number,
+            provider_id=sim.provider_id,
+            message=clean_msg,
+            status=sms_status,
+            provider_response=detail,
         )
-        return {"ok": ok, "message": detail}
+        session.add(sms_log)
+        await session.commit()
+        sim_company_id = sim.company_id
+        sim_phone_number = sim.phone_number
+        sim_provider_id = sim.provider_id
+        sim_id_str = str(sim.id)
+
+    if send_error is not None:
+        raise HTTPException(status_code=400, detail=send_error)
+
+    await write_audit_log(
+        "sim_card.sms_sent",
+        actor=current_user,
+        company_id=sim_company_id,
+        target_type="sim_card",
+        target_id=sim_id_str,
+        request=request,
+        metadata={
+            "phone_number": sim_phone_number,
+            "provider_id": sim_provider_id,
+            "message_length": len(clean_msg),
+            "status": sms_status,
+        },
+    )
+    return {"ok": ok, "message": detail}
+
+
+@router.get("/{sim_id}/sms-history", response_model=List[SimSmsLogResponse])
+async def get_sim_sms_history(
+    sim_id: int,
+    current_user: User = Depends(require_sim_admin),
+):
+    """Return past SMS messages sent to a SIM card, newest first."""
+    db = get_db()
+    async with db.get_session() as session:
+        sim = await session.get(SimCard, sim_id)
+        if not sim:
+            raise HTTPException(status_code=404, detail="SIM card not found")
+        _check_sim_access(sim, current_user)
+
+        stmt = (
+            select(SimSmsLog)
+            .where(SimSmsLog.sim_card_id == sim_id)
+            .options(selectinload(SimSmsLog.sender))
+            .order_by(SimSmsLog.sent_at.desc(), SimSmsLog.id.desc())
+            .limit(100)
+        )
+        logs = (await session.execute(stmt)).scalars().all()
+        return [
+            {
+                "id": log.id,
+                "sim_card_id": log.sim_card_id,
+                "user_id": log.user_id,
+                "sender_name": log.sender.username if log.sender else None,
+                "phone_number": log.phone_number,
+                "provider_id": log.provider_id,
+                "message": log.message,
+                "status": log.status,
+                "provider_response": log.provider_response,
+                "sent_at": log.sent_at,
+            }
+            for log in logs
+        ]

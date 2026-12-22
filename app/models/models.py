@@ -236,6 +236,25 @@ class SimCard(Base):
 
     company: Mapped[Optional["Company"]] = relationship("Company", back_populates="sim_cards")
     device:  Mapped[Optional["Device"]]  = relationship("Device", back_populates="sim_card")
+    sms_logs: Mapped[List["SimSmsLog"]]  = relationship("SimSmsLog", back_populates="sim_card", cascade="all, delete-orphan")
+
+
+class SimSmsLog(Base):
+    __tablename__ = 'sim_sms_logs'
+
+    id:                Mapped[int]           = mapped_column(Integer, primary_key=True, autoincrement=True)
+    sim_card_id:       Mapped[int]           = mapped_column(Integer, ForeignKey('sim_cards.id', ondelete='CASCADE'), nullable=False, index=True)
+    company_id:        Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('companies.id', ondelete='CASCADE'), nullable=True, index=True)
+    user_id:           Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    phone_number:      Mapped[str]           = mapped_column(String(50), nullable=False)
+    provider_id:       Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    message:           Mapped[str]           = mapped_column(Text, nullable=False)
+    status:            Mapped[str]           = mapped_column(String(20), nullable=False, default='sent')
+    provider_response: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    sent_at:           Mapped[datetime]      = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+    sim_card: Mapped["SimCard"]        = relationship("SimCard", back_populates="sms_logs")
+    sender:   Mapped[Optional["User"]] = relationship("User")
 
 
 class DeviceState(Base):

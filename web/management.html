@@ -1557,19 +1557,28 @@
      SEND SIM SMS MODAL
 ============================================================= -->
 <div class="modal" id="simSmsModal">
-    <div class="modal-content" style="max-width:480px;height:auto;">
+    <div class="modal-content" style="max-width:540px;height:auto;">
         <div class="modal-header">
             <h2 class="modal-title"><i class="mdi mdi-message-text-outline"></i> Send SMS to SIM</h2>
             <button type="button" class="modal-close" onclick="closeSimSmsModal()"><i class="mdi mdi-close"></i></button>
         </div>
+        <div class="modal-tabs" id="simSmsModalTabs" style="display:none;">
+            <button type="button" class="modal-tab active" data-tab="sim-sms-send" onclick="switchSimSmsTab('send', this)"><i class="mdi mdi-send"></i> Send SMS</button>
+            <button type="button" class="modal-tab" id="simSmsHistoryTabBtn" data-tab="sim-sms-history" onclick="switchSimSmsTab('history', this)"><i class="mdi mdi-history"></i> History <span id="simSmsHistoryCount" style="font-size:0.78rem;opacity:0.8;"></span></button>
+        </div>
         <div class="modal-scrollable" style="padding:1.25rem;">
             <div id="simSmsTargetInfo" style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.9rem;padding:0.6rem 0.75rem;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;"></div>
-            <div class="form-group">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
-                    <label class="form-label" style="margin-bottom:0;">Message <span style="color:var(--color-danger,#ef4444)">*</span></label>
-                    <span id="simSmsCharCount" style="font-size:0.78rem;color:var(--text-muted);">0 / 160</span>
+            <div class="modal-tab-content active" id="tab-sim-sms-send">
+                <div class="form-group" style="margin-bottom:0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+                        <label class="form-label" style="margin-bottom:0;">Message <span style="color:var(--color-danger,#ef4444)">*</span></label>
+                        <span id="simSmsCharCount" style="font-size:0.78rem;color:var(--text-muted);">0 / 160</span>
+                    </div>
+                    <textarea id="simSmsMessage" class="form-input" rows="4" maxlength="160" placeholder="Enter SMS command or message (max 160 characters)..." oninput="updateSimSmsCharCount()"></textarea>
                 </div>
-                <textarea id="simSmsMessage" class="form-input" rows="4" maxlength="160" placeholder="Enter SMS command or message (max 160 characters)..." oninput="updateSimSmsCharCount()"></textarea>
+            </div>
+            <div class="modal-tab-content" id="tab-sim-sms-history">
+                <div id="simSmsHistoryList" style="display:flex;flex-direction:column;gap:0.65rem;max-height:320px;overflow-y:auto;"></div>
             </div>
         </div>
         <div class="modal-footer">
