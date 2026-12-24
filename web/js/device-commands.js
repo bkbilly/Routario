@@ -5,6 +5,7 @@ let availableCommands = [];
 let userCommands = [];
 let commandInfo = {};
 let commandHistoryInterval = null;
+let _lastCommandHistorySig = null;
 
 // Switch between Send and History tabs
 function switchCommandTab(tab) {
@@ -23,6 +24,7 @@ function switchCommandTab(tab) {
     clearInterval(commandHistoryInterval);
     commandHistoryInterval = null;
     if (tab === 'history') {
+        _lastCommandHistorySig = null;
         loadCommandHistory();
         commandHistoryInterval = setInterval(loadCommandHistory, 5000);
     }
@@ -497,6 +499,9 @@ async function loadCommandHistory() {
         }
         
         const commands = await response.json();
+        const nextSig = `${currentCommandDeviceId}:${JSON.stringify(commands)}`;
+        if (nextSig === _lastCommandHistorySig) return;
+        _lastCommandHistorySig = nextSig;
         renderCommandHistory(commands);
         
     } catch (error) {
@@ -533,11 +538,25 @@ function renderCommandHistory(commands) {
             .replace(/"/g, '&quot;');
     };
 
-    tbody.innerHTML = commands.map(cmd => {
+    const existingRows = new Map();
+    Array.from(tbody.querySelectorAll('tr[data-cmd-id]')).forEach(tr => {
+        existingRows.set(tr.getAttribute('data-cmd-id'), tr);
+    });
+    // Clear any non-command rows (e.g. previous error message)
+    if (existingRows.size === 0 && tbody.children.length > 0) {
+        tbody.innerHTML = '';
+    }
+
+    const wantedIds = new Set(commands.map(c => String(c.id)));
+    existingRows.forEach((tr, id) => {
+        if (!wantedIds.has(id)) tr.remove();
+    });
+
+    const buildRowHtml = (cmd) => {
         const dtObj = new Date(cmd.created_at);
         const datePart = typeof formatDateValue === 'function' ? formatDateValue(dtObj) : dtObj.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
         const timePart = typeof formatTimeValue === 'function' ? formatTimeValue(dtObj, { withSeconds: true }) : dtObj.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        
+
         const isReceived = (cmd.direction === 'received' || cmd.status === 'received');
         const statusStr = (cmd.status || (isReceived ? 'received' : 'pending')).toLowerCase();
 
@@ -563,7 +582,7 @@ function renderCommandHistory(commands) {
             cmdType = matched ? matched.name : 'User Command';
         }
         const displayData = escape(cmd.payload || cmd.response || '-');
-        
+
         const showCancel = (!isReceived && (statusStr === 'pending' || statusStr === 'sent'));
         const isSuperAdmin = localStorage.getItem('is_admin') === 'true';
 
@@ -575,15 +594,32 @@ function renderCommandHistory(commands) {
         }
 
         return `
-            <tr>
-                <td style="white-space: nowrap;">${datePart}<br><span style="color: var(--text-muted); font-size: 0.8rem; font-family: var(--font-mono);">${timePart}</span></td>
-                <td>${statusBadge}</td>
-                <td style="font-weight: 600;">${escape(cmdType)}</td>
-                <td class="command-payload" title="${displayData}">${displayData}</td>
-                <td>${actionBtn}</td>
-            </tr>
+            <td style="white-space: nowrap;">${datePart}<br><span style="color: var(--text-muted); font-size: 0.8rem; font-family: var(--font-mono);">${timePart}</span></td>
+            <td>${statusBadge}</td>
+            <td style="font-weight: 600;">${escape(cmdType)}</td>
+            <td class="command-payload" title="${displayData}">${displayData}</td>
+            <td>${actionBtn}</td>
         `;
-    }).join('');
+    };
+
+    commands.forEach((cmd, idx) => {
+        const idStr = String(cmd.id);
+        const rowSig = `${cmd.status}|${cmd.payload || ''}|${cmd.response || ''}|${cmd.command_type || ''}`;
+        let tr = existingRows.get(idStr);
+        if (!tr) {
+            tr = document.createElement('tr');
+            tr.setAttribute('data-cmd-id', idStr);
+            tr.setAttribute('data-cmd-sig', rowSig);
+            tr.innerHTML = buildRowHtml(cmd);
+        } else if (tr.getAttribute('data-cmd-sig') !== rowSig) {
+            tr.setAttribute('data-cmd-sig', rowSig);
+            tr.innerHTML = buildRowHtml(cmd);
+        }
+        const currentAtIdx = tbody.children[idx];
+        if (currentAtIdx !== tr) {
+            tbody.insertBefore(tr, currentAtIdx || null);
+        }
+    });
 }
 
 async function cancelCommand(commandId) {

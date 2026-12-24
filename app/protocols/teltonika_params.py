@@ -180,6 +180,7 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
         "options": [
             {"value": "1", "label": "1 - Movement (Accelerometer)"},
             {"value": "2", "label": "2 - Ignition"},
+            {"value": "3", "label": "3 - Movement & Ignition"},
         ],
         "depends_on": {"id": "106", "eq": "1", "reason": "Requires Static Navigation (#106) = ON"},
         "description": "Exit detection source when Static Navigation (106) is enabled.",
@@ -867,10 +868,10 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
         "id": "11605",
         "category": "Features",
         "label": "Towing Threshold",
-        "type": "int",
+        "type": "float",
         "min": 0,
-        "max": 5000,
-        "unit": "mg",
+        "max": 5,
+        "unit": "g",
         "depends_on": {"id": "11600", "neq": "0", "reason": "Requires Towing Detection Priority (#11600) ≠ None"},
         "description": "Acceleration threshold for towing detection.",
     },
@@ -878,7 +879,7 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
         "id": "11606",
         "category": "Features",
         "label": "Towing Angle",
-        "type": "int",
+        "type": "float",
         "min": 0,
         "max": 180,
         "unit": "°",
@@ -1358,11 +1359,24 @@ def parse_teltonika_param_response(
 
     parsed: Dict[str, str] = {}
 
-    # 1. Explicit "Param ID:<id> Value:<val>" or "ID:<id> Value:<val>"
-    matches = _GETPARAM_PAIR_RE.findall(text)
-    if matches:
-        for pid, val in matches:
-            parsed[pid.strip()] = val.strip()
+    # 1. Split on `;` when followed by another `Param ID:` / `ID:` or `<digits>:` pair
+    segments = re.split(r";(?=(?:\s*(?:Param\s+)?ID\s*:|\s*\d+\s*:|$))", text)
+    saw_param_id = False
+    for seg in segments:
+        seg = seg.strip()
+        if not seg:
+            continue
+        id_val_matches = _GETPARAM_PAIR_RE.findall(seg)
+        if id_val_matches:
+            saw_param_id = True
+            for pid, val in id_val_matches:
+                parsed[pid.strip()] = val.strip()
+        elif saw_param_id:
+            m = re.match(r"^(\d+)\s*:\s*(.*)$", seg, re.DOTALL)
+            if m:
+                parsed[m.group(1).strip()] = m.group(2).strip()
+
+    if parsed:
         return parsed
 
     # 2. `setparam` response: "New value 1000:60;1001:30;" or "1000:60;1001:30"

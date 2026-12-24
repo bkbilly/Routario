@@ -387,24 +387,30 @@ function _renderScalarInput(param, disabled = false) {
     }
 
     if (param.type === 'enum') {
-        const opts = (param.options || []).map(o =>
+        const optionList = param.options || [];
+        const hasMatch = val !== '' && optionList.some(o => String(o.value) === String(val));
+        const opts = optionList.map(o =>
             `<option value="${_esc(o.value)}"${String(val) === String(o.value) ? ' selected' : ''}>${_esc(o.label)}</option>`
         ).join('');
+        const extraOpt = (val !== '' && !hasMatch)
+            ? `<option value="${_esc(val)}" selected>${_esc(val)} (Device value)</option>`
+            : '';
         const placeholder = val === '' ? '<option value="">— Unknown / Select —</option>' : '';
         return `
             <select class="form-input dp-input dp-input-enum${dirtyCls}"${disAttr} onchange="setParamDraft('${pid}', this.value); renderDeviceParameters();">
-                ${placeholder}${opts}
+                ${placeholder}${opts}${extraOpt}
             </select>
         `;
     }
 
-    if (param.type === 'int') {
+    if (param.type === 'int' || param.type === 'float') {
         const minAttr = param.min !== undefined ? `min="${param.min}"` : '';
         const maxAttr = param.max !== undefined ? `max="${param.max}"` : '';
+        const stepAttr = param.type === 'float' ? 'step="any"' : '';
         const unit = param.unit ? `<span class="dp-unit">${_esc(param.unit)}</span>` : '';
         return `
             <div class="dp-row-actions">
-                <input type="number" data-param-focus="${pid}" class="form-input dp-input dp-input-int${dirtyCls}" value="${_esc(val)}" ${minAttr} ${maxAttr}${disAttr} placeholder="—" oninput="setParamDraft('${pid}', this.value)">
+                <input type="number" data-param-focus="${pid}" class="form-input dp-input dp-input-int${dirtyCls}" value="${_esc(val)}" ${minAttr} ${maxAttr} ${stepAttr}${disAttr} placeholder="—" oninput="setParamDraft('${pid}', this.value)">
                 ${unit}
             </div>
         `;
