@@ -877,6 +877,7 @@
                 <button type="button" class="modal-tab" data-tab="alerts"  onclick="switchModalTab('alerts',this)"><i class="mdi mdi-bell"></i> <span data-i18n="management.deviceModal.tabs.alerts">Alerts</span></button>
                 <button type="button" class="modal-tab" data-tab="rawdata" onclick="switchModalTab('rawdata',this)"><i class="mdi mdi-chart-bar"></i> <span data-i18n="management.deviceModal.tabs.rawData">Raw Data</span></button>
                 <button type="button" class="modal-tab" data-tab="commands" id="commandsTabBtn" onclick="switchModalTab('commands',this)" style="display:none;"><i class="mdi mdi-antenna"></i> <span data-i18n="management.deviceModal.tabs.commands">Commands</span></button>
+                <button type="button" class="modal-tab" data-tab="parameters" id="parametersTabBtn" onclick="switchModalTab('parameters',this)" style="display:none;"><i class="mdi mdi-tune-variant"></i> Parameters</button>
             </div>
 
             <div class="modal-scrollable">
@@ -1133,6 +1134,11 @@
                             <div>No command history available</div>
                         </div>
                     </div>
+                </div>
+
+                <!-- TAB: PARAMETERS -->
+                <div class="modal-tab-content" id="tab-parameters">
+                    <div id="deviceParamsBody"></div>
                 </div>
 
 
@@ -2079,6 +2085,7 @@
 <script src="js/device-wizard.js"></script>
 <script src="js/device-management-integrations.js"></script>
 <script src="js/device-commands.js"></script>
+<script src="js/device-parameters.js"></script>
 <script src="js/company-management.js"></script>
 <script src="js/users-management.js"></script>
 <script src="js/drivers.js"></script>

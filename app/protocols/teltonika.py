@@ -15,6 +15,7 @@ class TeltonikaDecoder(BaseProtocolDecoder):
     PORT = 5027
     PROTOCOL_TYPES = ['tcp', 'udp']
     SUPPORTS_CAMERA = True
+    SUPPORTS_PARAMETERS = True
 
     # ================================================================== #
     #  Command Registry (Mapping + Metadata merged)                      #

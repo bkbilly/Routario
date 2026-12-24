@@ -332,3 +332,203 @@ async def get_device_commands(
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
     return await db.get_device_commands(device_id, status=status)
+
+
+# =====================================================================
+#  Teltonika Device Parameters (getparam / setparam)
+# =====================================================================
+
+def _require_teltonika_device(device) -> None:
+    if not device:
+        raise HTTPException(status_code=404, detail="Device not found")
+    decoder = ProtocolRegistry.get_decoder(device.protocol)
+    if not decoder or not getattr(decoder, "SUPPORTS_PARAMETERS", False):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Protocol '{device.protocol}' does not support device parameters",
+        )
+
+
+@router.get("/{device_id}/parameters")
+async def get_device_parameters(
+    device_id: int,
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("send_commands")),
+):
+    """Return Teltonika parameter schema, confirmed cached values, and pending setparam changes."""
+    from protocols.teltonika_params import (
+        TELTONIKA_MODELS,
+        get_model_schema,
+        extract_setparam_pairs,
+        extract_getparam_ids,
+    )
+
+    db = get_db()
+    device = await db.get_device_by_id(device_id)
+    _require_teltonika_device(device)
+
+    cfg = device.config or {}
+    model_id = cfg.get("model")
+    commands = await db.get_device_commands(device_id)
+
+    pending: dict = {}
+    pending_reads: dict = {}
+    pending_detect_command_id: Optional[int] = None
+    has_pending_reads = False
+    # Iterate oldest -> newest so newer queued setparam overrides older pending ones
+    for cmd in reversed(commands):
+        if cmd.direction != "sent" or cmd.status not in ("pending", "sent"):
+            continue
+        ctype = (cmd.command_type or "").lower()
+        payload_l = (cmd.payload or "").strip().lower()
+        if ctype in ("getver", "getinfo") or (
+            ctype == "custom" and payload_l.startswith(("getver", "getinfo"))
+        ):
+            has_pending_reads = True
+            pending_detect_command_id = cmd.id
+        elif ctype == "getparam" or (
+            ctype == "custom" and payload_l.startswith("getparam ")
+        ):
+            has_pending_reads = True
+        for pid in extract_getparam_ids(ctype, cmd.payload):
+            pending_reads[pid] = {
+                "status": cmd.status,
+                "command_id": cmd.id,
+            }
+        pairs = extract_setparam_pairs(ctype, cmd.payload)
+        for pid, val in pairs.items():
+            pending[pid] = {
+                "value": val,
+                "status": cmd.status,
+                "command_id": cmd.id,
+            }
+
+    return {
+        "model": model_id,
+        "firmware": cfg.get("teltonika_firmware"),
+        "available_models": TELTONIKA_MODELS,
+        "schema": get_model_schema(model_id),
+        "values": cfg.get("teltonika_params") or {},
+        "pending": pending,
+        "pending_reads": pending_reads,
+        "pending_detect_command_id": pending_detect_command_id,
+        "has_pending_reads": has_pending_reads,
+    }
+
+
+@router.put("/{device_id}/parameters/model")
+async def set_device_parameter_model(
+    device_id: int,
+    body: dict,
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("send_commands")),
+):
+    """Set the Teltonika hardware model for parameter schema selection."""
+    from protocols.teltonika_params import TELTONIKA_MODELS
+    from models.models import Device
+
+    db = get_db()
+    device = await db.get_device_by_id(device_id)
+    _require_teltonika_device(device)
+
+    model_id = (body.get("model") or "").strip().lower() or None
+    valid_ids = {m["id"] for m in TELTONIKA_MODELS}
+    if model_id is not None and model_id not in valid_ids:
+        raise HTTPException(status_code=400, detail=f"Unsupported model '{model_id}'")
+
+    async with db.get_session() as session:
+        dev = await session.get(Device, device_id)
+        if not dev:
+            raise HTTPException(status_code=404, detail="Device not found")
+        cfg = dict(dev.config or {})
+        cfg["model"] = model_id
+        dev.config = cfg
+        await session.flush()
+
+    return {"ok": True, "model": model_id}
+
+
+@router.post("/{device_id}/parameters/read")
+async def read_device_parameters(
+    device_id: int,
+    body: dict,
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("send_commands")),
+):
+    """Queue chunked `getparam` commands for the requested parameter IDs."""
+    from protocols.teltonika_params import chunk_getparam_commands
+
+    db = get_db()
+    device = await db.get_device_by_id(device_id)
+    _require_teltonika_device(device)
+    if not device.is_active:
+        raise HTTPException(status_code=400, detail="Cannot send command to a disabled device")
+
+    param_ids = body.get("param_ids") or []
+    cmds = chunk_getparam_commands(param_ids)
+    if not cmds:
+        raise HTTPException(status_code=400, detail="No valid parameter IDs provided")
+
+    queued_ids = []
+    for full_cmd in cmds:
+        arg = full_cmd[len("getparam "):]
+        res = await db.create_command(
+            CommandCreate(device_id=device_id, command_type="getparam", payload=arg)
+        )
+        queued_ids.append(res.id)
+
+    return {"ok": True, "queued_commands": len(queued_ids), "command_ids": queued_ids}
+
+
+@router.post("/{device_id}/parameters/write")
+async def write_device_parameters(
+    device_id: int,
+    body: dict,
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("send_commands")),
+):
+    """Queue chunked `setparam` commands for modified parameters."""
+    from protocols.teltonika_params import chunk_setparam_commands
+
+    db = get_db()
+    device = await db.get_device_by_id(device_id)
+    _require_teltonika_device(device)
+    if not device.is_active:
+        raise HTTPException(status_code=400, detail="Cannot send command to a disabled device")
+
+    changes = body.get("changes") or {}
+    if not isinstance(changes, dict) or not changes:
+        raise HTTPException(status_code=400, detail="No parameter changes provided")
+
+    cmds = chunk_setparam_commands(changes)
+    if not cmds:
+        raise HTTPException(status_code=400, detail="No valid parameter changes provided")
+
+    queued_ids = []
+    for full_cmd in cmds:
+        arg = full_cmd[len("setparam "):]
+        res = await db.create_command(
+            CommandCreate(device_id=device_id, command_type="setparam", payload=arg)
+        )
+        queued_ids.append(res.id)
+
+    return {"ok": True, "queued_commands": len(queued_ids), "command_ids": queued_ids}
+
+
+@router.post("/{device_id}/parameters/detect")
+async def detect_device_parameter_model(
+    device_id: int,
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("send_commands")),
+):
+    """Queue a `getver` command to auto-detect Teltonika firmware / model."""
+    db = get_db()
+    device = await db.get_device_by_id(device_id)
+    _require_teltonika_device(device)
+    if not device.is_active:
+        raise HTTPException(status_code=400, detail="Cannot send command to a disabled device")
+
+    res = await db.create_command(
+        CommandCreate(device_id=device_id, command_type="getver", payload="getver")
+    )
+    return {"ok": True, "command_id": res.id}

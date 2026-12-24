@@ -710,8 +710,9 @@ async def get_protocols():
             "native_events":     getattr(decoder, "NATIVE_EVENTS", []),
             "port":              getattr(decoder, "PORT", None),
             "protocol_types":    getattr(decoder, "PROTOCOL_TYPES", ["tcp"]),
-            "supports_commands": len(cmds) > 0,
-            "supports_camera":   getattr(decoder, "SUPPORTS_CAMERA", False),
+            "supports_commands":   len(cmds) > 0,
+            "supports_camera":     getattr(decoder, "SUPPORTS_CAMERA", False),
+            "supports_parameters": getattr(decoder, "SUPPORTS_PARAMETERS", False),
         }
     for intg_meta in IntegrationRegistry.all():
         pid = intg_meta["provider_id"]
@@ -721,8 +722,9 @@ async def get_protocols():
             "native_events":     [],
             "port":              None,
             "protocol_types":    ["cloud"],
-            "supports_commands": supports_cmds,
-            "supports_camera":   False,
+            "supports_commands":   supports_cmds,
+            "supports_camera":     False,
+            "supports_parameters": False,
         }
     return {
         "protocols":       ProtocolRegistry.list_protocols(),

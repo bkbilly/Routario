@@ -563,8 +563,12 @@ function switchModalTab(tabId, btn) {
     const commandTabsBar = document.getElementById('commandTabsBar');
     if (commandTabsBar) commandTabsBar.style.display = tabId === 'commands' ? 'flex' : 'none';
     if (tabId !== 'commands') { clearInterval(commandHistoryInterval); commandHistoryInterval = null; }
+    if (tabId !== 'parameters' && typeof stopDeviceParametersPolling === 'function') stopDeviceParametersPolling();
     if (tabId === 'alerts') _ensureAlertOptionsLoaded(editingDeviceId);
     if (tabId === 'rawdata'  && editingDeviceId) loadRawDataForModal(editingDeviceId);
+    if (tabId === 'parameters' && editingDeviceId && typeof loadDeviceParameters === 'function') {
+        loadDeviceParameters(editingDeviceId);
+    }
     if (tabId === 'commands' && editingDeviceId) {
         currentCommandDeviceId = editingDeviceId;
         currentCommandDevice   = devices.find(d => d.id === editingDeviceId);
@@ -604,6 +608,8 @@ function openAddDeviceModal() {
     document.getElementById('submitBtn').style.display       = '';
     const commandsTabBtnAdd = document.getElementById('commandsTabBtn');
     if (commandsTabBtnAdd) commandsTabBtnAdd.style.display = 'none';
+    const paramsTabBtnAdd = document.getElementById('parametersTabBtn');
+    if (paramsTabBtnAdd) paramsTabBtnAdd.style.display = 'none';
     const rawDataTabBtnAdd = document.querySelector('.modal-tab[data-tab="rawdata"]');
     if (rawDataTabBtnAdd) rawDataTabBtnAdd.style.display = hasPermission('view_history') ? '' : 'none';
     const alertsTabBtnAdd = document.querySelector('.modal-tab[data-tab="alerts"]');
@@ -678,6 +684,11 @@ function openDeviceModal(deviceId, startTab = 'general') {
     const isDevDisabled = d.is_active === false;
     const commandsTabBtnEdit = document.getElementById('commandsTabBtn');
     if (commandsTabBtnEdit) commandsTabBtnEdit.style.display = (!isDevDisabled && d.supports_commands && hasPermission('send_commands')) ? '' : 'none';
+    const paramsTabBtnEdit = document.getElementById('parametersTabBtn');
+    if (paramsTabBtnEdit) {
+        const supportsParams = protocolInfo[d.protocol]?.supports_parameters ?? false;
+        paramsTabBtnEdit.style.display = (!isDevDisabled && supportsParams && hasPermission('send_commands')) ? '' : 'none';
+    }
     const rawDataTabBtnEdit = document.querySelector('.modal-tab[data-tab="rawdata"]');
     if (rawDataTabBtnEdit) rawDataTabBtnEdit.style.display = hasPermission('view_history') ? '' : 'none';
     const alertsTabBtnEdit = document.querySelector('.modal-tab[data-tab="alerts"]');
@@ -773,6 +784,7 @@ function _snapshotDeviceModal() {
         customAttrs:   readCustomAttributes(),
         alertRows:     alertRows,
         disabled:      document.getElementById('deviceDisabled')?.checked,
+        paramDrafts:   typeof _paramsDrafts !== 'undefined' ? _paramsDrafts : {},
     });
 }
 
@@ -781,7 +793,9 @@ function closeDeviceModal(force = false) {
         if (!confirm('You have unsaved changes. Discard them?')) return;
     }
     _deviceModalSnapshot = null;
+    if (typeof _paramsDrafts !== 'undefined') _paramsDrafts = {};
     closeDeviceUsersDropdown();
+    if (typeof stopDeviceParametersPolling === 'function') stopDeviceParametersPolling();
     document.getElementById('deviceModal').classList.remove('active');
     clearInterval(commandHistoryInterval);
     commandHistoryInterval = null;

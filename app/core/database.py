@@ -1951,6 +1951,42 @@ class DatabaseService:
                 sent_cmd.acked_at = datetime.utcnow()
                 sent_cmd.response = response_text or "ACK"
 
+                # Sync Teltonika parameter / firmware ACKs into device.config
+                if response_text:
+                    dev = await session.get(Device, device_id)
+                    if dev and dev.protocol == "teltonika":
+                        from protocols.teltonika_params import (
+                            parse_teltonika_param_response,
+                            detect_model_from_getver,
+                        )
+                        cfg = dict(dev.config or {})
+                        ctype = (sent_cmd.command_type or "").lower()
+                        payload_l = (sent_cmd.payload or "").strip().lower()
+
+                        if ctype in ("getparam", "setparam") or (
+                            ctype == "custom" and payload_l.startswith(("getparam ", "setparam "))
+                        ):
+                            parsed = parse_teltonika_param_response(
+                                response_text,
+                                sent_command_type=ctype,
+                                sent_payload=sent_cmd.payload,
+                            )
+                            if parsed:
+                                params_cache = dict(cfg.get("teltonika_params") or {})
+                                now_iso = datetime.utcnow().isoformat() + "Z"
+                                for pid, val in parsed.items():
+                                    params_cache[str(pid)] = {"value": val, "updated_at": now_iso}
+                                cfg["teltonika_params"] = params_cache
+                                dev.config = cfg
+                        elif ctype in ("getver", "getinfo") or (
+                            ctype == "custom" and payload_l.startswith(("getver", "getinfo"))
+                        ):
+                            cfg["teltonika_firmware"] = response_text.strip()
+                            detected = detect_model_from_getver(response_text)
+                            if detected and not cfg.get("model"):
+                                cfg["model"] = detected
+                            dev.config = cfg
+
             await session.flush()
             return True
 
