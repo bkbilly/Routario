@@ -55,7 +55,7 @@
             'https://hooks.slack.com/services/demo/telemetry',
         ],
         permissions: [
-            'view_dashboard', 'view_management', 'view_devices', 'edit_devices', 'send_commands',
+            'view_dashboard', 'view_management', 'view_devices', 'edit_devices', 'send_commands', 'manage_device_parameters',
             'manage_alerts', 'manage_integrations', 'manage_geofences', 'view_history',
             'manage_routes', 'manage_logbook', 'manage_fuel', 'manage_maintenance',
             'voice_ptt', 'live_share', 'manage_users', 'manage_drivers', 'manage_sim_cards', 'manage_mfa',
@@ -2066,7 +2066,118 @@
                 billing_status: demoCompanies[idx].billing_status || 'active',
             });
         }
-        if (apiPath === '/protocols') return json({ protocols: ['teltonika', 'gt06', 'osmand'], protocol_info: { teltonika: { port: 5027, protocol_types: ['tcp'] }, gt06: { port: 5023, protocol_types: ['tcp'] }, osmand: { port: 5055, protocol_types: ['http'] } } });
+        if (apiPath === '/protocols') return json({
+            protocols: ['teltonika', 'gt06', 'osmand'],
+            protocol_info: {
+                teltonika: { port: 5027, protocol_types: ['tcp', 'udp'], supports_commands: true, supports_camera: true, supports_parameters: true },
+                gt06: { port: 5023, protocol_types: ['tcp'], supports_commands: false, supports_camera: false, supports_parameters: false },
+                osmand: { port: 5055, protocol_types: ['http'], supports_commands: false, supports_camera: false, supports_parameters: false },
+            },
+        });
+        if (apiPath.match(/^\/devices\/\d+\/parameters$/)) {
+            const devId = parseInt(apiPath.split('/')[2], 10);
+            const dev = devices.find(d => d.id === devId);
+            if (!dev) return json({ detail: 'Device not found' }, 404);
+            if (dev.protocol !== 'teltonika') return json({ detail: `Protocol '${dev.protocol}' does not support device parameters` }, 400);
+            const cfg = dev.config || {};
+            const sim = (typeof demoSimCards !== 'undefined' ? demoSimCards.find(s => s.device_id === devId) : null);
+            const demoSchema = [
+                { id: '101', category: 'System', label: 'Ignition Settings (Source)', type: 'enum', options: [{ value: '0', label: '0 - DIN1' }, { value: '1', label: '1 - DIN1 or Accelerometer' }, { value: '4', label: '4 - Power Voltage' }], description: 'Source used to determine ignition state.' },
+                { id: '102', category: 'System', label: 'Sleep Mode', type: 'enum', options: [{ value: '0', label: '0 - Disable' }, { value: '2', label: '2 - Deep Sleep' }, { value: '3', label: '3 - Online Deep Sleep' }], description: 'Power-saving sleep mode.' },
+                { id: '103', category: 'System', label: 'Sleep Timeout', type: 'int', min: 1, max: 3000, unit: 'min', depends_on: { id: '102', neq: '0', reason: 'Requires Sleep Mode (#102) ≠ Disable' }, description: 'Delay before entering sleep mode.' },
+                { id: '108', category: 'System', label: 'LED Indication', type: 'bool', description: 'Enable or disable physical status LEDs.' },
+                { id: '2001', category: 'GPRS & Server', label: 'APN', type: 'string', critical: true, description: 'Cellular Access Point Name.' },
+                { id: '2004', category: 'GPRS & Server', label: 'Server Domain / IP', type: 'string', critical: true, description: 'Primary server hostname or IP.' },
+                { id: '2005', category: 'GPRS & Server', label: 'Server Port', type: 'int', min: 1, max: 65535, critical: true, description: 'Primary server port.' },
+                { id: '2010', category: 'GPRS & Server', label: 'Secondary Server Mode', type: 'enum', critical: true, options: [{ value: '0', label: '0 - Disable' }, { value: '1', label: '1 - Backup' }, { value: '2', label: '2 - Duplicate' }], description: 'Backup or duplicate server mode.' },
+                { id: '10000', category: 'Data Acquisition', label: 'Home On Stop: Min Period', type: 'int', min: 0, max: 2592000, unit: 's', description: 'Acquisition interval while stopped.' },
+                { id: '10050', category: 'Data Acquisition', label: 'Home Moving: Min Period', type: 'int', min: 0, max: 2592000, unit: 's', description: 'Acquisition interval while moving.' },
+                { id: '11600', category: 'Features', label: 'Towing Detection Priority', type: 'enum', options: [{ value: '0', label: '0 - None' }, { value: '1', label: '1 - Low' }, { value: '2', label: '2 - High' }], description: 'Towing detection priority.' },
+                { id: '11605', category: 'Features', label: 'Towing Threshold', type: 'float', min: 0, max: 5, unit: 'g', depends_on: { id: '11600', neq: '0', reason: 'Requires Towing Detection Priority (#11600) ≠ None' }, description: 'Acceleration threshold.' },
+                { id: '134', category: 'Bluetooth & Beacons', label: 'Beacon Detection Mode', type: 'enum', options: [{ value: '0', label: '0 - Disable' }, { value: '1', label: '1 - All Beacons' }, { value: '2', label: '2 - Configured Beacons' }], description: 'BLE beacon scanning mode.' },
+                { id: 'beacon_list', category: 'Bluetooth & Beacons', label: 'Configured Beacon List', type: 'list', start_id: 1600, count: 20, item_type: 'string', placeholder: 'UUID-Major-Minor', depends_on: { id: '134', eq: '2', reason: 'Requires Beacon Detection Mode (#134) = 2' }, description: 'Configured BLE beacons (1600–1619).' },
+                { id: '50000', category: 'I/O Priorities', label: 'Ignition Priority', type: 'enum', options: [{ value: '0', label: '0 - None' }, { value: '1', label: '1 - Low' }, { value: '2', label: '2 - High' }], description: 'Ignition (IO 239) reporting priority.' },
+            ];
+            if (!cfg.teltonika_params) {
+                const nowIso = new Date().toISOString();
+                cfg.teltonika_params = {
+                    '101': { value: '1', updated_at: nowIso },
+                    '102': { value: '2', updated_at: nowIso },
+                    '103': { value: '5', updated_at: nowIso },
+                    '108': { value: '1', updated_at: nowIso },
+                    '2001': { value: 'internet', updated_at: nowIso },
+                    '2004': { value: 'demo.routario.local', updated_at: nowIso },
+                    '2005': { value: '5027', updated_at: nowIso },
+                    '2010': { value: '0', updated_at: nowIso },
+                    '10000': { value: '3600', updated_at: nowIso },
+                    '10050': { value: '60', updated_at: nowIso },
+                    '11600': { value: '2', updated_at: nowIso },
+                    '11605': { value: '0.4', updated_at: nowIso },
+                    '134': { value: '2', updated_at: nowIso },
+                    '50000': { value: '2', updated_at: nowIso },
+                };
+                cfg.model = cfg.model || 'fmc920';
+                cfg.teltonika_firmware = cfg.teltonika_firmware || 'Ver:03.29.00.Rev.18 FMC920';
+                dev.config = cfg;
+            }
+            return json({
+                model: cfg.model || null,
+                firmware: cfg.teltonika_firmware || null,
+                available_models: [{ id: 'fmc920', label: 'Teltonika FMC920', description: 'Demo FMC920 schema' }],
+                schema: cfg.model === 'fmc920' ? demoSchema : [],
+                values: cfg.teltonika_params || {},
+                pending: {},
+                pending_reads: {},
+                pending_detect_command_id: null,
+                has_pending_reads: false,
+                sms_available: Boolean(sim),
+                sim_phone_number: sim?.phone_number || null,
+                sms_auth_fields: [
+                    { key: 'sms_login', label: 'SMS Login', type: 'text', placeholder: 'SMS Login' },
+                    { key: 'sms_password', label: 'SMS Password', type: 'password', placeholder: 'SMS Password' },
+                ],
+                sms_auth: { sms_login: cfg.sms_login || '', sms_password: cfg.sms_password || '' },
+            });
+        }
+        if (apiPath.match(/^\/devices\/\d+\/parameters\/model$/) && method === 'PUT') {
+            const devId = parseInt(apiPath.split('/')[2], 10);
+            const dev = devices.find(d => d.id === devId);
+            if (!dev) return json({ detail: 'Device not found' }, 404);
+            dev.config = { ...(dev.config || {}), model: body.model || null };
+            return json({ ok: true, model: dev.config.model });
+        }
+        if (apiPath.match(/^\/devices\/\d+\/parameters\/sms-auth$/) && method === 'PUT') {
+            const devId = parseInt(apiPath.split('/')[2], 10);
+            const dev = devices.find(d => d.id === devId);
+            if (!dev) return json({ detail: 'Device not found' }, 404);
+            const sa = body.sms_auth || {};
+            dev.config = { ...(dev.config || {}), sms_login: sa.sms_login || '', sms_password: sa.sms_password || '' };
+            return json({ ok: true });
+        }
+        if (apiPath.match(/^\/devices\/\d+\/parameters\/(read|write|detect|reparse)$/) && method === 'POST') {
+            const parts = apiPath.split('/');
+            const devId = parseInt(parts[2], 10);
+            const action = parts[4];
+            const dev = devices.find(d => d.id === devId);
+            if (!dev) return json({ detail: 'Device not found' }, 404);
+            dev.config = dev.config || {};
+            const nowIso = new Date().toISOString();
+            if (action === 'write' && body.changes) {
+                const vals = { ...(dev.config.teltonika_params || {}) };
+                Object.entries(body.changes).forEach(([k, v]) => { vals[String(k)] = { value: String(v), updated_at: nowIso }; });
+                dev.config.teltonika_params = vals;
+                return json({ ok: true, transport: body.transport || 'gprs', queued_commands: 1, command_ids: [] });
+            }
+            if (action === 'detect') {
+                dev.config.model = 'fmc920';
+                dev.config.teltonika_firmware = 'Ver:03.29.00.Rev.18 FMC920';
+                return json({ ok: true, transport: body.transport || 'gprs', command_id: 999 });
+            }
+            if (action === 'reparse') {
+                return json({ ok: true, parsed_count: Object.keys(dev.config.teltonika_params || {}).length });
+            }
+            return json({ ok: true, transport: body.transport || 'gprs', queued_commands: 1, command_ids: [] });
+        }
         if (apiPath === '/tiles/maps' || apiPath === '/tiles/maps/admin') {
             return json([
                 {

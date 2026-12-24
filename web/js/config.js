@@ -492,6 +492,15 @@ function initGlobalAlertWebSocket() {
                 if (typeof loadAlertRuleHistoryData === 'function') {
                     loadAlertRuleHistoryData();
                 }
+                if (typeof refreshSelectedDashboardRoute === 'function') {
+                    refreshSelectedDashboardRoute({ force: true });
+                }
+                if (typeof _paramsDeviceId !== 'undefined' && _paramsDeviceId && document.getElementById('tab-parameters')?.classList.contains('active') && typeof loadDeviceParameters === 'function') {
+                    loadDeviceParameters(_paramsDeviceId, { silent: true });
+                }
+                if (typeof currentCommandDeviceId !== 'undefined' && currentCommandDeviceId && document.getElementById('historyCommandTab')?.classList.contains('active') && typeof loadCommandHistory === 'function') {
+                    loadCommandHistory();
+                }
             }
             _globalWsHasConnected = true;
         };
@@ -532,6 +541,19 @@ function initGlobalAlertWebSocket() {
     } catch (e) {
         console.warn('[WebSocket] Global init failed:', e);
     }
+}
+
+if (typeof window !== 'undefined') {
+    const _triggerImmediateReconnect = () => {
+        if (document.hidden) return;
+        if (!localStorage.getItem('auth_token') || !localStorage.getItem('user_id')) return;
+        if (!_globalWs || _globalWs.readyState === WebSocket.CLOSED || _globalWs.readyState === WebSocket.CLOSING) {
+            _globalWsReconnectDelay = 2000;
+            initGlobalAlertWebSocket();
+        }
+    };
+    window.addEventListener('online', _triggerImmediateReconnect);
+    document.addEventListener('visibilitychange', _triggerImmediateReconnect);
 }
 
 const _recentAlertKeys = new Set();

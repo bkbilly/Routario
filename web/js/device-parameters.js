@@ -7,13 +7,16 @@ let _paramsData          = null;   // { model, firmware, available_models, schem
 let _paramsDataSig       = null;
 let _paramsDrafts        = {};     // { [paramId]: string }
 let _paramsSearch        = '';
-let _paramsActiveCat     = 'all';
 let _paramsOnlyChanged   = false;
 let _paramsOnlyPending   = false;
 let _paramsExpandedCats  = new Set();
 let _paramsPollTimer     = null;
 let _paramsSearchTimer   = null;
 let _paramsListReadStart = {};     // { [listId]: nextStartOffset }
+let _paramsTransport     = 'gprs'; // 'gprs' | 'sms'
+let _paramsSmsAuth       = {};
+let _paramsShowSmsPw     = false;
+let _paramsConnectionLost = false;
 
 function stopDeviceParametersPolling() {
     if (_paramsPollTimer) {
@@ -30,6 +33,9 @@ function _syncLocalDeviceConfig(deviceId, data) {
     if (data.model !== undefined) dev.config.model = data.model;
     if (data.firmware !== undefined) dev.config.teltonika_firmware = data.firmware;
     if (data.values !== undefined) dev.config.teltonika_params = data.values;
+    if (data.sms_auth && typeof data.sms_auth === 'object') {
+        Object.assign(dev.config, data.sms_auth);
+    }
 }
 
 async function loadDeviceParameters(deviceId, { silent = false } = {}) {
@@ -41,11 +47,13 @@ async function loadDeviceParameters(deviceId, { silent = false } = {}) {
     if (!silent) {
         _paramsDrafts = {};
         _paramsSearch = '';
-        _paramsActiveCat = 'all';
         _paramsOnlyChanged = false;
         _paramsOnlyPending = false;
         _paramsExpandedCats = new Set();
         _paramsListReadStart = {};
+        _paramsTransport = 'gprs';
+        _paramsShowSmsPw = false;
+        _paramsConnectionLost = false;
         _paramsDataSig = null;
         container.innerHTML = '<div class="dp-state-msg"><span class="loading"></span> Loading device parameters…</div>';
     }
@@ -57,6 +65,8 @@ async function loadDeviceParameters(deviceId, { silent = false } = {}) {
             throw new Error(err.detail || 'Failed to load parameters');
         }
         const nextData = await res.json();
+        const wasOffline = _paramsConnectionLost;
+        _paramsConnectionLost = false;
         const nextSig = JSON.stringify({
             model: nextData.model,
             firmware: nextData.firmware,
@@ -65,10 +75,17 @@ async function loadDeviceParameters(deviceId, { silent = false } = {}) {
             pending_reads: nextData.pending_reads,
             pending_detect_command_id: nextData.pending_detect_command_id,
             has_pending_reads: nextData.has_pending_reads,
+            sms_available: nextData.sms_available,
+            sim_phone_number: nextData.sim_phone_number,
+            sms_auth_fields: nextData.sms_auth_fields,
         });
-        const changed = !silent || nextSig !== _paramsDataSig;
+        const changed = !silent || wasOffline || nextSig !== _paramsDataSig;
         _paramsData = nextData;
         _paramsDataSig = nextSig;
+        if (!silent) {
+            _paramsSmsAuth = { ...(nextData.sms_auth || {}) };
+            if (!nextData.sms_available) _paramsTransport = 'gprs';
+        }
         _syncLocalDeviceConfig(deviceId, _paramsData);
         if (changed) {
             renderDeviceParameters();
@@ -91,9 +108,25 @@ async function loadDeviceParameters(deviceId, { silent = false } = {}) {
             stopDeviceParametersPolling();
         }
     } catch (e) {
+        if (silent && _paramsData) {
+            if (!_paramsConnectionLost) {
+                _paramsConnectionLost = true;
+                renderDeviceParameters();
+            }
+            return;
+        }
         stopDeviceParametersPolling();
         container.innerHTML = `<div class="dp-state-msg dp-error">${_esc(e.message)}</div>`;
     }
+}
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+        const tab = document.getElementById('tab-parameters');
+        if (_paramsDeviceId && tab && tab.classList.contains('active')) {
+            loadDeviceParameters(_paramsDeviceId, { silent: true });
+        }
+    });
 }
 
 async function onParamModelChange(modelId) {
@@ -160,7 +193,7 @@ async function handleImportCfgFile(file) {
         Object.entries(imported).forEach(([pid, val]) => {
             const valStr = val === null || val === undefined ? '' : String(val);
             const confirmed = _paramsData?.values?.[String(pid)]?.value;
-            if (confirmed !== undefined && String(confirmed) === valStr) {
+            if (confirmed !== undefined && _normalizeDecimalStr(confirmed) === _normalizeDecimalStr(valStr)) {
                 delete _paramsDrafts[String(pid)];
             } else if (valStr !== '' || confirmed !== undefined) {
                 _paramsDrafts[String(pid)] = valStr;
@@ -174,17 +207,62 @@ async function handleImportCfgFile(file) {
     }
 }
 
+function _getSmsPrefix() {
+    const login = (_paramsSmsAuth.sms_login || '').trim();
+    const pw = (_paramsSmsAuth.sms_password || '').trim();
+    if (login && pw) return `${login} ${pw} `;
+    if (pw) return ` ${pw} `;
+    if (login) return `${login}  `;
+    return '  ';
+}
+
+function _getParamTransportBody() {
+    if (_paramsTransport === 'sms' && _paramsData?.sms_available) {
+        return {
+            transport: 'sms',
+            sms_auth: { ..._paramsSmsAuth },
+        };
+    }
+    return { transport: 'gprs' };
+}
+
+async function saveParamSmsAuth() {
+    if (!_paramsDeviceId) return;
+    try {
+        const res = await apiFetch(`${API_BASE}/devices/${_paramsDeviceId}/parameters/sms-auth`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sms_auth: { ..._paramsSmsAuth } }),
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || 'Failed to save SMS credentials');
+        }
+        _syncLocalDeviceConfig(_paramsDeviceId, { sms_auth: { ..._paramsSmsAuth } });
+        showAlert('SMS credentials saved', 'success');
+    } catch (e) {
+        showAlert(e.message, 'error');
+    }
+}
+
 async function autoDetectParamModel() {
     if (!_paramsDeviceId) return;
     try {
         const res = await apiFetch(`${API_BASE}/devices/${_paramsDeviceId}/parameters/detect`, {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(_getParamTransportBody()),
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.detail || 'Failed to queue detection command');
         }
-        showAlert('Queued getver command. Waiting for device reply…', 'info');
+        showAlert(
+            _paramsTransport === 'sms'
+                ? `Sent getver via SMS to ${_paramsData?.sim_phone_number || 'SIM'}`
+                : 'Queued getver command. Waiting for device reply…',
+            'info'
+        );
         await loadDeviceParameters(_paramsDeviceId, { silent: true });
     } catch (e) {
         showAlert(e.message, 'error');
@@ -197,11 +275,16 @@ async function readParamIds(paramIds, label = 'parameters') {
         const res = await apiFetch(`${API_BASE}/devices/${_paramsDeviceId}/parameters/read`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ param_ids: paramIds }),
+            body: JSON.stringify({ param_ids: paramIds, ..._getParamTransportBody() }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || 'Failed to queue read');
-        showAlert(`Queued ${data.queued_commands || 1} getparam command(s) for ${label}`, 'info');
+        showAlert(
+            data.transport === 'sms'
+                ? `Sent ${data.queued_commands || 1} getparam SMS(s) for ${label}`
+                : `Queued ${data.queued_commands || 1} getparam command(s) for ${label}`,
+            'info'
+        );
         await loadDeviceParameters(_paramsDeviceId, { silent: true });
     } catch (e) {
         showAlert(e.message, 'error');
@@ -275,7 +358,10 @@ async function applyParamDrafts() {
     const keys = Object.keys(_paramsDrafts);
     if (keys.length === 0) return;
 
-    const previewCmds = _buildSetparamPreview(_paramsDrafts);
+    const isSms = _paramsTransport === 'sms' && _paramsData?.sms_available;
+    const smsPrefix = isSms ? _getSmsPrefix() : '';
+    const maxLen = isSms ? Math.max(40, Math.min(140, 160 - smsPrefix.length)) : 140;
+    const previewCmds = _buildSetparamPreview(_paramsDrafts, maxLen).map(c => isSms ? `${smsPrefix}${c}` : c);
     const schema = _paramsData?.schema || [];
     const hasCritical = keys.some(pid => {
         const meta = schema.find(p => String(p.id) === String(pid));
@@ -284,7 +370,10 @@ async function applyParamDrafts() {
     const warnLine = hasCritical
         ? '\n\n⚠️ Warning: You are modifying critical GPRS/Server connectivity parameters. A wrong value can disconnect the device.'
         : '';
-    const msgText = `The following command(s) will be queued to send:\n\n${previewCmds.join('\n')}${warnLine}\n\nProceed?`;
+    const targetDesc = isSms
+        ? `SMS to ${_paramsData?.sim_phone_number || 'assigned SIM'}`
+        : 'GPRS command queue';
+    const msgText = `The following command(s) will be sent via ${targetDesc}:\n\n${previewCmds.join('\n')}${warnLine}\n\nProceed?`;
     if (!confirm(msgText)) {
         return;
     }
@@ -293,12 +382,17 @@ async function applyParamDrafts() {
         const res = await apiFetch(`${API_BASE}/devices/${_paramsDeviceId}/parameters/write`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ changes: _paramsDrafts }),
+            body: JSON.stringify({ changes: _paramsDrafts, ..._getParamTransportBody() }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || 'Failed to queue parameter changes');
         _paramsDrafts = {};
-        showAlert(`Queued ${data.queued_commands || 1} setparam command(s)`, 'success');
+        showAlert(
+            data.transport === 'sms'
+                ? `Sent ${data.queued_commands || 1} setparam SMS(s)`
+                : `Queued ${data.queued_commands || 1} setparam command(s)`,
+            'success'
+        );
         await loadDeviceParameters(_paramsDeviceId, { silent: true });
     } catch (e) {
         showAlert(e.message, 'error');
@@ -311,11 +405,19 @@ function discardParamDrafts() {
     renderDeviceParameters();
 }
 
+function _normalizeDecimalStr(val) {
+    const s = val === null || val === undefined ? '' : String(val);
+    if (/^-?\d+\.\d+$/.test(s)) {
+        return s.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+    }
+    return s;
+}
+
 function setParamDraft(paramId, value) {
     const pid = String(paramId);
     const confirmed = _paramsData?.values?.[pid]?.value;
     const valStr = value === null || value === undefined ? '' : String(value);
-    if (confirmed !== undefined && String(confirmed) === valStr) {
+    if (confirmed !== undefined && _normalizeDecimalStr(confirmed) === _normalizeDecimalStr(valStr)) {
         delete _paramsDrafts[pid];
     } else {
         _paramsDrafts[pid] = valStr;
@@ -535,7 +637,11 @@ function _renderListParam(param) {
     const slots = _getListSlots(param);
     const batchOffset = _paramsListReadStart[param.id] || 0;
     const batchEnd = Math.min(batchOffset + 10, Number(param.count || 0));
+    const isSmsMode = _paramsTransport === 'sms' && Boolean(_paramsData?.sms_available);
     const dep = _checkParamDependency(param);
+    const readSlotBtnHtml = isSmsMode
+        ? ''
+        : `<button type="button" class="btn btn-sm btn-secondary" onclick="readNextListBatch('${_esc(param.id)}', 10)"><i class="mdi mdi-download-outline"></i> Read Slots ${batchOffset + 1}–${batchEnd}</button>`;
     const depBadge = !dep.met
         ? `<span class="dp-dep-badge"><i class="mdi mdi-lock-outline"></i> ${_esc(dep.reason)}</span>`
         : '';
@@ -549,6 +655,10 @@ function _renderListParam(param) {
             const confText = s.conf !== undefined && s.conf !== '' ? `<span class="dp-confirmed-text"${confTitle}>Current: <code>${_esc(s.conf)}</code></span>` : '';
             const readEntry = _getPendingReadEntry(s.pid);
             const isReading = Boolean(readEntry);
+            const isSmsSlot = _paramsTransport === 'sms' && Boolean(_paramsData?.sms_available);
+            const slotReadBtn = isSmsSlot
+                ? ''
+                : `<button type="button" class="btn btn-sm btn-secondary dp-icon-btn" title="${isReading ? 'Click to cancel pending read' : `Read slot ${s.pid}`}" onclick="${isReading ? `cancelPendingParamCommand(${readEntry.command_id}, 'Pending read')` : `readParamIds(['${s.pid}'], 'slot ${s.pid}')`}"><i class="mdi ${isReading ? 'mdi-loading mdi-spin' : 'mdi-refresh'}"></i></button>`;
             return `
                 <div class="dp-list-slot">
                     <span class="dp-slot-id">#${s.idx + 1} (${s.pid})</span>
@@ -556,7 +666,7 @@ function _renderListParam(param) {
                     ${confText}
                     ${_renderPendingReadBadge(s.pid)}
                     ${_renderPendingBadge(s.pid)}
-                    <button type="button" class="btn btn-sm btn-secondary dp-icon-btn" title="${isReading ? 'Click to cancel pending read' : `Read slot ${s.pid}`}" onclick="${isReading ? `cancelPendingParamCommand(${readEntry.command_id}, 'Pending read')` : `readParamIds(['${s.pid}'], 'slot ${s.pid}')`}"><i class="mdi ${isReading ? 'mdi-loading mdi-spin' : 'mdi-refresh'}"></i></button>
+                    ${slotReadBtn}
                     <button type="button" class="btn btn-sm btn-danger dp-icon-btn" ${!dep.met ? 'disabled' : ''} title="Clear slot ${s.pid}" onclick="setParamDraft('${s.pid}', ''); renderDeviceParameters();"><i class="mdi mdi-close"></i></button>
                 </div>
             `;
@@ -571,9 +681,7 @@ function _renderListParam(param) {
                     ${depBadge ? `<div class="dp-row-meta">${depBadge}</div>` : ''}
                 </div>
                 <div class="dp-row-actions">
-                    <button type="button" class="btn btn-sm btn-secondary" onclick="readNextListBatch('${_esc(param.id)}', 10)">
-                        <i class="mdi mdi-download-outline"></i> Read Slots ${batchOffset + 1}–${batchEnd}
-                    </button>
+                    ${readSlotBtnHtml}
                     <button type="button" class="btn btn-sm btn-primary" ${!dep.met ? 'disabled' : ''} onclick="addListParamSlot('${_esc(param.id)}')">
                         <i class="mdi mdi-plus"></i> Add
                     </button>
@@ -647,13 +755,23 @@ function renderDeviceParameters() {
         ? `<div class="dp-fw-badge" title="${_esc(firmware)}"><i class="mdi mdi-chip"></i> ${_esc(firmware)}</div>`
         : '';
 
+    const offlineBanner = _paramsConnectionLost
+        ? `<div class="dp-pending-banner" style="background:rgba(245,158,11,0.14);color:#f59e0b;"><span class="loading"></span> Connection lost — retrying automatically…</div>`
+        : '';
+
     const pendingBanner = (has_pending_reads || Object.keys(_paramsData.pending || {}).length > 0 || Object.keys(_paramsData.pending_reads || {}).length > 0)
         ? `<div class="dp-pending-banner"><span class="loading"></span> Waiting for device command acknowledgement… (auto-refreshing)</div>`
         : '';
 
-    const detectBtnHtml = pending_detect_command_id
-        ? `<button type="button" class="btn btn-sm btn-danger dp-tool-btn" onclick="cancelPendingParamCommand(${pending_detect_command_id}, 'Auto-detect')" title="Cancel pending getver auto-detect"><i class="mdi mdi-loading mdi-spin"></i> Cancel Detect</button>`
-        : `<button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="autoDetectParamModel()" title="Send getver to detect firmware/model"><i class="mdi mdi-auto-fix"></i> Auto-detect</button>`;
+    const isSmsMode = _paramsTransport === 'sms' && Boolean(_paramsData.sms_available);
+    const detectBtnHtml = isSmsMode
+        ? ''
+        : (pending_detect_command_id
+            ? `<button type="button" class="btn btn-sm btn-danger dp-tool-btn" onclick="cancelPendingParamCommand(${pending_detect_command_id}, 'Auto-detect')" title="Cancel pending getver auto-detect"><i class="mdi mdi-loading mdi-spin"></i> Cancel Detect</button>`
+            : `<button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="autoDetectParamModel()" title="Send getver to detect firmware/model"><i class="mdi mdi-auto-fix"></i> Auto-detect</button>`);
+    const reparseBtnHtml = isSmsMode
+        ? ''
+        : `<button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="reparseDeviceParameters()" title="Re-parse already received getparam/setparam responses from command history"><i class="mdi mdi-history"></i> Re-parse</button>`;
 
     const draftCount = Object.keys(_paramsDrafts).length;
     if (draftCount === 0) _paramsOnlyChanged = false;
@@ -692,29 +810,47 @@ function renderDeviceParameters() {
         }));
     const fullSchema = [...schema, ...customSchemaItems];
 
-    const categories = [...new Set(fullSchema.map(p => p.category))];
-    const catSelectOpts = `<option value="all"${_paramsActiveCat === 'all' ? ' selected' : ''}>All Categories (${fullSchema.length})</option>` +
-        categories.map(cat => {
-            const cnt = fullSchema.filter(p => p.category === cat).length;
-            return `<option value="${_esc(cat)}"${_paramsActiveCat === cat ? ' selected' : ''}>${_esc(cat)} (${cnt})</option>`;
-        }).join('');
-
     const changedFilterBtnHtml = `<button type="button" id="paramsChangedFilterBtn" class="btn btn-sm dp-tool-btn ${_paramsOnlyChanged ? 'btn-primary' : 'btn-secondary'}" style="display:${draftCount > 0 ? '' : 'none'};" onclick="toggleParamsOnlyChanged()"><i class="mdi mdi-filter-outline"></i> Changes (${draftCount})</button>`;
     const pendingFilterBtnHtml = pendingCount > 0
         ? `<button type="button" id="paramsPendingFilterBtn" class="btn btn-sm dp-tool-btn ${_paramsOnlyPending ? 'btn-primary' : 'btn-secondary'}" onclick="toggleParamsOnlyPending()"><i class="mdi mdi-clock-outline"></i> Pending (${pendingCount})</button>`
         : '';
 
-    const subToolbarHtml = (model && schema.length > 0) ? `
+    const subToolbarHtml = (model && fullSchema.length > 0) ? `
         <div class="dp-toolbar-sub">
             <div class="dp-search-wrap">
                 <i class="mdi mdi-magnify"></i>
                 <input type="search" data-param-focus="__search__" class="form-input dp-input dp-input-search" placeholder="Search ID or name…" value="${_esc(_paramsSearch)}" oninput="onParamsSearchInput(this.value)">
             </div>
-            <select class="form-input dp-input dp-input-cat" style="height:32px;" onchange="_paramsActiveCat=this.value; renderDeviceParameters();">
-                ${catSelectOpts}
-            </select>
             ${changedFilterBtnHtml}
             ${pendingFilterBtnHtml}
+        </div>
+    ` : '';
+
+    const smsAuthFields = _paramsData.sms_auth_fields || [];
+    const hasPwField = smsAuthFields.some(f => f.type === 'password');
+    const smsAuthInputsHtml = smsAuthFields.map(f => {
+        const val = _paramsSmsAuth[f.key] || '';
+        const inputType = f.type === 'password' ? (_paramsShowSmsPw ? 'text' : 'password') : 'text';
+        const width = f.type === 'password' ? '130px' : '120px';
+        return `<input type="${inputType}" data-param-focus="__sms_${_esc(f.key)}__" class="form-input dp-input" style="width:${width};" placeholder="${_esc(f.placeholder || f.label)}" value="${_esc(val)}" oninput="_paramsSmsAuth['${_esc(f.key)}']=this.value">`;
+    }).join('');
+    const smsPwToggleHtml = hasPwField
+        ? `<button type="button" class="btn btn-sm btn-secondary dp-icon-btn" onclick="_paramsShowSmsPw=!_paramsShowSmsPw; renderDeviceParameters();" title="${_paramsShowSmsPw ? 'Hide password' : 'Show password'}"><i class="mdi ${_paramsShowSmsPw ? 'mdi-eye-off-outline' : 'mdi-eye-outline'}"></i></button>`
+        : '';
+    const smsSaveBtnHtml = smsAuthFields.length > 0
+        ? `<button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="saveParamSmsAuth()" title="Save SMS credentials for this device"><i class="mdi mdi-content-save-outline"></i> Save</button>`
+        : '';
+
+    const smsToggleHtml = _paramsData.sms_available ? `
+        <div class="dp-toolbar-sub">
+            <span class="dp-toolbar-label">Send via:</span>
+            <button type="button" class="btn btn-sm dp-tool-btn ${_paramsTransport === 'gprs' ? 'btn-primary' : 'btn-secondary'}" onclick="_paramsTransport='gprs'; renderDeviceParameters();">
+                <i class="mdi mdi-lan-connect"></i> GPRS
+            </button>
+            <button type="button" class="btn btn-sm dp-tool-btn ${_paramsTransport === 'sms' ? 'btn-primary' : 'btn-secondary'}" onclick="_paramsTransport='sms'; renderDeviceParameters();" title="Send commands via SMS to ${_esc(_paramsData.sim_phone_number || '')}">
+                <i class="mdi mdi-message-text-outline"></i> SMS (${_esc(_paramsData.sim_phone_number || 'SIM')})
+            </button>
+            ${_paramsTransport === 'sms' ? `${smsAuthInputsHtml}${smsPwToggleHtml}${smsSaveBtnHtml}` : ''}
         </div>
     ` : '';
 
@@ -729,9 +865,7 @@ function renderDeviceParameters() {
                 </div>
                 <div class="dp-toolbar-actions">
                     ${detectBtnHtml}
-                    <button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="reparseDeviceParameters()" title="Re-parse already received getparam/setparam responses from command history">
-                        <i class="mdi mdi-history"></i> Re-parse
-                    </button>
+                    ${reparseBtnHtml}
                     <button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="triggerImportCfgFile()" title="Import values from a Teltonika .cfg file">
                         <i class="mdi mdi-file-upload-outline"></i> Import .cfg
                     </button>
@@ -739,8 +873,10 @@ function renderDeviceParameters() {
                 </div>
             </div>
             ${fwBadge}
+            ${smsToggleHtml}
             ${subToolbarHtml}
         </div>
+        ${offlineBanner}
         ${pendingBanner}
     `;
 
@@ -758,7 +894,6 @@ function renderDeviceParameters() {
     const q = _paramsSearch.trim().toLowerCase();
 
     const filtered = fullSchema.filter(p => {
-        if (_paramsActiveCat !== 'all' && p.category !== _paramsActiveCat) return false;
         if (_paramsOnlyChanged) {
             if (p.type === 'list') {
                 const startId = Number(p.start_id);
@@ -805,7 +940,7 @@ function renderDeviceParameters() {
         (byCat[p.category] = byCat[p.category] || []).push(p);
     });
 
-    const forceExpand = Boolean(q || _paramsOnlyChanged || _paramsOnlyPending || _paramsActiveCat !== 'all');
+    const forceExpand = Boolean(q || _paramsOnlyChanged || _paramsOnlyPending);
 
     const sectionsHtml = Object.entries(byCat).map(([cat, items]) => {
         const isExpanded = forceExpand || _paramsExpandedCats.has(cat);
@@ -826,7 +961,7 @@ function renderDeviceParameters() {
                 .map(pid => _getPendingReadEntry(pid)?.command_id)
                 .filter(Boolean)
         )];
-        const readCatBtn = categoryIds.length > 0
+        const readCatBtn = (!isSmsMode && categoryIds.length > 0)
             ? (pendingCatCmdIds.length > 0
                 ? `<button type="button" class="btn btn-sm btn-danger dp-cat-read-btn" title="Click to cancel pending category read" onclick='event.stopPropagation(); cancelPendingParamCommands(${JSON.stringify(pendingCatCmdIds)}, ${JSON.stringify(cat + " read")})'><i class="mdi mdi-loading mdi-spin"></i> Cancel Read</button>`
                 : `<button type="button" class="btn btn-sm btn-secondary dp-cat-read-btn" onclick='event.stopPropagation(); readParamIds(${JSON.stringify(categoryIds)}, ${JSON.stringify(cat)})'><i class="mdi mdi-download-outline"></i> Read Category</button>`)
@@ -867,9 +1002,9 @@ function renderDeviceParameters() {
                     </div>
                     <div class="dp-row-actions">
                         ${_renderScalarInput(p, !dep.met)}
-                        <button type="button" class="btn btn-sm btn-secondary dp-icon-btn" title="${isReading ? 'Click to cancel pending read' : `Read parameter ${pid}`}" onclick="${isReading ? `cancelPendingParamCommand(${readEntry.command_id}, 'Pending read')` : `readParamIds(['${pid}'], '#${pid}')`}">
+                        ${isSmsMode ? '' : `<button type="button" class="btn btn-sm btn-secondary dp-icon-btn" title="${isReading ? 'Click to cancel pending read' : `Read parameter ${pid}`}" onclick="${isReading ? `cancelPendingParamCommand(${readEntry.command_id}, 'Pending read')` : `readParamIds(['${pid}'], '#${pid}')`}">
                             <i class="mdi ${isReading ? 'mdi-loading mdi-spin' : 'mdi-refresh'}"></i>
-                        </button>
+                        </button>`}
                     </div>
                 </div>
             `;
@@ -894,7 +1029,7 @@ function renderDeviceParameters() {
         <div class="dp-custom-bar">
             <span class="dp-toolbar-label">Custom ID:</span>
             <input type="text" id="customParamIdInput" data-param-focus="__custom_id__" class="form-input dp-input dp-input-custom-id" placeholder="e.g. 108">
-            <button type="button" class="btn btn-sm btn-secondary" onclick="readCustomParamId()"><i class="mdi mdi-download-outline"></i> Read ID</button>
+            ${isSmsMode ? '' : `<button type="button" class="btn btn-sm btn-secondary" onclick="readCustomParamId()"><i class="mdi mdi-download-outline"></i> Read ID</button>`}
             <input type="text" id="customParamValInput" data-param-focus="__custom_val__" class="form-input dp-input dp-input-custom-val" placeholder="New value (optional)">
             <button type="button" class="btn btn-sm btn-secondary" onclick="stageCustomParamValue()"><i class="mdi mdi-plus"></i> Stage</button>
         </div>

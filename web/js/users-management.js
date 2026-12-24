@@ -21,7 +21,7 @@ let _usrAssignedDevices = new Set();
 const PERMISSION_GROUPS = [
     { label: 'Dashboard', perms: [['view_dashboard','View Dashboard'],['view_history','View History'],['manage_geofences','Manage Geofences'],['manage_routes','Manage Routes'],['manage_logbook','Manage Logbook'],['manage_fuel','Manage Fuel'],['manage_maintenance','Manage Maintenance'],['voice_ptt','Voice PTT'],['live_share','Live Share']] },
     { label: 'Management', perms: [['view_management','View Management'],['manage_users','Manage Users'],['manage_drivers','Manage Drivers'],['manage_sim_cards','Manage SIM Cards'],['manage_mfa',"Manage Users' MFA"]] },
-    { label: 'Device Management', perms: [['view_devices','View Devices'],['edit_devices','Edit Devices'],['send_commands','Send Commands'],['manage_alerts','Manage Alerts'],['manage_integrations','Manage Integrations']] },
+    { label: 'Device Management', perms: [['view_devices','View Devices'],['edit_devices','Edit Devices'],['send_commands','Send Commands'],['manage_device_parameters','Manage Device Parameters'],['manage_alerts','Manage Alerts'],['manage_integrations','Manage Integrations']] },
     { label: 'Fleet Reports', perms: [['view_reports','View Reports'],['llm','AI Copilot & LLM Reports'],['view_health','View Health Checks'],['view_audit','View Audit Log']] },
     { label: 'User Settings', perms: [['manage_api_keys','Manage API Keys'],['manage_tickets','Manage Tickets'],['manage_webhooks','Manage Webhooks'],['manage_backups','Backup & Restore']] },
 ];
@@ -32,6 +32,7 @@ const PERMISSION_DEPENDENCIES = {
     'view_devices': ['view_management'],
     'edit_devices': ['view_devices'],
     'send_commands': ['view_devices'],
+    'manage_device_parameters': ['view_devices', 'send_commands'],
     'manage_alerts': ['view_devices'],
     'manage_integrations': ['view_devices'],
 
@@ -432,6 +433,7 @@ function _usrRenderPermissions() {
         'manage_users',
         'manage_mfa',
         'manage_sim_cards',
+        'manage_device_parameters',
         'view_health',
         'manage_backups',
         'manage_integrations',

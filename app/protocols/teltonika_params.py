@@ -1165,6 +1165,27 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
 
     # ── SMS & Authorized Numbers ────────────────────────────────────────
     {
+        "id": "3000",
+        "category": "SMS & Security",
+        "label": "Allow SMS Data Sending",
+        "type": "bool",
+        "description": "Allow receiving and replying to SMS commands.",
+    },
+    {
+        "id": "3001",
+        "category": "SMS & Security",
+        "label": "SMS Login",
+        "type": "string",
+        "description": "Username required in SMS commands (leave empty for none).",
+    },
+    {
+        "id": "3002",
+        "category": "SMS & Security",
+        "label": "SMS Password",
+        "type": "string",
+        "description": "Password required in SMS commands (leave empty for none).",
+    },
+    {
         "id": "authorized_numbers",
         "category": "SMS & Security",
         "label": "Authorized Phone Numbers",
@@ -1443,6 +1464,15 @@ _GETPARAM_PAIR_RE = re.compile(
 _SETPARAM_PAIR_RE = re.compile(r"(\d+)\s*:\s*([^;\r\n]*)")
 
 
+def _normalize_param_value(val: str) -> str:
+    """Normalize Teltonika decimal strings like '0.400000' -> '0.4' and '9.000000' -> '9'."""
+    s = val.strip()
+    if re.fullmatch(r"-?\d+\.\d+", s):
+        s = re.sub(r"(\.\d*?[1-9])0+$", r"\1", s)
+        s = re.sub(r"\.0+$", "", s)
+    return s
+
+
 def parse_teltonika_param_response(
     response_text: str,
     sent_command_type: Optional[str] = None,
@@ -1478,11 +1508,11 @@ def parse_teltonika_param_response(
         if id_val_matches:
             saw_param_id = True
             for pid, val in id_val_matches:
-                parsed[pid.strip()] = val.strip()
+                parsed[pid.strip()] = _normalize_param_value(val)
         elif saw_param_id:
             m = re.match(r"^(\d+)\s*:\s*(.*)$", seg, re.DOTALL)
             if m:
-                parsed[m.group(1).strip()] = m.group(2).strip()
+                parsed[m.group(1).strip()] = _normalize_param_value(m.group(2))
 
     if parsed:
         return parsed
@@ -1493,7 +1523,7 @@ def parse_teltonika_param_response(
     ):
         body = re.sub(r"^new\s+value\s*", "", text, flags=re.IGNORECASE).strip()
         for pid, val in _SETPARAM_PAIR_RE.findall(body):
-            parsed[pid.strip()] = val.strip()
+            parsed[pid.strip()] = _normalize_param_value(val)
         if parsed:
             return parsed
 
@@ -1501,7 +1531,7 @@ def parse_teltonika_param_response(
         if lower in ("ok", "ack") and sent_payload:
             raw_pairs = re.sub(r"^setparam\s+", "", sent_payload.strip(), flags=re.IGNORECASE)
             for pid, val in _SETPARAM_PAIR_RE.findall(raw_pairs):
-                parsed[pid.strip()] = val.strip()
+                parsed[pid.strip()] = _normalize_param_value(val)
 
     return parsed
 
@@ -1562,6 +1592,30 @@ def detect_model_from_getver(response_text: str) -> Optional[str]:
         if m["id"].upper() in upper:
             return m["id"]
     return None
+
+
+TELTONIKA_SMS_AUTH_FIELDS: List[Dict[str, str]] = [
+    {"key": "sms_login", "label": "SMS Login", "type": "text", "placeholder": "SMS Login"},
+    {"key": "sms_password", "label": "SMS Password", "type": "password", "placeholder": "SMS Password"},
+]
+
+
+def format_teltonika_sms_prefix(sms_login: str = "", sms_password: str = "") -> str:
+    """Build Teltonika SMS auth prefix: '<login> <password> ' (two spaces if both empty)."""
+    login = (sms_login or "").strip()
+    pw = (sms_password or "").strip()
+    if login and pw:
+        return f"{login} {pw} "
+    if pw:
+        return f" {pw} "
+    if login:
+        return f"{login}  "
+    return "  "
+
+
+def format_teltonika_sms_command(cmd: str, sms_login: str = "", sms_password: str = "") -> str:
+    """Prepend Teltonika SMS auth prefix to a command."""
+    return f"{format_teltonika_sms_prefix(sms_login, sms_password)}{cmd}"
 
 
 def parse_teltonika_cfg_bytes(raw_bytes: bytes) -> Dict[str, Any]:

@@ -687,7 +687,8 @@ function openDeviceModal(deviceId, startTab = 'general') {
     const paramsTabBtnEdit = document.getElementById('parametersTabBtn');
     if (paramsTabBtnEdit) {
         const supportsParams = protocolInfo[d.protocol]?.supports_parameters ?? false;
-        paramsTabBtnEdit.style.display = (!isDevDisabled && supportsParams && hasPermission('send_commands')) ? '' : 'none';
+        const canManageParams = isAdmin || (isCompanyAdmin && hasPermission('manage_device_parameters'));
+        paramsTabBtnEdit.style.display = (!isDevDisabled && supportsParams && canManageParams) ? '' : 'none';
     }
     const rawDataTabBtnEdit = document.querySelector('.modal-tab[data-tab="rawdata"]');
     if (rawDataTabBtnEdit) rawDataTabBtnEdit.style.display = hasPermission('view_history') ? '' : 'none';

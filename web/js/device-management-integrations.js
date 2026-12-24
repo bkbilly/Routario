@@ -48,7 +48,8 @@ function onProtocolChange(existingIntg = null) {
     const paramsBtn = document.getElementById('parametersTabBtn');
     if (paramsBtn) {
         const isDisabled = document.getElementById('deviceDisabled')?.checked;
-        const supportsParams = Boolean(editingDeviceId) && !isDisabled && (protocolInfo[selected]?.supports_parameters || false) && hasPermission('send_commands');
+        const canManageParams = isAdmin || (isCompanyAdmin && hasPermission('manage_device_parameters'));
+        const supportsParams = Boolean(editingDeviceId) && !isDisabled && (protocolInfo[selected]?.supports_parameters || false) && canManageParams;
         paramsBtn.style.display = supportsParams ? '' : 'none';
         const activeTab = document.querySelector('.modal-tab.active');
         if (!supportsParams && activeTab?.dataset?.tab === 'parameters') {

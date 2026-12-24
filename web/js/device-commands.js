@@ -508,12 +508,23 @@ async function loadCommandHistory() {
         
     } catch (error) {
         console.error('Error loading command history:', error);
-        document.getElementById('commandHistoryBody').innerHTML = `
-            <tr><td colspan="5" style="text-align: center; color: var(--accent-danger);">
-                Failed to load command history
-            </td></tr>
-        `;
+        const tbody = document.getElementById('commandHistoryBody');
+        if (tbody && !tbody.querySelector('tr[data-cmd-id]')) {
+            tbody.innerHTML = `
+                <tr><td colspan="5" style="text-align: center; color: var(--accent-danger);">
+                    Failed to load command history (retrying…)
+                </td></tr>
+            `;
+        }
     }
+}
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+        if (currentCommandDeviceId && document.getElementById('historyCommandTab')?.classList.contains('active')) {
+            loadCommandHistory();
+        }
+    });
 }
 
 function renderCommandHistory(commands) {

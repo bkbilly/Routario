@@ -2211,16 +2211,18 @@ body.light-theme .cmp-chip {
 }
 
 .dp-input {
-    padding: 0.36rem 0.6rem;
+    height: 32px;
+    padding: 0.32rem 0.6rem;
     font-size: 0.82rem;
+    box-sizing: border-box;
 }
 
 .dp-input-model { min-width: 190px; font-size: 0.84rem; }
 .dp-input-search { flex: 1; min-width: 180px; }
 .dp-input-cat { min-width: 185px; }
-.dp-input-enum { min-width: 170px; }
-.dp-input-int { width: 125px; }
-.dp-input-str { min-width: 190px; }
+.dp-input-enum { flex: 1; min-width: 0; max-width: 100%; }
+.dp-input-int { flex: 1; min-width: 0; max-width: 100%; }
+.dp-input-str { flex: 1; min-width: 0; max-width: 100%; }
 .dp-input-slot { flex: 1; min-width: 190px; padding: 0.32rem 0.55rem; }
 .dp-input-custom-id { width: 100px; padding: 0.32rem 0.5rem; }
 .dp-input-custom-val { flex: 1; min-width: 140px; padding: 0.32rem 0.5rem; }
@@ -2350,9 +2352,22 @@ body.light-theme .cmp-chip {
 .dp-row-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.45rem;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    width: clamp(220px, 36%, 320px);
+    flex-shrink: 0;
     max-width: 100%;
+}
+
+.dp-row-actions > .dp-row-actions {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+}
+
+.dp-row-actions > .dp-bool-wrap {
+    flex: 1;
 }
 
 @media (max-width: 640px) {
@@ -2383,9 +2398,15 @@ body.light-theme .cmp-chip {
 }
 
 .dp-icon-btn {
-    padding: 0.25rem 0.45rem;
+    height: 32px;
+    width: 32px;
+    padding: 0;
     min-width: 0;
     line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
 .dp-badge {

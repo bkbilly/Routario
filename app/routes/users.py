@@ -36,6 +36,7 @@ REGULAR_USER_FORBIDDEN_PERMISSIONS = {
     "manage_users",
     "manage_mfa",
     "manage_sim_cards",
+    "manage_device_parameters",
     "view_health",
     "manage_backups",
     "manage_integrations",
@@ -78,6 +79,7 @@ PERMISSION_DEPENDENCIES = {
     "view_devices": ["view_management"],
     "edit_devices": ["view_devices"],
     "send_commands": ["view_devices"],
+    "manage_device_parameters": ["view_devices", "send_commands"],
     "manage_alerts": ["view_devices"],
     "manage_integrations": ["view_devices"],
     # Dashboard

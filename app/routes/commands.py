@@ -338,7 +338,12 @@ async def get_device_commands(
 #  Teltonika Device Parameters (getparam / setparam)
 # =====================================================================
 
-def _require_teltonika_device(device) -> None:
+def _require_teltonika_device(device, caller: Optional[User] = None) -> None:
+    if caller is not None and not (caller.is_admin or caller.is_company_admin):
+        raise HTTPException(
+            status_code=403,
+            detail="Device parameters are restricted to administrators",
+        )
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
     decoder = ProtocolRegistry.get_decoder(device.protocol)
@@ -353,11 +358,12 @@ def _require_teltonika_device(device) -> None:
 async def get_device_parameters(
     device_id: int,
     caller: User = Depends(verify_device_access),
-    _: User = Depends(require_permission("send_commands")),
+    _: User = Depends(require_permission("manage_device_parameters")),
 ):
     """Return Teltonika parameter schema, confirmed cached values, and pending setparam changes."""
     from protocols.teltonika_params import (
         TELTONIKA_MODELS,
+        TELTONIKA_SMS_AUTH_FIELDS,
         get_model_schema,
         extract_setparam_pairs,
         extract_getparam_ids,
@@ -365,7 +371,7 @@ async def get_device_parameters(
 
     db = get_db()
     device = await db.get_device_by_id(device_id)
-    _require_teltonika_device(device)
+    _require_teltonika_device(device, caller)
 
     cfg = device.config or {}
     model_id = cfg.get("model")
@@ -413,7 +419,113 @@ async def get_device_parameters(
         "pending_reads": pending_reads,
         "pending_detect_command_id": pending_detect_command_id,
         "has_pending_reads": has_pending_reads,
+        "sms_available": _check_device_sms_available(device)[0],
+        "sim_phone_number": device.sim_card.phone_number if device.sim_card else None,
+        "sms_auth_fields": TELTONIKA_SMS_AUTH_FIELDS,
+        "sms_auth": {
+            f["key"]: cfg.get(f["key"], "")
+            for f in TELTONIKA_SMS_AUTH_FIELDS
+        },
+        "sms_login": cfg.get("sms_login", ""),
+        "sms_password": cfg.get("sms_password", ""),
     }
+
+
+def _check_device_sms_available(device):
+    """Return (sms_available, sim_card, integration) for a device."""
+    sim = getattr(device, "sim_card", None)
+    if not sim or not sim.provider_id:
+        return False, sim, None
+    from sim_integrations import SimProviderRegistry
+    integration = SimProviderRegistry.get(sim.provider_id)
+    if not integration or not getattr(integration, "SUPPORTS_SMS", False):
+        return False, sim, integration
+    return True, sim, integration
+
+
+async def _send_teltonika_sms_commands(
+    device_id: int,
+    commands_list: list[str],
+    sms_login: str,
+    sms_password: str,
+    caller: User,
+    request: Request,
+) -> int:
+    """Format and send Teltonika parameter commands via the device's assigned SIM card."""
+    from models.models import Device, SimCard, SimSmsLog
+    from protocols.teltonika_params import format_teltonika_sms_command
+    from core.audit import write_audit_log
+
+    db = get_db()
+    device = await db.get_device_by_id(device_id)
+    sms_ok, sim, integration = _check_device_sms_available(device)
+    if not sms_ok or not sim or not integration:
+        raise HTTPException(
+            status_code=400,
+            detail="Device does not have an assigned SIM card that supports SMS",
+        )
+
+    sent_count = 0
+    async with db.get_session() as session:
+        db_sim = await session.get(SimCard, sim.id)
+        db_dev = await session.get(Device, device_id)
+        if db_dev:
+            cfg = dict(db_dev.config or {})
+            cfg["sms_login"] = (sms_login or "").strip()
+            cfg["sms_password"] = (sms_password or "").strip()
+            db_dev.config = cfg
+
+        for cmd in commands_list:
+            sms_text = format_teltonika_sms_command(cmd, sms_login, sms_password)
+            if len(sms_text) > 160:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Formatted SMS exceeds 160 characters ({len(sms_text)})",
+                )
+            ok = False
+            detail = ""
+            send_error = None
+            try:
+                ok, detail = await integration.send_sms(
+                    db_sim.credentials or {}, db_sim.phone_number, sms_text
+                )
+            except Exception as e:
+                send_error = str(e)
+                detail = send_error
+
+            session.add(SimSmsLog(
+                sim_card_id=db_sim.id,
+                company_id=db_sim.company_id,
+                user_id=caller.id,
+                phone_number=db_sim.phone_number,
+                provider_id=db_sim.provider_id,
+                message=sms_text,
+                status="sent" if (ok and send_error is None) else "failed",
+                provider_response=detail,
+            ))
+            await session.flush()
+
+            if send_error is not None:
+                raise HTTPException(status_code=400, detail=send_error)
+            if not ok:
+                raise HTTPException(status_code=400, detail=detail or "Failed to send SMS")
+            sent_count += 1
+
+    await write_audit_log(
+        "sim_card.sms_sent",
+        actor=caller,
+        company_id=sim.company_id,
+        target_type="sim_card",
+        target_id=str(sim.id),
+        request=request,
+        metadata={
+            "phone_number": sim.phone_number,
+            "provider_id": sim.provider_id,
+            "command_count": sent_count,
+            "source": "device_parameters",
+        },
+    )
+    return sent_count
 
 
 @router.put("/{device_id}/parameters/model")
@@ -421,7 +533,7 @@ async def set_device_parameter_model(
     device_id: int,
     body: dict,
     caller: User = Depends(verify_device_access),
-    _: User = Depends(require_permission("send_commands")),
+    _: User = Depends(require_permission("manage_device_parameters")),
 ):
     """Set the Teltonika hardware model for parameter schema selection."""
     from protocols.teltonika_params import TELTONIKA_MODELS
@@ -429,7 +541,7 @@ async def set_device_parameter_model(
 
     db = get_db()
     device = await db.get_device_by_id(device_id)
-    _require_teltonika_device(device)
+    _require_teltonika_device(device, caller)
 
     model_id = (body.get("model") or "").strip().lower() or None
     valid_ids = {m["id"] for m in TELTONIKA_MODELS}
@@ -448,26 +560,77 @@ async def set_device_parameter_model(
     return {"ok": True, "model": model_id}
 
 
+@router.put("/{device_id}/parameters/sms-auth")
+async def set_device_sms_auth(
+    device_id: int,
+    body: dict,
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("manage_device_parameters")),
+):
+    """Save SMS login and password in device.config for Teltonika SMS commands."""
+    from models.models import Device
+
+    db = get_db()
+    device = await db.get_device_by_id(device_id)
+    _require_teltonika_device(device, caller)
+
+    sms_auth = body.get("sms_auth") or {}
+    sms_login = (sms_auth.get("sms_login") if isinstance(sms_auth, dict) else None)
+    if sms_login is None:
+        sms_login = body.get("sms_login") or ""
+    sms_password = (sms_auth.get("sms_password") if isinstance(sms_auth, dict) else None)
+    if sms_password is None:
+        sms_password = body.get("sms_password") or ""
+    sms_login = str(sms_login).strip()
+    sms_password = str(sms_password).strip()
+
+    async with db.get_session() as session:
+        dev = await session.get(Device, device_id)
+        if not dev:
+            raise HTTPException(status_code=404, detail="Device not found")
+        cfg = dict(dev.config or {})
+        cfg["sms_login"] = sms_login
+        cfg["sms_password"] = sms_password
+        dev.config = cfg
+        await session.flush()
+
+    return {"ok": True, "sms_login": sms_login, "sms_password": sms_password}
+
+
 @router.post("/{device_id}/parameters/read")
 async def read_device_parameters(
     device_id: int,
     body: dict,
+    request: Request,
     caller: User = Depends(verify_device_access),
-    _: User = Depends(require_permission("send_commands")),
+    _: User = Depends(require_permission("manage_device_parameters")),
 ):
-    """Queue chunked `getparam` commands for the requested parameter IDs."""
-    from protocols.teltonika_params import chunk_getparam_commands
+    """Queue chunked `getparam` commands (via GPRS or SMS) for the requested parameter IDs."""
+    from protocols.teltonika_params import chunk_getparam_commands, format_teltonika_sms_prefix
 
     db = get_db()
     device = await db.get_device_by_id(device_id)
-    _require_teltonika_device(device)
+    _require_teltonika_device(device, caller)
     if not device.is_active:
         raise HTTPException(status_code=400, detail="Cannot send command to a disabled device")
 
+    transport = (body.get("transport") or "gprs").strip().lower()
+    sms_auth = body.get("sms_auth") if isinstance(body.get("sms_auth"), dict) else {}
+    sms_login = sms_auth.get("sms_login", body.get("sms_login") or "")
+    sms_password = sms_auth.get("sms_password", body.get("sms_password") or "")
+    prefix_len = len(format_teltonika_sms_prefix(sms_login, sms_password)) if transport == "sms" else 0
+    max_len = max(40, min(140, 160 - prefix_len))
+
     param_ids = body.get("param_ids") or []
-    cmds = chunk_getparam_commands(param_ids)
+    cmds = chunk_getparam_commands(param_ids, max_len=max_len)
     if not cmds:
         raise HTTPException(status_code=400, detail="No valid parameter IDs provided")
+
+    if transport == "sms":
+        sent_count = await _send_teltonika_sms_commands(
+            device_id, cmds, sms_login, sms_password, caller, request
+        )
+        return {"ok": True, "transport": "sms", "queued_commands": sent_count, "command_ids": []}
 
     queued_ids = []
     for full_cmd in cmds:
@@ -477,22 +640,23 @@ async def read_device_parameters(
         )
         queued_ids.append(res.id)
 
-    return {"ok": True, "queued_commands": len(queued_ids), "command_ids": queued_ids}
+    return {"ok": True, "transport": "gprs", "queued_commands": len(queued_ids), "command_ids": queued_ids}
 
 
 @router.post("/{device_id}/parameters/write")
 async def write_device_parameters(
     device_id: int,
     body: dict,
+    request: Request,
     caller: User = Depends(verify_device_access),
-    _: User = Depends(require_permission("send_commands")),
+    _: User = Depends(require_permission("manage_device_parameters")),
 ):
-    """Queue chunked `setparam` commands for modified parameters."""
-    from protocols.teltonika_params import chunk_setparam_commands
+    """Queue chunked `setparam` commands (via GPRS or SMS) for modified parameters."""
+    from protocols.teltonika_params import chunk_setparam_commands, format_teltonika_sms_prefix
 
     db = get_db()
     device = await db.get_device_by_id(device_id)
-    _require_teltonika_device(device)
+    _require_teltonika_device(device, caller)
     if not device.is_active:
         raise HTTPException(status_code=400, detail="Cannot send command to a disabled device")
 
@@ -500,9 +664,22 @@ async def write_device_parameters(
     if not isinstance(changes, dict) or not changes:
         raise HTTPException(status_code=400, detail="No parameter changes provided")
 
-    cmds = chunk_setparam_commands(changes)
+    transport = (body.get("transport") or "gprs").strip().lower()
+    sms_auth = body.get("sms_auth") if isinstance(body.get("sms_auth"), dict) else {}
+    sms_login = sms_auth.get("sms_login", body.get("sms_login") or "")
+    sms_password = sms_auth.get("sms_password", body.get("sms_password") or "")
+    prefix_len = len(format_teltonika_sms_prefix(sms_login, sms_password)) if transport == "sms" else 0
+    max_len = max(40, min(140, 160 - prefix_len))
+
+    cmds = chunk_setparam_commands(changes, max_len=max_len)
     if not cmds:
         raise HTTPException(status_code=400, detail="No valid parameter changes provided")
+
+    if transport == "sms":
+        sent_count = await _send_teltonika_sms_commands(
+            device_id, cmds, sms_login, sms_password, caller, request
+        )
+        return {"ok": True, "transport": "sms", "queued_commands": sent_count, "command_ids": []}
 
     queued_ids = []
     for full_cmd in cmds:
@@ -512,33 +689,49 @@ async def write_device_parameters(
         )
         queued_ids.append(res.id)
 
-    return {"ok": True, "queued_commands": len(queued_ids), "command_ids": queued_ids}
+    return {"ok": True, "transport": "gprs", "queued_commands": len(queued_ids), "command_ids": queued_ids}
 
 
 @router.post("/{device_id}/parameters/detect")
 async def detect_device_parameter_model(
     device_id: int,
+    request: Request,
+    body: Optional[dict] = None,
     caller: User = Depends(verify_device_access),
-    _: User = Depends(require_permission("send_commands")),
+    _: User = Depends(require_permission("manage_device_parameters")),
 ):
-    """Queue a `getver` command to auto-detect Teltonika firmware / model."""
+    """Queue a `getver` command (via GPRS or SMS) to auto-detect Teltonika firmware / model."""
     db = get_db()
     device = await db.get_device_by_id(device_id)
-    _require_teltonika_device(device)
+    _require_teltonika_device(device, caller)
     if not device.is_active:
         raise HTTPException(status_code=400, detail="Cannot send command to a disabled device")
+
+    body = body or {}
+    transport = (body.get("transport") or "gprs").strip().lower()
+    if transport == "sms":
+        sms_auth = body.get("sms_auth") if isinstance(body.get("sms_auth"), dict) else {}
+        sent_count = await _send_teltonika_sms_commands(
+            device_id,
+            ["getver"],
+            sms_auth.get("sms_login", body.get("sms_login") or ""),
+            sms_auth.get("sms_password", body.get("sms_password") or ""),
+            caller,
+            request,
+        )
+        return {"ok": True, "transport": "sms", "queued_commands": sent_count}
 
     res = await db.create_command(
         CommandCreate(device_id=device_id, command_type="getver", payload="getver")
     )
-    return {"ok": True, "command_id": res.id}
+    return {"ok": True, "transport": "gprs", "command_id": res.id}
 
 
 @router.post("/{device_id}/parameters/reparse")
 async def reparse_device_parameters(
     device_id: int,
     caller: User = Depends(verify_device_access),
-    _: User = Depends(require_permission("send_commands")),
+    _: User = Depends(require_permission("manage_device_parameters")),
 ):
     """Re-parse all previously received getparam/setparam responses from CommandQueue."""
     from datetime import datetime
@@ -548,7 +741,7 @@ async def reparse_device_parameters(
 
     db = get_db()
     device = await db.get_device_by_id(device_id)
-    _require_teltonika_device(device)
+    _require_teltonika_device(device, caller)
 
     updated_params: dict = {}
     async with db.get_session() as session:
@@ -605,7 +798,7 @@ async def import_device_cfg(
     device_id: int,
     file: UploadFile = File(...),
     caller: User = Depends(verify_device_access),
-    _: User = Depends(require_permission("send_commands")),
+    _: User = Depends(require_permission("manage_device_parameters")),
 ):
     """Parse an uploaded Teltonika `.cfg` file (gzip or text) and return schema-matched parameter values."""
     from protocols.teltonika_params import (
@@ -615,7 +808,7 @@ async def import_device_cfg(
 
     db = get_db()
     device = await db.get_device_by_id(device_id)
-    _require_teltonika_device(device)
+    _require_teltonika_device(device, caller)
 
     raw_bytes = await file.read()
     if len(raw_bytes) > 2 * 1024 * 1024:
