@@ -532,3 +532,69 @@ async def detect_device_parameter_model(
         CommandCreate(device_id=device_id, command_type="getver", payload="getver")
     )
     return {"ok": True, "command_id": res.id}
+
+
+@router.post("/{device_id}/parameters/reparse")
+async def reparse_device_parameters(
+    device_id: int,
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("send_commands")),
+):
+    """Re-parse all previously received getparam/setparam responses from CommandQueue."""
+    from datetime import datetime
+    from models.models import Device, CommandQueue
+    from protocols.teltonika_params import parse_teltonika_param_response
+    from sqlalchemy import select
+
+    db = get_db()
+    device = await db.get_device_by_id(device_id)
+    _require_teltonika_device(device)
+
+    updated_params: dict = {}
+    async with db.get_session() as session:
+        stmt = (
+            select(CommandQueue)
+            .where(CommandQueue.device_id == device_id)
+            .order_by(CommandQueue.created_at.asc(), CommandQueue.id.asc())
+        )
+        rows = (await session.execute(stmt)).scalars().all()
+
+        for row in rows:
+            if row.direction == "sent" and row.status == "acked" and row.response:
+                ctype = (row.command_type or "").lower()
+                payload_l = (row.payload or "").strip().lower()
+                if ctype in ("getparam", "setparam") or (
+                    ctype == "custom" and payload_l.startswith(("getparam ", "setparam "))
+                ):
+                    parsed = parse_teltonika_param_response(
+                        row.response,
+                        sent_command_type=ctype,
+                        sent_payload=row.payload,
+                    )
+                    if parsed:
+                        ts = (row.acked_at or row.created_at or datetime.utcnow()).isoformat() + "Z"
+                        for pid, val in parsed.items():
+                            updated_params[str(pid)] = {"value": val, "updated_at": ts}
+            elif row.direction == "received" and row.payload:
+                parsed = parse_teltonika_param_response(row.payload)
+                if parsed:
+                    ts = (row.created_at or datetime.utcnow()).isoformat() + "Z"
+                    for pid, val in parsed.items():
+                        updated_params[str(pid)] = {"value": val, "updated_at": ts}
+
+        dev = await session.get(Device, device_id)
+        if not dev:
+            raise HTTPException(status_code=404, detail="Device not found")
+        cfg = dict(dev.config or {})
+        existing = dict(cfg.get("teltonika_params") or {})
+        # Keep any clean single values not overwritten, but replace corrupted multi-pair values
+        for pid, entry in existing.items():
+            if pid not in updated_params:
+                val_s = str(entry.get("value") or "")
+                if "Param ID:" not in val_s and "ID:" not in val_s:
+                    updated_params[pid] = entry
+        cfg["teltonika_params"] = updated_params
+        dev.config = cfg
+        await session.flush()
+
+    return {"ok": True, "parsed_count": len(updated_params)}

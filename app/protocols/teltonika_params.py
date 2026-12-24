@@ -271,13 +271,63 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
     {
         "id": "2010",
         "category": "GPRS & Server",
-        "label": "Records ACK Type",
+        "label": "Secondary Server Mode",
         "type": "enum",
+        "critical": True,
         "options": [
-            {"value": "0", "label": "0 - TCP/IP"},
-            {"value": "1", "label": "1 - AVL"},
+            {"value": "0", "label": "0 - Disable"},
+            {"value": "1", "label": "1 - Backup"},
+            {"value": "2", "label": "2 - Duplicate"},
+            {"value": "3", "label": "3 - EGTS"},
         ],
-        "description": "Acknowledgement mode (AVL recommended).",
+        "description": "Backup or duplicate data sending to a secondary server.",
+    },
+    {
+        "id": "2007",
+        "category": "GPRS & Server",
+        "label": "Secondary Server Domain / IP",
+        "type": "string",
+        "critical": True,
+        "depends_on": {"id": "2010", "neq": "0", "reason": "Requires Secondary Server Mode (#2010) ≠ Disable"},
+        "description": "Secondary/backup server hostname or IP address.",
+    },
+    {
+        "id": "2008",
+        "category": "GPRS & Server",
+        "label": "Secondary Server Port",
+        "type": "int",
+        "min": 0,
+        "max": 65535,
+        "critical": True,
+        "depends_on": {"id": "2010", "neq": "0", "reason": "Requires Secondary Server Mode (#2010) ≠ Disable"},
+        "description": "Secondary/backup server port.",
+    },
+    {
+        "id": "2009",
+        "category": "GPRS & Server",
+        "label": "Secondary Server Protocol",
+        "type": "enum",
+        "critical": True,
+        "options": [
+            {"value": "0", "label": "0 - TCP"},
+            {"value": "1", "label": "1 - UDP"},
+            {"value": "3", "label": "3 - MQTT"},
+        ],
+        "depends_on": {"id": "2010", "neq": "0", "reason": "Requires Secondary Server Mode (#2010) ≠ Disable"},
+        "description": "Transport protocol for secondary/backup server.",
+    },
+    {
+        "id": "2021",
+        "category": "GPRS & Server",
+        "label": "Secondary Server TLS Encryption",
+        "type": "enum",
+        "critical": True,
+        "options": [
+            {"value": "0", "label": "0 - None"},
+            {"value": "1", "label": "1 - TLS / DTLS"},
+        ],
+        "depends_on": {"id": "2010", "neq": "0", "reason": "Requires Secondary Server Mode (#2010) ≠ Disable"},
+        "description": "Transport encryption for secondary/backup server.",
     },
     {
         "id": "1000",
@@ -1277,7 +1327,10 @@ def chunk_setparam_commands(changes: Dict[str, str], max_len: int = 140) -> List
 # Response & Pending Command Parsing
 # ---------------------------------------------------------------------------
 
-_GETPARAM_PAIR_RE = re.compile(r"(?:Param\s+)?ID\s*:\s*(\d+)\s+Value\s*:\s*([^;\r\n]*)", re.IGNORECASE)
+_GETPARAM_PAIR_RE = re.compile(
+    r"(?:Param\s+)?ID\s*:\s*(\d+)\s+Value\s*:\s*(.*?)(?=\s*(?:;|(?:Param\s+)?ID\s*:|$))",
+    re.IGNORECASE | re.DOTALL,
+)
 _SETPARAM_PAIR_RE = re.compile(r"(\d+)\s*:\s*([^;\r\n]*)")
 
 

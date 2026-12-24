@@ -114,6 +114,21 @@ async function onParamModelChange(modelId) {
     }
 }
 
+async function reparseDeviceParameters() {
+    if (!_paramsDeviceId) return;
+    try {
+        const res = await apiFetch(`${API_BASE}/devices/${_paramsDeviceId}/parameters/reparse`, {
+            method: 'POST',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Failed to re-parse parameters');
+        showAlert(`Re-parsed ${data.parsed_count || 0} parameter(s) from command history`, 'success');
+        await loadDeviceParameters(_paramsDeviceId, { silent: true });
+    } catch (e) {
+        showAlert(e.message, 'error');
+    }
+}
+
 async function autoDetectParamModel() {
     if (!_paramsDeviceId) return;
     try {
@@ -180,6 +195,24 @@ async function cancelPendingParamCommand(commandId, label = 'Pending command') {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || 'Failed to cancel pending command');
+        showAlert(`${label} cancelled`, 'info');
+        await loadDeviceParameters(_paramsDeviceId, { silent: true });
+    } catch (e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+async function cancelPendingParamCommands(commandIds, label = 'Pending read') {
+    if (!_paramsDeviceId || !Array.isArray(commandIds) || commandIds.length === 0) return;
+    const uniqueIds = [...new Set(commandIds.filter(Boolean))];
+    if (uniqueIds.length === 0) return;
+    try {
+        const results = await Promise.all(
+            uniqueIds.map(cid => apiFetch(`${API_BASE}/devices/${_paramsDeviceId}/commands/${cid}`, { method: 'DELETE' }))
+        );
+        if (results.some(r => !r.ok)) {
+            throw new Error('Failed to cancel one or more pending commands');
+        }
         showAlert(`${label} cancelled`, 'info');
         await loadDeviceParameters(_paramsDeviceId, { silent: true });
     } catch (e) {
@@ -583,6 +616,9 @@ function renderDeviceParameters() {
                         ${modelOpts}
                     </select>
                     ${detectBtnHtml}
+                    <button type="button" class="btn btn-sm btn-secondary dp-icon-btn" onclick="reparseDeviceParameters()" title="Re-parse already received getparam/setparam responses from command history">
+                        <i class="mdi mdi-history"></i>
+                    </button>
                 </div>
                 <div class="dp-toolbar-group">
                     <button type="button" class="btn btn-sm btn-secondary" id="paramsDiscardBtn" onclick="discardParamDrafts()" style="display:none;">Discard</button>
@@ -674,8 +710,15 @@ function renderDeviceParameters() {
                 categoryIds.push(String(p.id));
             }
         });
+        const pendingCatCmdIds = [...new Set(
+            categoryIds
+                .map(pid => _getPendingReadEntry(pid)?.command_id)
+                .filter(Boolean)
+        )];
         const readCatBtn = categoryIds.length > 0
-            ? `<button type="button" class="btn btn-sm btn-secondary dp-cat-read-btn" onclick='event.stopPropagation(); readParamIds(${JSON.stringify(categoryIds)}, ${JSON.stringify(cat)})'><i class="mdi mdi-download-outline"></i> Read Category</button>`
+            ? (pendingCatCmdIds.length > 0
+                ? `<button type="button" class="btn btn-sm btn-danger dp-cat-read-btn" title="Click to cancel pending category read" onclick='event.stopPropagation(); cancelPendingParamCommands(${JSON.stringify(pendingCatCmdIds)}, ${JSON.stringify(cat + " read")})'><i class="mdi mdi-loading mdi-spin"></i> Cancel Read</button>`
+                : `<button type="button" class="btn btn-sm btn-secondary dp-cat-read-btn" onclick='event.stopPropagation(); readParamIds(${JSON.stringify(categoryIds)}, ${JSON.stringify(cat)})'><i class="mdi mdi-download-outline"></i> Read Category</button>`)
             : '';
 
         const listItems = isExpanded ? items.filter(p => p.type === 'list').map(_renderListParam).join('') : '';
