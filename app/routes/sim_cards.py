@@ -325,8 +325,8 @@ async def send_sim_sms(
     current_user: User = Depends(require_sim_admin),
 ):
     """Send an SMS message to a SIM card via its configured provider."""
-    clean_msg = (payload.message or "").strip()
-    if not clean_msg:
+    clean_msg = payload.message or ""
+    if not clean_msg.strip():
         raise HTTPException(status_code=400, detail="SMS message cannot be empty")
     if len(clean_msg) > 160:
         raise HTTPException(status_code=400, detail="SMS message cannot exceed 160 characters")

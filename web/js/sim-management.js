@@ -791,8 +791,8 @@ function updateSimSmsCharCount() {
 async function sendSimSms() {
     if (!_smsTargetSimId) return;
     const msgEl = document.getElementById('simSmsMessage');
-    const message = (msgEl?.value || '').trim();
-    if (!message) {
+    const message = msgEl?.value || '';
+    if (!message.trim()) {
         showAlert('Please enter an SMS message', 'error');
         return;
     }

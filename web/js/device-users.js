@@ -151,20 +151,19 @@ function populateDeviceSimCardSelect(selectedSimId = null, currentDeviceId = nul
     if (!sel) return;
 
     // Filter SIM cards:
-    // 1. Must match target company (if specified)
-    // 2. Either unassigned (device_id == null) OR assigned to this current device
+    // 1. Always include the SIM card currently assigned to this device (or explicitly selected)
+    // 2. Otherwise must match target company (if specified) and be unassigned
     const targetComp = companyId != null ? parseInt(companyId, 10) : null;
     const available = allSimCards.filter(s => {
-        if (targetComp && s.company_id && s.company_id !== targetComp) return false;
-        if (!s.device_id) return true;
-        if (currentDeviceId && s.device_id === currentDeviceId) return true;
-        if (selectedSimId && s.id === selectedSimId) return true;
-        return false;
+        if (currentDeviceId && _sameId(s.device_id, currentDeviceId)) return true;
+        if (selectedSimId && _sameId(s.id, selectedSimId)) return true;
+        if (targetComp && s.company_id && !_sameId(s.company_id, targetComp)) return false;
+        return !s.device_id;
     });
 
     sel.innerHTML = '<option value="">— None (No SIM assigned) —</option>' +
         available.map(s => {
-            const isSel = (selectedSimId && s.id === selectedSimId) || (currentDeviceId && s.device_id === currentDeviceId);
+            const isSel = (selectedSimId && _sameId(s.id, selectedSimId)) || (currentDeviceId && _sameId(s.device_id, currentDeviceId));
             const label = `${_esc(s.phone_number)} (${_esc(s.provider_id)}${s.plan_name ? ' - ' + _esc(s.plan_name) : ''})`;
             return `<option value="${s.id}"${isSel ? ' selected' : ''}>${label}</option>`;
         }).join('');

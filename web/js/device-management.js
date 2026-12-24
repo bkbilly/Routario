@@ -693,10 +693,13 @@ function openDeviceModal(deviceId, startTab = 'general') {
     if (isAdmin) populateDeviceCompanySelect(d.company_id);
     populateDeviceSimCardSelect(d.sim_card_id, d.id, d.company_id);
     if (isAdmin || (isCompanyAdmin && hasPermission('manage_sim_cards'))) {
+        const initialSimVal = String(document.getElementById('deviceSimCard')?.value || '');
         loadSimCards().then(() => {
-            if (editingDeviceId === d.id && _deviceModalSnapshot && String(_deviceModalSnapshot.simCard || '') === String(document.getElementById('deviceSimCard')?.value || '')) {
+            if (_sameId(editingDeviceId, d.id) && String(document.getElementById('deviceSimCard')?.value || '') === initialSimVal) {
                 populateDeviceSimCardSelect(d.sim_card_id, d.id, d.company_id);
-                _deviceModalSnapshot.simCard = document.getElementById('deviceSimCard')?.value;
+                if (_deviceModalSnapshot) {
+                    _deviceModalSnapshot = _snapshotDeviceModal();
+                }
             }
         });
     }
@@ -952,8 +955,9 @@ async function handleSubmit(event) {
             config:        newConfig,
             is_active:     !document.getElementById('deviceDisabled')?.checked,
         };
-        if ((isAdmin || (isCompanyAdmin && hasPermission('manage_sim_cards'))) && simCardsLoaded) {
-            payload.sim_card_id = parseInt(document.getElementById('deviceSimCard')?.value) || null;
+        const simSel = document.getElementById('deviceSimCard');
+        if ((isAdmin || (isCompanyAdmin && hasPermission('manage_sim_cards'))) && simCardsLoaded && simSel) {
+            payload.sim_card_id = parseInt(simSel.value, 10) || null;
         }
         if (isAdmin) {
             const companyId = parseInt(document.getElementById('deviceCompany').value) || null;
@@ -993,7 +997,10 @@ async function handleSubmit(event) {
             showAlert(editingDeviceId ? 'Device updated' : 'Device added', 'success');
             _deviceModalSnapshot = null;
             closeDeviceModal(true);
-            await loadDevices();
+            await Promise.all([
+                loadDevices(),
+                ...((isAdmin || (isCompanyAdmin && hasPermission('manage_sim_cards'))) ? [loadSimCards()] : []),
+            ]);
             window.dispatchEvent(new CustomEvent('routario:devices-updated'));
             window.dispatchEvent(new CustomEvent('routario:users-updated'));
         } else {
@@ -1020,7 +1027,10 @@ async function deleteCurrentDevice() {
         if (res.ok) {
             showAlert('Device deleted', 'success');
             closeDeviceModal();
-            await loadDevices();
+            await Promise.all([
+                loadDevices(),
+                ...((isAdmin || (isCompanyAdmin && hasPermission('manage_sim_cards'))) ? [loadSimCards()] : []),
+            ]);
             window.dispatchEvent(new CustomEvent('routario:devices-updated'));
         } else {
             const err = await res.json();
