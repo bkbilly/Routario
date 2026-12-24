@@ -3706,6 +3706,10 @@ body.light-theme .leaflet-bar a:hover {
     color: var(--accent-success, #10b981);
 }
 
+.vp-sensor-val-warn {
+    color: var(--accent-warning, #f59e0b);
+}
+
 .vp-sensor-val-false {
     color: var(--accent-danger, #ef4444);
 }

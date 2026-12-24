@@ -302,13 +302,8 @@ class ThreeDTrackingIntegration(BaseIntegration):
             altitude = float(p.get("Altitude") or 0)
 
             # ── Ignition ──────────────────────────────────────────────────────
-            # The API sends "on" / "off" as a string
-            ignition_raw = str(p.get("Ignition") or "").lower()
-            ignition: bool | None = None
-            if ignition_raw in ("on", "true", "1"):
-                ignition = True
-            elif ignition_raw in ("off", "false", "0"):
-                ignition = False
+            # The API sends "on" / "off" as a string (or bool/0/1)
+            ignition = self._parse_bool(p.get("Ignition"), default=None)
 
             # ── Sensors dict ──────────────────────────────────────────────────
             sensors: dict = {}
@@ -349,7 +344,7 @@ class ThreeDTrackingIntegration(BaseIntegration):
                 sys_name = str(io.get("SystemName") or "").strip()
                 if not sys_name:
                     continue
-                active = bool(io.get("Active", False))
+                active = self._parse_bool(io.get("Active"), default=False)
 
                 # Resolve label: UserDescription → Description → SystemName
                 label = (
@@ -388,3 +383,19 @@ class ThreeDTrackingIntegration(BaseIntegration):
         except Exception as e:
             logger.error(f"3DTracking: parse error for {imei}: {e}", exc_info=True)
             return None
+
+    @staticmethod
+    def _parse_bool(val, default: bool | None = None) -> bool | None:
+        """Safely parse boolean values from native bool, int, or string representations."""
+        if isinstance(val, bool):
+            return val
+        if isinstance(val, (int, float)):
+            return bool(val)
+        if val is None:
+            return default
+        s = str(val).strip().lower()
+        if s in ("on", "true", "1", "yes"):
+            return True
+        if s in ("off", "false", "0", "no"):
+            return False
+        return default

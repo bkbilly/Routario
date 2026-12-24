@@ -124,9 +124,9 @@ class TeltonikaDecoder(BaseProtocolDecoder):
     # ================================================================== #
     IO_DEFINITIONS = [
         # --- Digital / Analog inputs ---
-        {'id': 1, 'name': 'din1'},
-        {'id': 2, 'name': 'din2'},
-        {'id': 3, 'name': 'din3'},
+        {'id': 1, 'name': 'din1', 'boolean': True},
+        {'id': 2, 'name': 'din2', 'boolean': True},
+        {'id': 3, 'name': 'din3', 'boolean': True},
         {'id': 4, 'name': 'pulse_counter_din1'},
         {'id': 5, 'name': 'pulse_counter_din2'},
         {'id': 6, 'name': 'analog_input2', 'multiplier': 0.001},  # mV -> V
@@ -176,27 +176,27 @@ class TeltonikaDecoder(BaseProtocolDecoder):
         {'id': 113, 'name': 'battery_level_percent'},
         {'id': 115, 'name': 'engine_temp', 'multiplier': 0.1, 'signed': True},
         {'id': 175, 'name': 'auto_geofence'},
-        {'id': 179, 'name': 'dout1'},
-        {'id': 180, 'name': 'dout2'},
+        {'id': 179, 'name': 'dout1', 'boolean': True},
+        {'id': 180, 'name': 'dout2', 'boolean': True},
         {'id': 181, 'name': 'pdop', 'multiplier': 0.1},
         {'id': 182, 'name': 'hdop', 'multiplier': 0.1},
         {'id': 199, 'name': 'trip_odometer', 'multiplier': 0.001},  # m -> km
         {'id': 200, 'name': 'sleep_mode'},
         {'id': 205, 'name': 'cell_id_gsm'},
         {'id': 206, 'name': 'gsm_area_code'},
-        {'id': 236, 'name': 'alarm'},
+        {'id': 236, 'name': 'alarm', 'boolean': True},
         {'id': 237, 'name': 'network_type'},
         {'id': 238, 'name': 'user_id'},
-        {'id': 239, 'name': 'ignition'},
-        {'id': 240, 'name': 'movement'},
+        {'id': 239, 'name': 'ignition', 'boolean': True},
+        {'id': 240, 'name': 'movement', 'boolean': True},
         {'id': 241, 'name': 'gsm_operator'},
-        {'id': 246, 'name': 'towing'},
+        {'id': 246, 'name': 'towing', 'boolean': True},
         {'id': 247, 'name': 'crash_detection'},
         {'id': 248, 'name': 'immobilizer'},
-        {'id': 249, 'name': 'jamming'},
+        {'id': 249, 'name': 'jamming', 'boolean': True},
         {'id': 250, 'name': 'trip_event'},
-        {'id': 251, 'name': 'idling'},
-        {'id': 252, 'name': 'unplug'},
+        {'id': 251, 'name': 'idling', 'boolean': True},
+        {'id': 252, 'name': 'unplug', 'boolean': True},
         {'id': 253, 'name': 'green_driving_type'},
         {'id': 254, 'name': 'green_driving_value'},
         {'id': 257, 'name': 'crash_trace_data'},
@@ -209,6 +209,7 @@ class TeltonikaDecoder(BaseProtocolDecoder):
     _io_name_map: Dict[int, str] = {}
     _io_mult_map: Dict[int, float] = {}
     _io_signed_set: set = set()
+    _io_bool_set: set = set()
     _NETWORK_TYPE_MAP = {
         0: '3G',
         1: 'GSM',
@@ -234,6 +235,8 @@ class TeltonikaDecoder(BaseProtocolDecoder):
                 cls._io_mult_map[io_id] = item['multiplier']
             if item.get('signed'):
                 cls._io_signed_set.add(io_id)
+            if item.get('boolean'):
+                cls._io_bool_set.add(io_id)
 
     # ================================================================== #
     #  Public interface                                                    #
@@ -696,10 +699,13 @@ class TeltonikaDecoder(BaseProtocolDecoder):
                 if io_id == 239:
                     ignition = bool(raw)
 
-                multiplier = self._io_mult_map.get(io_id)
-                val = round(float(raw) * multiplier, 3) if multiplier is not None else raw
-                if io_id == 237:
-                    val = self._NETWORK_TYPE_MAP.get(raw, val)
+                if io_id in self._io_bool_set:
+                    val = bool(raw)
+                else:
+                    multiplier = self._io_mult_map.get(io_id)
+                    val = round(float(raw) * multiplier, 3) if multiplier is not None else raw
+                    if io_id == 237:
+                        val = self._NETWORK_TYPE_MAP.get(raw, val)
 
                 key = self._io_name_map.get(io_id, f'io_{io_id}')
                 sensors[key] = val

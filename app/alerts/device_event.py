@@ -93,10 +93,19 @@ class DeviceEventAlert(BaseAlert):
                 str(raw_value) in [str(v) for v in trigger_values]
             )
         elif trigger_value:
-            triggered = (
-                str(raw_value) == str(trigger_value) or
-                (str(trigger_value).lstrip('-').isdigit() and not isinstance(raw_value, bool) and raw_value == int(trigger_value))
-            )
+            if isinstance(raw_value, bool):
+                tv_lower = str(trigger_value).strip().lower()
+                if tv_lower in ("1", "true"):
+                    triggered = raw_value is True
+                elif tv_lower in ("0", "false"):
+                    triggered = raw_value is False
+                else:
+                    triggered = False
+            else:
+                triggered = (
+                    str(raw_value) == str(trigger_value) or
+                    (str(trigger_value).lstrip('-').isdigit() and raw_value == int(trigger_value))
+                )
         else:
             triggered = bool(raw_value)
 

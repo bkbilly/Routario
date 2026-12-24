@@ -482,6 +482,26 @@ function _buildGroupedSensorRows(sensors, deviceId, canViewHist, _tr) {
     return { groupedKeys, groupedRows: rows };
 }
 
+function _getPopupSensorColorClass(key, v, boolCls, numVal) {
+    if (boolCls) return boolCls;
+    if ((key === 'accuracy' || key.endsWith('_accuracy')) && numVal !== null && numVal >= 0) {
+        return numVal <= 20 ? ' vp-sensor-val-true' : numVal <= 100 ? ' vp-sensor-val-warn' : ' vp-sensor-val-false';
+    }
+    if (typeof v === 'string') {
+        const s = v.trim().toLowerCase();
+        if (['high', 'ok', 'good', 'normal', 'full', 'on', 'connected', 'online', 'active', 'running'].includes(s)) {
+            return ' vp-sensor-val-true';
+        }
+        if (['medium', 'moderate', 'fair', 'warning', 'idling', 'idle'].includes(s)) {
+            return ' vp-sensor-val-warn';
+        }
+        if (['low', 'very_low', 'very low', 'critical', 'empty', 'poor', 'bad', 'error', 'fail', 'failed', 'off', 'disconnected', 'offline'].includes(s)) {
+            return ' vp-sensor-val-false';
+        }
+    }
+    return '';
+}
+
 function _formatPopupSensorValueHtml(key, v, boolCls, unitSuffix) {
     let parsed = v;
     if (typeof v === 'string') {
@@ -689,6 +709,7 @@ function updateDeviceMarker(deviceId, state) {
                 ? ''
                 : (boolVal !== isAlertBool ? ' vp-sensor-val-true' : ' vp-sensor-val-false');
             const numVal = typeof v === 'number' ? v : (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null);
+            const valCls = _getPopupSensorColorClass(k, v, boolCls, numVal);
             const isPct = _isPercentageSensor(k, numVal);
             const unitSuffix = _getSensorUnit(k, isPct, numVal, display);
             const barColor = numVal !== null && numVal <= 20
@@ -699,7 +720,7 @@ function updateDeviceMarker(deviceId, state) {
             const barHtml = isPct
                 ? `<div class="vp-sensor-bar-wrap"><div class="vp-sensor-bar" style="width:${Math.round(numVal)}%;background:${barColor};"></div></div>`
                 : '';
-            const valueHtml = _formatPopupSensorValueHtml(k, v, boolCls, unitSuffix);
+            const valueHtml = _formatPopupSensorValueHtml(k, v, valCls, unitSuffix);
             const clickAttr = canViewHist ? `onclick="openSensorHistoryModal(${deviceId}, '${_esc(k)}', '${_esc(label)}')" role="button" title="${_esc(_tr('dashboard.popup.viewSensorHistory', { label }, `Click to view ${label} history`))}"` : '';
             return {
                 sortKey: k,
