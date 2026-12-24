@@ -26,7 +26,9 @@ function switchCommandTab(tab) {
     if (tab === 'history') {
         _lastCommandHistorySig = null;
         loadCommandHistory();
-        commandHistoryInterval = setInterval(loadCommandHistory, 5000);
+        commandHistoryInterval = setInterval(() => {
+            if (!document.hidden) loadCommandHistory();
+        }, 5000);
     }
 }
 

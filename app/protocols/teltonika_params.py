@@ -89,14 +89,43 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
     {
         "id": "104",
         "category": "System",
-        "label": "Movement Source",
-        "type": "enum",
-        "options": [
-            {"value": "1", "label": "1 - Ignition"},
-            {"value": "2", "label": "2 - Accelerometer"},
-            {"value": "4", "label": "4 - GNSS"},
-        ],
-        "description": "Bitmask/source used to detect vehicle movement.",
+        "label": "Ignition High Voltage",
+        "type": "int",
+        "min": 0,
+        "max": 35000,
+        "unit": "mV",
+        "description": "High voltage threshold when Power Voltage is used for ignition.",
+    },
+    {
+        "id": "105",
+        "category": "System",
+        "label": "Ignition Low Voltage",
+        "type": "int",
+        "min": 0,
+        "max": 35000,
+        "unit": "mV",
+        "description": "Low voltage threshold when Power Voltage is used for ignition.",
+    },
+    {
+        "id": "281",
+        "category": "System",
+        "label": "Sleep Stay Awake",
+        "type": "int",
+        "min": 0,
+        "max": 65535,
+        "unit": "s",
+        "depends_on": {"id": "102", "neq": "0", "reason": "Requires Sleep Mode (#102) ≠ Disable"},
+        "description": "Time device stays awake before entering sleep mode.",
+    },
+    {
+        "id": "129",
+        "category": "System",
+        "label": "Movement Stop Delay",
+        "type": "int",
+        "min": 1,
+        "max": 65535,
+        "unit": "s",
+        "description": "Accelerometer movement stop delay.",
     },
     {
         "id": "133",
@@ -898,6 +927,14 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
         "description": "Duration threshold must be exceeded for towing.",
     },
     {
+        "id": "11611",
+        "category": "Features",
+        "label": "Towing Data Acquisition Change",
+        "type": "bool",
+        "depends_on": {"id": "11600", "neq": "0", "reason": "Requires Towing Detection Priority (#11600) ≠ None"},
+        "description": "Switch to Moving Data Acquisition intervals if towed.",
+    },
+    {
         "id": "11700",
         "category": "Features",
         "label": "Immobilizer Priority",
@@ -1139,41 +1176,9 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
         "description": "Phone numbers authorized to send SMS commands (IDs 4000–4019).",
     },
 
-    # ── I/O Priorities ──────────────────────────────────────────────────
+    # ── I/O Priorities & Operands ───────────────────────────────────────
     {
         "id": "50000",
-        "category": "I/O Priorities",
-        "label": "DIN1 Priority",
-        "type": "enum",
-        "options": _PRIORITY_OPTIONS,
-        "description": "Digital Input 1 (IO 1) reporting priority.",
-    },
-    {
-        "id": "50180",
-        "category": "I/O Priorities",
-        "label": "External Voltage Priority",
-        "type": "enum",
-        "options": _PRIORITY_OPTIONS,
-        "description": "External Voltage (IO 66) reporting priority.",
-    },
-    {
-        "id": "50190",
-        "category": "I/O Priorities",
-        "label": "Battery Voltage Priority",
-        "type": "enum",
-        "options": _PRIORITY_OPTIONS,
-        "description": "Battery Voltage (IO 67) reporting priority.",
-    },
-    {
-        "id": "50290",
-        "category": "I/O Priorities",
-        "label": "GSM Signal Priority",
-        "type": "enum",
-        "options": _PRIORITY_OPTIONS,
-        "description": "GSM Signal (IO 21) reporting priority.",
-    },
-    {
-        "id": "50380",
         "category": "I/O Priorities",
         "label": "Ignition Priority",
         "type": "enum",
@@ -1181,7 +1186,16 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
         "description": "Ignition (IO 239) reporting priority.",
     },
     {
-        "id": "50390",
+        "id": "50001",
+        "category": "I/O Priorities",
+        "label": "Ignition Operand",
+        "type": "enum",
+        "options": _OPERAND_OPTIONS,
+        "depends_on": {"id": "50000", "neq": "0", "reason": "Requires Ignition Priority (#50000) ≠ None"},
+        "description": "Trigger operand for Ignition I/O events.",
+    },
+    {
+        "id": "50010",
         "category": "I/O Priorities",
         "label": "Movement Priority",
         "type": "enum",
@@ -1189,21 +1203,115 @@ FMC920_PARAMETERS: List[Dict[str, Any]] = [
         "description": "Movement (IO 240) reporting priority.",
     },
     {
-        "id": "50100",
+        "id": "50011",
         "category": "I/O Priorities",
-        "label": "Odometer Priority",
+        "label": "Movement Operand",
+        "type": "enum",
+        "options": _OPERAND_OPTIONS,
+        "depends_on": {"id": "50010", "neq": "0", "reason": "Requires Movement Priority (#50010) ≠ None"},
+        "description": "Trigger operand for Movement I/O events.",
+    },
+    {
+        "id": "50080",
+        "category": "I/O Priorities",
+        "label": "External Voltage Priority",
+        "type": "enum",
+        "options": _PRIORITY_OPTIONS,
+        "description": "External Voltage (IO 66) reporting priority.",
+    },
+    {
+        "id": "50081",
+        "category": "I/O Priorities",
+        "label": "External Voltage Operand",
+        "type": "enum",
+        "options": _OPERAND_OPTIONS,
+        "depends_on": {"id": "50080", "neq": "0", "reason": "Requires External Voltage Priority (#50080) ≠ None"},
+        "description": "Trigger operand for External Voltage I/O events.",
+    },
+    {
+        "id": "50120",
+        "category": "I/O Priorities",
+        "label": "Battery Voltage Priority",
+        "type": "enum",
+        "options": _PRIORITY_OPTIONS,
+        "description": "Battery Voltage (IO 67) reporting priority.",
+    },
+    {
+        "id": "50121",
+        "category": "I/O Priorities",
+        "label": "Battery Voltage Operand",
+        "type": "enum",
+        "options": _OPERAND_OPTIONS,
+        "depends_on": {"id": "50120", "neq": "0", "reason": "Requires Battery Voltage Priority (#50120) ≠ None"},
+        "description": "Trigger operand for Battery Voltage I/O events.",
+    },
+    {
+        "id": "50140",
+        "category": "I/O Priorities",
+        "label": "Battery Level Priority",
+        "type": "enum",
+        "options": _PRIORITY_OPTIONS,
+        "description": "Battery Level % (IO 113) reporting priority.",
+    },
+    {
+        "id": "50141",
+        "category": "I/O Priorities",
+        "label": "Battery Level Operand",
+        "type": "enum",
+        "options": _OPERAND_OPTIONS,
+        "depends_on": {"id": "50140", "neq": "0", "reason": "Requires Battery Level Priority (#50140) ≠ None"},
+        "description": "Trigger operand for Battery Level I/O events.",
+    },
+    {
+        "id": "50160",
+        "category": "I/O Priorities",
+        "label": "Sleep Mode Priority",
+        "type": "enum",
+        "options": _PRIORITY_OPTIONS,
+        "description": "Sleep Mode (IO 200) reporting priority.",
+    },
+    {
+        "id": "50161",
+        "category": "I/O Priorities",
+        "label": "Sleep Mode Operand",
+        "type": "enum",
+        "options": _OPERAND_OPTIONS,
+        "depends_on": {"id": "50160", "neq": "0", "reason": "Requires Sleep Mode Priority (#50160) ≠ None"},
+        "description": "Trigger operand for Sleep Mode I/O events.",
+    },
+    {
+        "id": "50170",
+        "category": "I/O Priorities",
+        "label": "Total Odometer Priority",
         "type": "enum",
         "options": _PRIORITY_OPTIONS,
         "description": "Total Odometer (IO 16) reporting priority.",
     },
     {
-        "id": "50104",
+        "id": "50171",
         "category": "I/O Priorities",
-        "label": "Odometer Operand",
+        "label": "Total Odometer Operand",
         "type": "enum",
         "options": _OPERAND_OPTIONS,
-        "depends_on": {"id": "50100", "neq": "0", "reason": "Requires Odometer Priority (#50100) ≠ None"},
-        "description": "Trigger operand for Odometer I/O events.",
+        "depends_on": {"id": "50170", "neq": "0", "reason": "Requires Total Odometer Priority (#50170) ≠ None"},
+        "description": "Trigger operand for Total Odometer I/O events.",
+    },
+    {
+        "id": "50180",
+        "category": "I/O Priorities",
+        "label": "DIN1 Priority",
+        "type": "enum",
+        "options": _PRIORITY_OPTIONS,
+        "description": "Digital Input 1 (IO 1) reporting priority.",
+    },
+    {
+        "id": "50181",
+        "category": "I/O Priorities",
+        "label": "DIN1 Operand",
+        "type": "enum",
+        "options": _OPERAND_OPTIONS,
+        "depends_on": {"id": "50180", "neq": "0", "reason": "Requires DIN1 Priority (#50180) ≠ None"},
+        "description": "Trigger operand for DIN1 I/O events.",
     },
 ]
 
@@ -1454,3 +1562,49 @@ def detect_model_from_getver(response_text: str) -> Optional[str]:
         if m["id"].upper() in upper:
             return m["id"]
     return None
+
+
+def parse_teltonika_cfg_bytes(raw_bytes: bytes) -> Dict[str, Any]:
+    """
+    Parse a Teltonika `.cfg` file (gzip-compressed or plain text `key:value;...`).
+
+    Returns:
+      {
+        "metadata": {"FmType": ..., "HwVersion": ..., ...},
+        "model": "fmc920" | None,
+        "params": {"101": "1", ...},
+      }
+    """
+    import gzip
+
+    if not raw_bytes:
+        raise ValueError("Empty configuration file")
+
+    if raw_bytes.startswith(b"\x1f\x8b"):
+        text = gzip.decompress(raw_bytes).decode("utf-8", errors="replace")
+    else:
+        text = raw_bytes.decode("utf-8", errors="replace")
+
+    metadata: Dict[str, str] = {}
+    params: Dict[str, str] = {}
+
+    for token in text.split(";"):
+        token = token.strip()
+        if not token or ":" not in token:
+            continue
+        key, val = token.split(":", 1)
+        key = key.strip()
+        if key.isdigit():
+            params[key] = val
+        elif key:
+            metadata[key] = val.strip()
+
+    if not params:
+        raise ValueError("No Teltonika parameters found in file")
+
+    detected_model = detect_model_from_getver(metadata.get("FmType", ""))
+    return {
+        "metadata": metadata,
+        "model": detected_model,
+        "params": params,
+    }

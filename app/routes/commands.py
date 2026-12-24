@@ -5,7 +5,7 @@ Send and inspect commands for GPS devices.
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query, Depends
+from fastapi import APIRouter, HTTPException, Query, Depends, UploadFile, File
 
 from core.database import get_db
 from core.auth import get_current_user, verify_device_access, require_permission
@@ -598,3 +598,46 @@ async def reparse_device_parameters(
         await session.flush()
 
     return {"ok": True, "parsed_count": len(updated_params)}
+
+
+@router.post("/{device_id}/parameters/import-cfg")
+async def import_device_cfg(
+    device_id: int,
+    file: UploadFile = File(...),
+    caller: User = Depends(verify_device_access),
+    _: User = Depends(require_permission("send_commands")),
+):
+    """Parse an uploaded Teltonika `.cfg` file (gzip or text) and return schema-matched parameter values."""
+    from protocols.teltonika_params import (
+        parse_teltonika_cfg_bytes,
+        get_scalar_param_map,
+    )
+
+    db = get_db()
+    device = await db.get_device_by_id(device_id)
+    _require_teltonika_device(device)
+
+    raw_bytes = await file.read()
+    if len(raw_bytes) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Configuration file is too large (max 2 MB)")
+
+    try:
+        parsed_cfg = parse_teltonika_cfg_bytes(raw_bytes)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid Teltonika .cfg file: {e}")
+
+    cfg = device.config or {}
+    target_model = cfg.get("model") or parsed_cfg.get("model")
+    smap = get_scalar_param_map(target_model)
+
+    all_params = parsed_cfg["params"]
+    matched_params = {pid: val for pid, val in all_params.items() if pid in smap} if smap else all_params
+
+    return {
+        "ok": True,
+        "model": parsed_cfg.get("model"),
+        "metadata": parsed_cfg.get("metadata", {}),
+        "params": matched_params,
+        "total_in_file": len(all_params),
+        "matched_count": len(matched_params),
+    }

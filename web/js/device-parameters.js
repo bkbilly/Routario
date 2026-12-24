@@ -12,6 +12,7 @@ let _paramsOnlyChanged   = false;
 let _paramsOnlyPending   = false;
 let _paramsExpandedCats  = new Set();
 let _paramsPollTimer     = null;
+let _paramsSearchTimer   = null;
 let _paramsListReadStart = {};     // { [listId]: nextStartOffset }
 
 function stopDeviceParametersPolling() {
@@ -78,6 +79,7 @@ async function loadDeviceParameters(deviceId, { silent = false } = {}) {
             || Object.keys(_paramsData.pending_reads || {}).length > 0;
         if (hasPending && !_paramsPollTimer) {
             _paramsPollTimer = setInterval(() => {
+                if (document.hidden) return;
                 const tab = document.getElementById('tab-parameters');
                 if (tab && tab.classList.contains('active') && _paramsDeviceId === deviceId) {
                     loadDeviceParameters(deviceId, { silent: true });
@@ -124,6 +126,49 @@ async function reparseDeviceParameters() {
         if (!res.ok) throw new Error(data.detail || 'Failed to re-parse parameters');
         showAlert(`Re-parsed ${data.parsed_count || 0} parameter(s) from command history`, 'success');
         await loadDeviceParameters(_paramsDeviceId, { silent: true });
+    } catch (e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+function triggerImportCfgFile() {
+    const input = document.getElementById('paramsCfgFileInput');
+    if (input) {
+        input.value = '';
+        input.click();
+    }
+}
+
+async function handleImportCfgFile(file) {
+    if (!_paramsDeviceId || !file) return;
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+        const res = await apiFetch(`${API_BASE}/devices/${_paramsDeviceId}/parameters/import-cfg`, {
+            method: 'POST',
+            body: formData,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Failed to import .cfg file');
+
+        if (data.model && !_paramsData?.model) {
+            await onParamModelChange(data.model);
+        }
+
+        const imported = data.params || {};
+        let stagedCount = 0;
+        Object.entries(imported).forEach(([pid, val]) => {
+            const valStr = val === null || val === undefined ? '' : String(val);
+            const confirmed = _paramsData?.values?.[String(pid)]?.value;
+            if (confirmed !== undefined && String(confirmed) === valStr) {
+                delete _paramsDrafts[String(pid)];
+            } else if (valStr !== '' || confirmed !== undefined) {
+                _paramsDrafts[String(pid)] = valStr;
+                stagedCount++;
+            }
+        });
+        renderDeviceParameters();
+        showAlert(`Loaded ${data.matched_count || 0} parameter(s) from ${file.name} (${stagedCount} staged as changes)`, 'success');
     } catch (e) {
         showAlert(e.message, 'error');
     }
@@ -287,8 +332,8 @@ function _updateParamsChangedFilterBtn() {
     if (!btn) return;
     const count = Object.keys(_paramsDrafts).length;
     btn.style.display = count > 0 ? '' : 'none';
-    btn.className = `btn btn-sm ${_paramsOnlyChanged ? 'btn-primary' : 'btn-secondary'}`;
-    btn.innerHTML = `<i class="mdi mdi-filter-outline"></i> Changes Only (${count})`;
+    btn.className = `btn btn-sm dp-tool-btn ${_paramsOnlyChanged ? 'btn-primary' : 'btn-secondary'}`;
+    btn.innerHTML = `<i class="mdi mdi-filter-outline"></i> Changes (${count})`;
 }
 
 function toggleParamsOnlyChanged() {
@@ -298,19 +343,35 @@ function toggleParamsOnlyChanged() {
 
 function _updateParamsActionBar() {
     const count = Object.keys(_paramsDrafts).length;
-    const applyBtn = document.getElementById('paramsApplyBtn');
-    const discardBtn = document.getElementById('paramsDiscardBtn');
-    if (applyBtn) {
-        applyBtn.disabled = count === 0;
-        applyBtn.innerHTML = `<i class="mdi mdi-send"></i> Apply Changes${count > 0 ? ` (${count})` : ''}`;
+    const floatingEl = document.getElementById('paramsFloatingApply');
+    const countEl = document.getElementById('paramsFloatingCount');
+    if (floatingEl) {
+        floatingEl.style.display = count > 0 ? 'flex' : 'none';
     }
-    if (discardBtn) {
-        discardBtn.style.display = count > 0 ? '' : 'none';
+    if (countEl) {
+        countEl.textContent = `${count} change${count === 1 ? '' : 's'}`;
     }
 }
 
+function _getConfirmedEntry(pid) {
+    return _paramsData?.values?.[String(pid)] || null;
+}
+
 function _getConfirmedValue(pid) {
-    return _paramsData?.values?.[String(pid)]?.value;
+    return _getConfirmedEntry(pid)?.value;
+}
+
+function _formatParamTimestamp(isoStr) {
+    if (!isoStr) return '';
+    try {
+        if (typeof formatDateTimeValue === 'function') {
+            return formatDateTimeValue(isoStr, { withSeconds: true });
+        }
+        const d = new Date(isoStr);
+        return Number.isNaN(d.getTime()) ? isoStr : d.toLocaleString();
+    } catch (_) {
+        return isoStr;
+    }
 }
 
 function _getPendingEntry(pid) {
@@ -483,7 +544,9 @@ function _renderListParam(param) {
         ? `<div class="dp-list-empty">No populated entries cached. Click "Read Slots" to fetch from device or "+ Add" to configure one.</div>`
         : slots.map(s => {
             const dirtyCls = s.hasDraft ? ' dp-input-dirty' : '';
-            const confText = s.conf !== undefined && s.conf !== '' ? `<span class="dp-confirmed-text">Current: <code>${_esc(s.conf)}</code></span>` : '';
+            const confEntry = _getConfirmedEntry(s.pid);
+            const confTitle = confEntry?.updated_at ? ` title="Updated: ${_esc(_formatParamTimestamp(confEntry.updated_at))}"` : '';
+            const confText = s.conf !== undefined && s.conf !== '' ? `<span class="dp-confirmed-text"${confTitle}>Current: <code>${_esc(s.conf)}</code></span>` : '';
             const readEntry = _getPendingReadEntry(s.pid);
             const isReading = Boolean(readEntry);
             return `
@@ -544,6 +607,14 @@ function stageCustomParamValue() {
     showAlert(`Staged #${pid} = "${_paramsDrafts[pid]}" (click Apply Changes to send)`, 'info');
 }
 
+function onParamsSearchInput(val) {
+    _paramsSearch = val;
+    clearTimeout(_paramsSearchTimer);
+    _paramsSearchTimer = setTimeout(() => {
+        renderDeviceParameters();
+    }, 150);
+}
+
 function toggleParamCategory(cat) {
     if (_paramsExpandedCats.has(cat)) {
         _paramsExpandedCats.delete(cat);
@@ -557,7 +628,9 @@ function renderDeviceParameters() {
     const container = document.getElementById('deviceParamsBody');
     if (!container || !_paramsData) return;
 
-    // Preserve focus & cursor position if re-rendering while user is typing
+    // Preserve scroll position & focus across re-renders
+    const scroller = container.closest('.modal-scrollable');
+    const prevScrollTop = scroller ? scroller.scrollTop : null;
     const activeEl = document.activeElement;
     const focusKey = activeEl && container.contains(activeEl) ? activeEl.getAttribute('data-param-focus') : null;
     const selStart = focusKey && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
@@ -579,8 +652,8 @@ function renderDeviceParameters() {
         : '';
 
     const detectBtnHtml = pending_detect_command_id
-        ? `<button type="button" class="btn btn-sm btn-danger" onclick="cancelPendingParamCommand(${pending_detect_command_id}, 'Auto-detect')" title="Cancel pending getver auto-detect"><i class="mdi mdi-loading mdi-spin"></i> Cancel Auto-detect</button>`
-        : `<button type="button" class="btn btn-sm btn-secondary" onclick="autoDetectParamModel()" title="Send getver to detect firmware/model"><i class="mdi mdi-auto-fix"></i> Auto-detect</button>`;
+        ? `<button type="button" class="btn btn-sm btn-danger dp-tool-btn" onclick="cancelPendingParamCommand(${pending_detect_command_id}, 'Auto-detect')" title="Cancel pending getver auto-detect"><i class="mdi mdi-loading mdi-spin"></i> Cancel Detect</button>`
+        : `<button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="autoDetectParamModel()" title="Send getver to detect firmware/model"><i class="mdi mdi-auto-fix"></i> Auto-detect</button>`;
 
     const draftCount = Object.keys(_paramsDrafts).length;
     if (draftCount === 0) _paramsOnlyChanged = false;
@@ -590,22 +663,54 @@ function renderDeviceParameters() {
     ]).size;
     if (pendingCount === 0) _paramsOnlyPending = false;
 
-    const categories = [...new Set(schema.map(p => p.category))];
-    const catSelectOpts = `<option value="all"${_paramsActiveCat === 'all' ? ' selected' : ''}>All Categories (${schema.length})</option>` +
+    const schemaIdSet = new Set();
+    schema.forEach(p => {
+        if (p.type === 'list') {
+            const sId = Number(p.start_id);
+            const cnt = Number(p.count || 0);
+            for (let i = 0; i < cnt; i++) schemaIdSet.add(String(sId + i));
+        } else {
+            schemaIdSet.add(String(p.id));
+        }
+    });
+
+    const extraIds = new Set([
+        ...Object.keys(_paramsData.values || {}),
+        ...Object.keys(_paramsData.pending || {}),
+        ...Object.keys(_paramsData.pending_reads || {}),
+        ...Object.keys(_paramsDrafts || {}),
+    ]);
+    const customSchemaItems = Array.from(extraIds)
+        .filter(pid => /^\d+$/.test(pid) && !schemaIdSet.has(pid))
+        .sort((a, b) => Number(a) - Number(b))
+        .map(pid => ({
+            id: pid,
+            category: 'Custom Parameters',
+            label: `Custom Parameter #${pid}`,
+            type: 'string',
+            description: 'Custom Parameter ID outside the default model catalog.',
+        }));
+    const fullSchema = [...schema, ...customSchemaItems];
+
+    const categories = [...new Set(fullSchema.map(p => p.category))];
+    const catSelectOpts = `<option value="all"${_paramsActiveCat === 'all' ? ' selected' : ''}>All Categories (${fullSchema.length})</option>` +
         categories.map(cat => {
-            const cnt = schema.filter(p => p.category === cat).length;
+            const cnt = fullSchema.filter(p => p.category === cat).length;
             return `<option value="${_esc(cat)}"${_paramsActiveCat === cat ? ' selected' : ''}>${_esc(cat)} (${cnt})</option>`;
         }).join('');
 
-    const changedFilterBtnHtml = `<button type="button" id="paramsChangedFilterBtn" class="btn btn-sm ${_paramsOnlyChanged ? 'btn-primary' : 'btn-secondary'}" style="display:${draftCount > 0 ? '' : 'none'};" onclick="toggleParamsOnlyChanged()"><i class="mdi mdi-filter-outline"></i> Changes Only (${draftCount})</button>`;
+    const changedFilterBtnHtml = `<button type="button" id="paramsChangedFilterBtn" class="btn btn-sm dp-tool-btn ${_paramsOnlyChanged ? 'btn-primary' : 'btn-secondary'}" style="display:${draftCount > 0 ? '' : 'none'};" onclick="toggleParamsOnlyChanged()"><i class="mdi mdi-filter-outline"></i> Changes (${draftCount})</button>`;
     const pendingFilterBtnHtml = pendingCount > 0
-        ? `<button type="button" id="paramsPendingFilterBtn" class="btn btn-sm ${_paramsOnlyPending ? 'btn-primary' : 'btn-secondary'}" onclick="toggleParamsOnlyPending()"><i class="mdi mdi-clock-outline"></i> Pending (${pendingCount})</button>`
+        ? `<button type="button" id="paramsPendingFilterBtn" class="btn btn-sm dp-tool-btn ${_paramsOnlyPending ? 'btn-primary' : 'btn-secondary'}" onclick="toggleParamsOnlyPending()"><i class="mdi mdi-clock-outline"></i> Pending (${pendingCount})</button>`
         : '';
 
     const subToolbarHtml = (model && schema.length > 0) ? `
         <div class="dp-toolbar-sub">
-            <input type="search" data-param-focus="__search__" class="form-input dp-input dp-input-search" placeholder="Search ID or name…" value="${_esc(_paramsSearch)}" oninput="_paramsSearch=this.value; renderDeviceParameters();">
-            <select class="form-input dp-input dp-input-cat" onchange="_paramsActiveCat=this.value; renderDeviceParameters();">
+            <div class="dp-search-wrap">
+                <i class="mdi mdi-magnify"></i>
+                <input type="search" data-param-focus="__search__" class="form-input dp-input dp-input-search" placeholder="Search ID or name…" value="${_esc(_paramsSearch)}" oninput="onParamsSearchInput(this.value)">
+            </div>
+            <select class="form-input dp-input dp-input-cat" style="height:32px;" onchange="_paramsActiveCat=this.value; renderDeviceParameters();">
                 ${catSelectOpts}
             </select>
             ${changedFilterBtnHtml}
@@ -618,19 +723,19 @@ function renderDeviceParameters() {
             <div class="dp-toolbar-row">
                 <div class="dp-toolbar-group">
                     <label class="dp-toolbar-label">Model</label>
-                    <select class="form-input dp-input dp-input-model" onchange="onParamModelChange(this.value)">
+                    <select class="form-input dp-input dp-input-model" style="height:32px;" onchange="onParamModelChange(this.value)">
                         ${modelOpts}
                     </select>
-                    ${detectBtnHtml}
-                    <button type="button" class="btn btn-sm btn-secondary dp-icon-btn" onclick="reparseDeviceParameters()" title="Re-parse already received getparam/setparam responses from command history">
-                        <i class="mdi mdi-history"></i>
-                    </button>
                 </div>
-                <div class="dp-toolbar-group">
-                    <button type="button" class="btn btn-sm btn-secondary" id="paramsDiscardBtn" onclick="discardParamDrafts()" style="display:none;">Discard</button>
-                    <button type="button" class="btn btn-sm btn-primary" id="paramsApplyBtn" onclick="applyParamDrafts()" disabled>
-                        <i class="mdi mdi-send"></i> Apply Changes
+                <div class="dp-toolbar-actions">
+                    ${detectBtnHtml}
+                    <button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="reparseDeviceParameters()" title="Re-parse already received getparam/setparam responses from command history">
+                        <i class="mdi mdi-history"></i> Re-parse
                     </button>
+                    <button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="triggerImportCfgFile()" title="Import values from a Teltonika .cfg file">
+                        <i class="mdi mdi-file-upload-outline"></i> Import .cfg
+                    </button>
+                    <input type="file" id="paramsCfgFileInput" accept=".cfg,.txt,.gz" style="display:none;" onchange="handleImportCfgFile(this.files?.[0])">
                 </div>
             </div>
             ${fwBadge}
@@ -652,7 +757,7 @@ function renderDeviceParameters() {
 
     const q = _paramsSearch.trim().toLowerCase();
 
-    const filtered = schema.filter(p => {
+    const filtered = fullSchema.filter(p => {
         if (_paramsActiveCat !== 'all' && p.category !== _paramsActiveCat) return false;
         if (_paramsOnlyChanged) {
             if (p.type === 'list') {
@@ -730,9 +835,11 @@ function renderDeviceParameters() {
         const listItems = isExpanded ? items.filter(p => p.type === 'list').map(_renderListParam).join('') : '';
         const scalarRows = isExpanded ? items.filter(p => p.type !== 'list').map(p => {
             const pid = String(p.id);
-            const conf = _getConfirmedValue(pid);
+            const confEntry = _getConfirmedEntry(pid);
+            const conf = confEntry?.value;
+            const confTitle = confEntry?.updated_at ? ` title="Updated: ${_esc(_formatParamTimestamp(confEntry.updated_at))}"` : '';
             const confHtml = conf !== undefined
-                ? `<span class="dp-confirmed-text">Confirmed: <code>${_esc(conf === '' ? '(empty)' : conf)}</code></span>`
+                ? `<span class="dp-confirmed-text"${confTitle}>Confirmed: <code>${_esc(conf === '' ? '(empty)' : conf)}</code></span>`
                 : `<span class="dp-confirmed-text">Not read yet</span>`;
             const critBadge = p.critical
                 ? `<span title="Connectivity-critical parameter" class="dp-crit-icon"><i class="mdi mdi-alert-outline"></i></span>`
@@ -793,8 +900,26 @@ function renderDeviceParameters() {
         </div>
     `;
 
-    container.innerHTML = headerHtml + (sectionsHtml || '<div class="dp-state-msg">No matching parameters</div>') + customParamBarHtml;
+    const floatingApplyHtml = `
+        <div class="dp-floating-apply" id="paramsFloatingApply" style="display:${draftCount > 0 ? 'flex' : 'none'};">
+            <div class="dp-floating-apply-inner">
+                <span class="dp-floating-count" id="paramsFloatingCount">${draftCount} change${draftCount === 1 ? '' : 's'}</span>
+                <button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="discardParamDrafts()" title="Discard staged parameter changes">
+                    <i class="mdi mdi-close"></i> Discard
+                </button>
+                <button type="button" class="btn btn-sm btn-primary dp-tool-btn" onclick="applyParamDrafts()" title="Send setparam command(s)">
+                    <i class="mdi mdi-send"></i> Apply Changes
+                </button>
+            </div>
+        </div>
+    `;
+
+    container.innerHTML = headerHtml + (sectionsHtml || '<div class="dp-state-msg">No matching parameters</div>') + customParamBarHtml + floatingApplyHtml;
     _updateParamsActionBar();
+
+    if (scroller && prevScrollTop !== null) {
+        scroller.scrollTop = prevScrollTop;
+    }
 
     if (focusKey) {
         const restored = container.querySelector(`[data-param-focus="${CSS.escape(focusKey)}"]`);
