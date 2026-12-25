@@ -1150,6 +1150,7 @@ body.light-theme .toast-close:hover {
     border-radius: 8px;
     color: var(--text-muted);
     word-break: break-all;
+    white-space: pre-wrap;
 }
 .command-preview-ascii::before {
     content: 'ASCII: ';
@@ -1158,6 +1159,11 @@ body.light-theme .toast-close:hover {
 }
 .command-preview-ascii.no-prefix::before {
     content: 'JSON Payload: ';
+    color: var(--accent-primary);
+    font-weight: 600;
+}
+.command-preview-ascii.sms-preview::before {
+    content: 'SMS: ';
     color: var(--accent-primary);
     font-weight: 600;
 }

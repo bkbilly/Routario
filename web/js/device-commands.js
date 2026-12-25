@@ -6,6 +6,12 @@ let userCommands = [];
 let commandInfo = {};
 let commandHistoryInterval = null;
 let _lastCommandHistorySig = null;
+let _cmdTransport = 'gprs'; // 'gprs' | 'sms'
+let _cmdSmsAvailable = false;
+let _cmdSimPhone = null;
+let _cmdSmsAuthFields = [];
+let _cmdSmsAuth = {};
+let _cmdShowSmsPw = false;
 
 // Switch between Send and History tabs
 function switchCommandTab(tab) {
@@ -84,6 +90,12 @@ async function loadAvailableCommands() {
         availableCommands = data.available_commands || [];
         userCommands = data.user_commands || [];
         commandInfo = data.command_info || {};
+        _cmdSmsAvailable = Boolean(data.sms_available);
+        _cmdSimPhone = data.sim_phone_number || null;
+        _cmdSmsAuthFields = Array.isArray(data.sms_auth_fields) ? data.sms_auth_fields : [];
+        _cmdSmsAuth = (data.sms_auth && typeof data.sms_auth === 'object') ? { ...data.sms_auth } : {};
+        if (!_cmdSmsAvailable) _cmdTransport = 'gprs';
+        renderCommandTransportBar();
         
         const select = document.getElementById('commandTypeSelect');
         if (select) {
@@ -150,6 +162,75 @@ async function loadAvailableCommands() {
     } catch (error) {
         console.error('Error loading available commands:', error);
         showAlert('Failed to load available commands', 'error');
+    }
+}
+
+function renderCommandTransportBar() {
+    const bar = document.getElementById('commandTransportBar');
+    if (!bar) return;
+    if (!_cmdSmsAvailable) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+    }
+
+    const esc = typeof _esc === 'function' ? _esc : (v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+    const hasPwField = _cmdSmsAuthFields.some(f => f.type === 'password');
+    const smsAuthInputsHtml = _cmdSmsAuthFields.map(f => {
+        const val = _cmdSmsAuth[f.key] || '';
+        const inputType = f.type === 'password' ? (_cmdShowSmsPw ? 'text' : 'password') : 'text';
+        const width = f.type === 'password' ? '130px' : '120px';
+        return `<input type="${inputType}" class="form-input dp-input" style="width:${width};" placeholder="${esc(f.placeholder || f.label)}" value="${esc(val)}" oninput="_cmdSmsAuth['${esc(f.key)}']=this.value">`;
+    }).join('');
+    const smsPwToggleHtml = hasPwField
+        ? `<button type="button" class="btn btn-sm btn-secondary dp-icon-btn" onclick="_cmdShowSmsPw=!_cmdShowSmsPw; renderCommandTransportBar();" title="${_cmdShowSmsPw ? 'Hide password' : 'Show password'}"><i class="mdi ${_cmdShowSmsPw ? 'mdi-eye-off-outline' : 'mdi-eye-outline'}"></i></button>`
+        : '';
+    const smsSaveBtnHtml = _cmdSmsAuthFields.length > 0
+        ? `<button type="button" class="btn btn-sm btn-secondary dp-tool-btn" onclick="saveCommandSmsAuth()" title="Save SMS credentials for this device"><i class="mdi mdi-content-save-outline"></i> Save</button>`
+        : '';
+
+    bar.style.display = 'block';
+    bar.innerHTML = `
+        <div class="dp-toolbar-sub" style="padding:0.5rem 0.65rem;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;">
+            <span class="dp-toolbar-label">Send via:</span>
+            <button type="button" class="btn btn-sm dp-tool-btn ${_cmdTransport === 'gprs' ? 'btn-primary' : 'btn-secondary'}" onclick="setCommandTransport('gprs')">
+                <i class="mdi mdi-lan-connect"></i> GPRS
+            </button>
+            <button type="button" class="btn btn-sm dp-tool-btn ${_cmdTransport === 'sms' ? 'btn-primary' : 'btn-secondary'}" onclick="setCommandTransport('sms')" title="Send command via SMS to ${esc(_cmdSimPhone || '')}">
+                <i class="mdi mdi-message-text-outline"></i> SMS (${esc(_cmdSimPhone || 'SIM')})
+            </button>
+            ${_cmdTransport === 'sms' ? `${smsAuthInputsHtml}${smsPwToggleHtml}${smsSaveBtnHtml}` : ''}
+        </div>
+    `;
+}
+
+function setCommandTransport(transport) {
+    _cmdTransport = transport === 'sms' && _cmdSmsAvailable ? 'sms' : 'gprs';
+    const previewBox = document.getElementById('commandPreviewBox');
+    if (previewBox) previewBox.style.display = 'none';
+    renderCommandTransportBar();
+}
+
+async function saveCommandSmsAuth() {
+    if (!currentCommandDeviceId) return;
+    try {
+        const res = await apiFetch(`${API_BASE}/devices/${currentCommandDeviceId}/parameters/sms-auth`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sms_auth: { ..._cmdSmsAuth } }),
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || 'Failed to save SMS credentials');
+        }
+        const dev = typeof devices !== 'undefined' && Array.isArray(devices) ? devices.find(d => d.id === currentCommandDeviceId) : null;
+        if (dev) {
+            dev.config = dev.config || {};
+            Object.assign(dev.config, _cmdSmsAuth);
+        }
+        showAlert('SMS credentials saved for this device', 'success');
+    } catch (e) {
+        showAlert(e.message || 'Failed to save SMS credentials', 'error');
     }
 }
 
@@ -367,7 +448,12 @@ async function previewCommand() {
         const response = await apiFetch(previewUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ command_type: commandType, payload: payload })
+            body: JSON.stringify({
+                command_type: commandType,
+                payload: payload,
+                transport: _cmdTransport,
+                sms_auth: _cmdTransport === 'sms' ? { ..._cmdSmsAuth } : undefined
+            })
         });
 
         if (!response.ok) {
@@ -392,10 +478,11 @@ async function previewCommand() {
         if (asciiEl) {
             asciiEl.textContent = data.ascii || 'No payload data';
             asciiEl.style.display = 'block';
-            if (!data.hex) {
+            asciiEl.classList.remove('no-prefix', 'sms-preview');
+            if (data.transport === 'sms') {
+                asciiEl.classList.add('sms-preview');
+            } else if (!data.hex) {
                 asciiEl.classList.add('no-prefix');
-            } else {
-                asciiEl.classList.remove('no-prefix');
             }
         }
 
@@ -443,7 +530,11 @@ async function sendCommand() {
     }
 
     const deviceName = currentCommandDevice?.name || 'device';
-    if (!confirm(`Send "${commandLabel}" command to ${deviceName}?`)) {
+    const isSms = _cmdTransport === 'sms' && _cmdSmsAvailable;
+    const confirmMsg = isSms
+        ? `Send "${commandLabel}" via SMS (${_cmdSimPhone || 'SIM'}) to ${deviceName}?`
+        : `Send "${commandLabel}" command to ${deviceName}?`;
+    if (!confirm(confirmMsg)) {
         return;
     }
 
@@ -461,7 +552,9 @@ async function sendCommand() {
                 device_id: currentCommandDeviceId,
                 command_type: commandType,
                 payload: payload,
-                max_retries: 3
+                max_retries: 3,
+                transport: isSms ? 'sms' : 'gprs',
+                sms_auth: isSms ? { ..._cmdSmsAuth } : undefined
             })
         });
 
@@ -470,7 +563,7 @@ async function sendCommand() {
             throw new Error(error.detail || 'Failed to send command');
         }
 
-        showAlert('Command queued successfully', 'success');
+        showAlert(isSms ? 'SMS command sent successfully' : 'Command queued successfully', 'success');
 
         if (document.getElementById('commandTypeSelect')) document.getElementById('commandTypeSelect').value = 'custom';
         if (document.getElementById('customCommandInput')) document.getElementById('customCommandInput').value = '';

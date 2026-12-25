@@ -570,6 +570,8 @@ class CommandCreate(BaseModel):
     command_type: str
     payload: str = Field(..., description="Hex or ASCII command string")
     max_retries: int = Field(3, ge=0, le=10)
+    transport: str = Field("gprs", description="Delivery transport: 'gprs' or 'sms'")
+    sms_auth: Optional[Dict[str, str]] = None
 
 
 class CommandResponse(BaseModel):

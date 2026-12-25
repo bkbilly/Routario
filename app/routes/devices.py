@@ -837,12 +837,27 @@ async def check_command_support(
             except Exception:
                 pass
 
+    from routes.commands import _check_device_sms_available
+    from protocols.teltonika_params import TELTONIKA_SMS_AUTH_FIELDS
+
+    sms_available, sim, _ = _check_device_sms_available(device)
+    cfg = device.config or {}
+    is_teltonika = (device.protocol or "").lower() == "teltonika"
+    sms_auth_fields = TELTONIKA_SMS_AUTH_FIELDS if is_teltonika else []
+
     return {
         "supports_commands": len(available_commands) > 0,
         "available_commands": available_commands,
         "protocol": device.protocol,
         "command_info": command_info,
-        "user_commands": (device.config or {}).get("user_commands", []),
+        "user_commands": cfg.get("user_commands", []),
+        "sms_available": sms_available,
+        "sim_phone_number": sim.phone_number if sim else None,
+        "sms_auth_fields": sms_auth_fields,
+        "sms_auth": {
+            f["key"]: cfg.get(f["key"], "")
+            for f in sms_auth_fields
+        },
     }
 
 

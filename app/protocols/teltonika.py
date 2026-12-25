@@ -39,6 +39,27 @@ class TeltonikaDecoder(BaseProtocolDecoder):
             'example': 'getgps',
             'requires_params': False
         },
+        'on_demand_tracking': {
+            'cmd': 'on_demand_tracking',
+            'description': 'Control On Demand Tracking (0 = Stop, 1 = Start, 2 = Single high-priority record)',
+            'example': 'on_demand_tracking1',
+            'requires_params': True,
+            'param_sep': '',
+            'fields': [
+                {
+                    'key': 'mode',
+                    'label': 'Tracking Mode',
+                    'type': 'select',
+                    'required': True,
+                    'default': '1',
+                    'options': [
+                        {'value': '1', 'label': '1 — Start Tracking'},
+                        {'value': '0', 'label': '0 — Stop Tracking'},
+                        {'value': '2', 'label': '2 — Single High-Priority Record'},
+                    ],
+                }
+            ],
+        },
         'readio': {
             'cmd': 'readio',
             'description': 'Read I/O status',
@@ -457,14 +478,58 @@ class TeltonikaDecoder(BaseProtocolDecoder):
             logger.warning(f"Teltonika: unsupported codec 0x{codec_id:02X}")
             return None
 
+    def build_command_text(self, command_type: str, params: Optional[Dict[str, Any]] = None) -> str:
+        """Build the plain-text Teltonika command string (without Codec 12 framing)."""
+        import json
+
+        if not params:
+            params = {}
+
+        if command_type == 'custom':
+            return str(params.get('payload', '')).strip()
+
+        cmd_info = self.COMMAND_REGISTRY.get(command_type.lower())
+        if not cmd_info:
+            return ''
+
+        cmd_str = cmd_info.get('cmd')
+        if not cmd_str:
+            return ''
+
+        if cmd_info.get('requires_params'):
+            sep = cmd_info.get('param_sep', ' ')
+            # Only append real params — exclude the generic 'payload' key
+            # that the preview endpoint injects for all commands
+            extra = {k: v for k, v in params.items() if k not in ('payload', 'imei') and v is not None and str(v) != ''}
+            if extra:
+                param_str = ' '.join(str(v) for v in extra.values())
+                cmd_str = f'{cmd_str}{sep}{param_str}'
+            elif params.get('payload'):
+                raw_payload = str(params['payload']).strip()
+                if raw_payload.startswith('{'):
+                    try:
+                        parsed = json.loads(raw_payload)
+                        if isinstance(parsed, dict):
+                            vals = [str(v) for v in parsed.values() if v is not None and str(v) != '']
+                            if vals:
+                                cmd_str = f"{cmd_str}{sep}{' '.join(vals)}"
+                            return cmd_str
+                    except Exception:
+                        pass
+                # Avoid duplicating the command name when the UI prefixes "<cmd> <args>"
+                if raw_payload.lower().startswith(f'{cmd_str.lower()}{sep}'):
+                    cmd_str = raw_payload
+                else:
+                    cmd_str = f'{cmd_str}{sep}{raw_payload}'
+
+        return cmd_str
+
     async def encode_command(self, command_type: str, params: Dict[str, Any]) -> bytes:
         if not params:
             params = {}
-        
-        cmd_info = self.COMMAND_REGISTRY.get(command_type.lower())
-        
+
         if command_type == 'custom':
-            payload = params.get('payload', '').strip()
+            payload = str(params.get('payload', '')).strip()
             if not payload:
                 return b''
             # If the string looks like hex, send binary; otherwise send as text.
@@ -475,23 +540,9 @@ class TeltonikaDecoder(BaseProtocolDecoder):
                     pass
             return self._encode_text_command(payload)
 
-        if not cmd_info:
-            return b''
-
-        cmd_str = cmd_info.get('cmd')
+        cmd_str = self.build_command_text(command_type, params)
         if not cmd_str:
             return b''
-
-        if cmd_info.get('requires_params'):
-            # Only append real params — exclude the generic 'payload' key
-            # that the preview endpoint injects for all commands
-            extra = {k: v for k, v in params.items() if k != 'payload' and v}
-            if extra:
-                param_str = ' '.join(str(v) for v in extra.values())
-                cmd_str = f'{cmd_str} {param_str}'
-            elif params.get('payload'):
-                # Fall back to payload string for commands like setparam/getparam
-                cmd_str = f'{cmd_str} {params["payload"]}'
 
         return self._encode_text_command(cmd_str)
 
@@ -502,11 +553,14 @@ class TeltonikaDecoder(BaseProtocolDecoder):
         info = self.COMMAND_REGISTRY.get(command)
         if info:
             # Return copy to prevent mutation, filter out internal 'cmd' key if preferred
-            return {
+            result = {
                 'description': info['description'],
                 'example': info['example'],
                 'requires_params': info['requires_params']
             }
+            if 'fields' in info:
+                result['fields'] = info['fields']
+            return result
         return {'description': 'Unknown command', 'example': '', 'requires_params': False}
 
     # ================================================================== #

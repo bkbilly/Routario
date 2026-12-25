@@ -29,6 +29,7 @@ router = APIRouter(prefix="/api/devices", tags=["commands"])
 async def send_command(
     device_id: int,
     command: CommandCreate,
+    request: Request = None,
     caller: User = Depends(verify_device_access),
     _: User = Depends(require_permission("send_commands")),
 ):
@@ -131,6 +132,28 @@ async def send_command(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Command encoding failed: {str(e)}")
 
+    transport = (getattr(command, "transport", None) or "gprs").strip().lower()
+    if transport == "sms":
+        sms_text = await _build_sms_text_for_command(
+            device, decoder, command.command_type, command.payload, getattr(command, "sms_auth", None)
+        )
+        await _send_device_sms_messages(
+            device_id,
+            [sms_text],
+            caller,
+            request,
+            source="device_commands",
+            sms_auth=getattr(command, "sms_auth", None),
+        )
+        command.device_id = device_id
+        result = await db.create_command(command)
+        await db.mark_command_sent(result.id)
+        result_dict = result.__dict__.copy() if hasattr(result, "__dict__") else dict(result)
+        result_dict["status"] = "sent"
+        result_dict["transport"] = "sms"
+        result_dict["encoded_preview"] = sms_text
+        return result_dict
+
     command.device_id = device_id
     result = await db.create_command(command)
 
@@ -142,6 +165,7 @@ async def send_command(
     logger.info("Command queued for %s (ID %s): %s", device.name, device.id, cmd_desc)
 
     result_dict = result.__dict__.copy() if hasattr(result, "__dict__") else dict(result)
+    result_dict["transport"] = "gprs"
     result_dict["encoded_preview"] = test_bytes.hex()
     return result_dict
 
@@ -215,6 +239,18 @@ async def preview_command(
         )
         if not encoded or len(encoded) == 0:
             raise HTTPException(status_code=400, detail="Command could not be encoded")
+
+        if (command_data.get("transport") or "gprs").strip().lower() == "sms":
+            sms_text = await _build_sms_text_for_command(
+                device, decoder, command_type, payload, command_data.get("sms_auth")
+            )
+            return {
+                "hex": "",
+                "bytes": len(sms_text),
+                "ascii": sms_text,
+                "transport": "sms",
+                "success": True,
+            }
 
         try:
             ascii_repr = encoded.decode("ascii", errors="replace")
@@ -443,17 +479,49 @@ def _check_device_sms_available(device):
     return True, sim, integration
 
 
-async def _send_teltonika_sms_commands(
+async def _build_sms_text_for_command(
+    device,
+    decoder,
+    command_type: str,
+    payload: str,
+    sms_auth: Optional[dict] = None,
+) -> str:
+    """Build the plain-text SMS payload for a device command."""
+    if hasattr(decoder, "build_command_text"):
+        cmd_text = decoder.build_command_text(
+            command_type, {"payload": payload, "imei": device.imei or ""}
+        )
+    else:
+        encoded = await decoder.encode_command(
+            command_type, {"payload": payload, "imei": device.imei or ""}
+        )
+        cmd_text = encoded.decode("ascii", errors="replace").strip()
+
+    if not cmd_text:
+        raise HTTPException(status_code=400, detail="Command cannot be formatted for SMS")
+
+    if (device.protocol or "").lower() == "teltonika":
+        from protocols.teltonika_params import format_teltonika_sms_command
+
+        cfg = device.config or {}
+        auth = sms_auth if isinstance(sms_auth, dict) else {}
+        sms_login = auth.get("sms_login", cfg.get("sms_login", ""))
+        sms_password = auth.get("sms_password", cfg.get("sms_password", ""))
+        return format_teltonika_sms_command(cmd_text, sms_login, sms_password)
+
+    return cmd_text
+
+
+async def _send_device_sms_messages(
     device_id: int,
-    commands_list: list[str],
-    sms_login: str,
-    sms_password: str,
+    sms_texts: list[str],
     caller: User,
-    request: Request,
+    request: Optional[Request],
+    source: str,
+    sms_auth: Optional[dict] = None,
 ) -> int:
-    """Format and send Teltonika parameter commands via the device's assigned SIM card."""
+    """Validate SMS length, send SMS messages via SIM integration, log SimSmsLog and audit."""
     from models.models import Device, SimCard, SimSmsLog
-    from protocols.teltonika_params import format_teltonika_sms_command
     from core.audit import write_audit_log
 
     db = get_db()
@@ -465,23 +533,26 @@ async def _send_teltonika_sms_commands(
             detail="Device does not have an assigned SIM card that supports SMS",
         )
 
+    for sms_text in sms_texts:
+        if len(sms_text) > 160:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Formatted SMS exceeds 160 characters ({len(sms_text)})",
+            )
+
     sent_count = 0
     async with db.get_session() as session:
         db_sim = await session.get(SimCard, sim.id)
         db_dev = await session.get(Device, device_id)
-        if db_dev:
+        if db_dev and isinstance(sms_auth, dict) and (db_dev.protocol or "").lower() == "teltonika":
             cfg = dict(db_dev.config or {})
-            cfg["sms_login"] = (sms_login or "").strip()
-            cfg["sms_password"] = (sms_password or "").strip()
+            if "sms_login" in sms_auth:
+                cfg["sms_login"] = str(sms_auth.get("sms_login") or "").strip()
+            if "sms_password" in sms_auth:
+                cfg["sms_password"] = str(sms_auth.get("sms_password") or "").strip()
             db_dev.config = cfg
 
-        for cmd in commands_list:
-            sms_text = format_teltonika_sms_command(cmd, sms_login, sms_password)
-            if len(sms_text) > 160:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Formatted SMS exceeds 160 characters ({len(sms_text)})",
-                )
+        for sms_text in sms_texts:
             ok = False
             detail = ""
             send_error = None
@@ -522,10 +593,35 @@ async def _send_teltonika_sms_commands(
             "phone_number": sim.phone_number,
             "provider_id": sim.provider_id,
             "command_count": sent_count,
-            "source": "device_parameters",
+            "source": source,
         },
     )
     return sent_count
+
+
+async def _send_teltonika_sms_commands(
+    device_id: int,
+    commands_list: list[str],
+    sms_login: str,
+    sms_password: str,
+    caller: User,
+    request: Request,
+) -> int:
+    """Format and send Teltonika parameter commands via the device's assigned SIM card."""
+    from protocols.teltonika_params import format_teltonika_sms_command
+
+    sms_texts = [
+        format_teltonika_sms_command(cmd, sms_login, sms_password)
+        for cmd in commands_list
+    ]
+    return await _send_device_sms_messages(
+        device_id,
+        sms_texts,
+        caller,
+        request,
+        source="device_parameters",
+        sms_auth={"sms_login": sms_login, "sms_password": sms_password},
+    )
 
 
 @router.put("/{device_id}/parameters/model")
