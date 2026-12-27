@@ -42,7 +42,7 @@ async def get_all_devices(
     """Return devices. Super admin sees all; company admin sees their company's."""
     db = get_db()
     async with db.get_session() as session:
-        q = select(Device).options(
+        q = select(Device).where(Device.deleted_at.is_(None)).options(
             selectinload(Device.state).selectinload(DeviceState.current_driver),
             selectinload(Device.sim_card),
             selectinload(Device.company),
@@ -64,7 +64,7 @@ async def get_devices(
     db = get_db()
     if current_user.is_admin:
         async with db.get_session() as session:
-            q = select(Device).options(
+            q = select(Device).where(Device.deleted_at.is_(None)).options(
                 selectinload(Device.state).selectinload(DeviceState.current_driver),
                 selectinload(Device.sim_card),
                 selectinload(Device.company),
@@ -75,7 +75,10 @@ async def get_devices(
             return result.scalars().all()
     if current_user.is_company_admin and current_user.company_id is not None:
         async with db.get_session() as session:
-            q = select(Device).where(Device.company_id == current_user.company_id).options(
+            q = select(Device).where(
+                Device.company_id == current_user.company_id,
+                Device.deleted_at.is_(None),
+            ).options(
                 selectinload(Device.state).selectinload(DeviceState.current_driver),
                 selectinload(Device.sim_card),
                 selectinload(Device.company),
@@ -104,6 +107,15 @@ async def create_device(
     existing = await db.get_device_by_imei(device_data.imei)
     if existing:
         raise HTTPException(status_code=400, detail="IMEI already exists")
+    async with db.get_session() as session:
+        trashed = (await session.execute(
+            select(Device.id).where(Device.imei == device_data.imei, Device.deleted_at.is_not(None))
+        )).scalar_one_or_none()
+        if trashed is not None:
+            raise HTTPException(
+                status_code=400,
+                detail="A device with this IMEI is in Trash. Restore or permanently delete it first.",
+            )
 
     device = await db.create_device(device_data)
     if device_data.sim_card_id:
@@ -165,9 +177,59 @@ async def update_device(
         if isinstance(device_data.config, dict) and "integration" in device_data.config:
             device_data.config.pop("integration", None)
 
+    old_alert_rows = (
+        list((old_device.config or {}).get("alert_rows") or [])
+        if old_device and isinstance(old_device.config, dict)
+        else []
+    )
+
     device = await db.update_device(device_id, device_data)
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
+
+    if old_alert_rows:
+        new_cfg = (
+            device_data.config.model_dump()
+            if hasattr(device_data.config, "model_dump")
+            else (device_data.config if isinstance(device_data.config, dict) else {})
+        )
+        new_alert_rows = list(new_cfg.get("alert_rows") or [])
+
+        def _alert_sig(r):
+            if not isinstance(r, dict):
+                return None
+            return (
+                r.get("alertKey"),
+                r.get("name"),
+                r.get("rule"),
+                str(r.get("value")) if r.get("value") is not None else None,
+            )
+
+        remaining_sigs = [_alert_sig(r) for r in new_alert_rows if isinstance(r, dict)]
+        removed_alerts = []
+        for row in old_alert_rows:
+            sig = _alert_sig(row)
+            if sig is None:
+                continue
+            if sig in remaining_sigs:
+                remaining_sigs.remove(sig)
+            else:
+                removed_alerts.append(row)
+
+        if removed_alerts:
+            from routes.trash import create_trash_item
+            async with db.get_session() as session:
+                for row in removed_alerts:
+                    label = row.get("name") or row.get("alertKey") or "Alert"
+                    await create_trash_item(
+                        session,
+                        entity_type="alert_rule",
+                        entity_id=device_id,
+                        name=f"{device.name}: {label}",
+                        company_id=device.company_id,
+                        deleted_by=caller,
+                        snapshot={"device_id": device_id, "device_name": device.name, "row": row},
+                    )
 
     can_manage_sim = caller.is_admin or (
         caller.is_company_admin and "manage_sim_cards" in (caller.permissions or [])
@@ -214,10 +276,10 @@ async def update_device(
 
 @router.delete("/{device_id}")
 async def delete_device(device_id: int, request: Request, caller: User = Depends(verify_device_access), _: User = Depends(require_permission("edit_devices"))):
-    """Delete a device and all associated data."""
-    db = get_db()
+    """Move a device to the Super Admin Trash (soft-delete until retention expiry)."""
+    from routes.trash import create_trash_item
 
-    # Capture what we need before the CASCADE wipes it
+    db = get_db()
     device = await db.get_device_by_id(device_id)
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
@@ -227,12 +289,31 @@ async def delete_device(device_id: int, request: Request, caller: User = Depends
     provider_id   = intg.get("provider")
     account_label = intg.get("account_label", "")
     owner_ids     = [u.id for u in (device.users or [])]
+    was_active    = bool(device.is_active)
 
-    # Delete device — FK cascades remove positions, trips, state, alerts, commands, geofences
-    success = await db.delete_device(device_id)
-    if not success:
-        raise HTTPException(status_code=404, detail="Device not found")
-    await write_audit_log("device.deleted", actor=caller, company_id=device.company_id, target_type="device", target_id=device_id, request=request, metadata={"imei": imei})
+    async with db.get_session() as session:
+        dev_row = await session.get(Device, device_id)
+        if not dev_row or dev_row.deleted_at is not None:
+            raise HTTPException(status_code=404, detail="Device not found")
+        dev_row.deleted_at = datetime.utcnow()
+        dev_row.is_active = False
+        await create_trash_item(
+            session,
+            entity_type="device",
+            entity_id=dev_row.id,
+            name=dev_row.name,
+            company_id=dev_row.company_id,
+            deleted_by=caller,
+            snapshot={
+                "imei": dev_row.imei,
+                "protocol": dev_row.protocol,
+                "license_plate": dev_row.license_plate,
+                "was_active": was_active,
+            },
+        )
+        await session.flush()
+
+    await write_audit_log("device.deleted", actor=caller, company_id=device.company_id, target_type="device", target_id=device_id, request=request, metadata={"imei": imei, "trashed": True})
 
     # Clear in-memory polling state for this IMEI
     clear_device_state(imei)

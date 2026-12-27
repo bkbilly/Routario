@@ -496,7 +496,7 @@ function renderDeviceTable(list) {
     count.textContent = `${list.length} device${list.length !== 1 ? 's' : ''}`;
 
     if (!list.length) {
-        tbody.innerHTML = RoutarioTables.stateRow('<div style="font-size:2.5rem;margin-bottom:0.75rem;"><i class="mdi mdi-antenna"></i></div>No devices found', 7, { padding: '3rem' });
+        tbody.innerHTML = RoutarioTables.stateRow('<div style="font-size:2.5rem;margin-bottom:0.75rem;"><i class="mdi mdi-antenna"></i></div>No devices found', 8, { padding: '3rem' });
         return;
     }
 

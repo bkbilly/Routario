@@ -434,7 +434,9 @@ protocol_server_manager = ProtocolServerManager()
 async def get_active_device_protocols() -> set[str]:
     db = get_db()
     async with db.get_session() as session:
-        result = await session.execute(select(Device.protocol).where(Device.is_active == True))
+        result = await session.execute(
+            select(Device.protocol).where(Device.is_active == True, Device.deleted_at.is_(None))
+        )
         return {protocol.lower() for protocol in result.scalars().all() if protocol}
 
 

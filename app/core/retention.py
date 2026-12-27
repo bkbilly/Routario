@@ -229,6 +229,42 @@ def purge_old_tts_cache(days: int = None) -> int:
     return deleted
 
 
+async def purge_expired_trash_items() -> int:
+    """Permanently delete TrashItem entries whose expires_at timestamp has passed."""
+    from models import TrashItem
+    from routes.trash import hard_delete_trashed_entity
+
+    now = datetime.utcnow()
+    db = get_db()
+    purged = 0
+    try:
+        async with db.get_session() as session:
+            res = await session.execute(select(TrashItem).where(TrashItem.expires_at <= now))
+            expired = res.scalars().all()
+            if not expired:
+                return 0
+            expired_device_ids = [item.entity_id for item in expired if item.entity_type == "device"]
+            for item in expired:
+                if item.entity_type != "device":
+                    await hard_delete_trashed_entity(session, item.entity_type, item.entity_id)
+                await session.delete(item)
+                purged += 1
+            await session.flush()
+
+        for dev_id in expired_device_ids:
+            try:
+                await db.delete_device(dev_id)
+            except Exception as exc:
+                logger.warning("Failed to permanently delete expired trashed device %s: %s", dev_id, exc)
+
+        if purged:
+            logger.info("Purged %d expired trash item(s)", purged)
+    except Exception as e:
+        logger.error("Failed during trash cleanup: %s", e)
+
+    return purged
+
+
 async def periodic_history_cleanup_task():
     """Background loop that periodically checks and runs time-series downsampling, retention purges, and TTS cache cleanup."""
     register_task("history_cleanup_task")
@@ -256,6 +292,9 @@ async def periodic_history_cleanup_task():
             if tts_days > 0:
                 tts_deleted = purge_old_tts_cache(tts_days)
 
+            # 4. Expired Trash Items
+            trash_purged = await purge_expired_trash_items()
+
             status_msg = []
             if downsample_pruned > 0:
                 status_msg.append(f"Downsampled {downsample_pruned} redundant points.")
@@ -263,6 +302,8 @@ async def periodic_history_cleanup_task():
                 status_msg.append(f"Purged {purge_count} expired records.")
             if tts_deleted > 0:
                 status_msg.append(f"Cleaned {tts_deleted} TTS audio files.")
+            if trash_purged > 0:
+                status_msg.append(f"Purged {trash_purged} expired trash items.")
 
             summary = " ".join(status_msg) if status_msg else "Retention and downsampling checks complete. No action needed."
             mark_task_success("history_cleanup_task", summary)

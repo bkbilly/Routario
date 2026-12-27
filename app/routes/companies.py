@@ -10,12 +10,14 @@ import re
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Depends, File, UploadFile, Request
+from datetime import datetime
 from sqlalchemy import select, func, update, delete
 from sqlalchemy.orm import selectinload
 
 from core.database import get_db
 from core.auth import require_admin
 from core.audit import write_audit_log
+from routes.trash import create_trash_item
 from models import BillingPlan, Company, User, Device, DeviceState, Driver
 from models.schemas import CompanyCreate, CompanyUpdate, CompanyResponse, CompanyUserSummary, CompanyDeviceSummary, UserResponse, DeviceResponse
 
@@ -138,7 +140,7 @@ async def _fetch_company_response(company_id: int) -> Optional[CompanyResponse]:
     async with db.get_session() as session:
         result = await session.execute(
             select(Company)
-            .where(Company.id == company_id)
+            .where(Company.id == company_id, Company.deleted_at.is_(None))
             .options(
                 selectinload(Company.users),
                 selectinload(Company.devices),
@@ -156,6 +158,7 @@ async def get_all_companies(admin: User = Depends(require_admin)):
     async with db.get_session() as session:
         result = await session.execute(
             select(Company)
+            .where(Company.deleted_at.is_(None))
             .options(
                 selectinload(Company.users),
                 selectinload(Company.devices),
@@ -286,10 +289,41 @@ async def delete_company_badge(company_id: int, admin: User = Depends(require_ad
 @router.delete("/{company_id}")
 async def delete_company(company_id: int, request: Request, admin: User = Depends(require_admin)):
     db = get_db()
-    success = await db.delete_company(company_id)
-    if not success:
-        raise HTTPException(status_code=404, detail="Company not found")
-    await write_audit_log("company.deleted", actor=admin, company_id=company_id, target_type="company", target_id=company_id, request=request)
+    company_name = None
+    async with db.get_session() as session:
+        company = await session.get(Company, company_id)
+        if not company or company.deleted_at is not None:
+            raise HTTPException(status_code=404, detail="Company not found")
+        company_name = company.name
+        company.deleted_at = datetime.utcnow()
+        await create_trash_item(
+            session,
+            entity_type="company",
+            entity_id=company.id,
+            name=company.name,
+            company_id=None,
+            deleted_by=admin,
+            snapshot={
+                "name": company.name,
+                "app_name": company.app_name,
+                "login_slug": company.login_slug,
+                "icon_filename": company.icon_filename,
+                "badge_filename": company.badge_filename,
+                "branding_version": company.branding_version,
+                "billing_plan_id": company.billing_plan_id,
+                "billing_email": company.billing_email,
+                "billing_status": company.billing_status,
+            },
+        )
+    await write_audit_log(
+        "company.deleted",
+        actor=admin,
+        company_id=None,
+        target_type="company",
+        target_id=company_id,
+        metadata={"company_name": company_name},
+        request=request,
+    )
     return {"status": "deleted"}
 
 
@@ -297,7 +331,7 @@ async def delete_company(company_id: int, request: Request, admin: User = Depend
 async def get_company_users(company_id: int, admin: User = Depends(require_admin)):
     db = get_db()
     async with db.get_session() as session:
-        result = await session.execute(select(User).where(User.company_id == company_id))
+        result = await session.execute(select(User).where(User.company_id == company_id, User.deleted_at.is_(None)))
         return result.scalars().all()
 
 
@@ -307,7 +341,7 @@ async def get_company_devices(company_id: int, admin: User = Depends(require_adm
     async with db.get_session() as session:
         result = await session.execute(
             select(Device)
-            .where(Device.company_id == company_id)
+            .where(Device.company_id == company_id, Device.deleted_at.is_(None))
             .options(
                 selectinload(Device.state).selectinload(DeviceState.current_driver),
                 selectinload(Device.sim_card),

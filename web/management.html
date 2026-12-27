@@ -520,6 +520,9 @@
         <button class="mgmt-tab" id="mgmtTabPlugins" onclick="switchMgmtSection('plugins')" style="display:none;">
             <i class="mdi mdi-puzzle"></i> <span data-i18n="management.tabs.plugins">Plugins</span>
         </button>
+        <button class="mgmt-tab" id="mgmtTabTrash" onclick="switchMgmtSection('trash')" style="display:none;">
+            <i class="mdi mdi-delete-restore"></i> <span data-i18n="management.tabs.trash">Trash</span>
+        </button>
     </div>
 
     <!-- ── DEVICES SECTION ──────────────────────────────────────────── -->
@@ -851,6 +854,41 @@
                         <td colspan="6" style="text-align:center;padding:2.5rem;color:var(--text-muted);">
                             <div class="loading" style="margin:0 auto 0.75rem;"></div>
                             <span data-i18n="management.plugins.loading">Loading plugins…</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="section-trash" style="display:none;">
+        <div class="devices-search-bar">
+            <div class="search-input-wrap">
+                <span class="search-icon"><i class="mdi mdi-magnify"></i></span>
+                <input type="text" id="trashSearch" class="search-input"
+                    placeholder="Search deleted items&#8230;"
+                    oninput="filterTrashItems()">
+            </div>
+            <span class="devices-count" id="trashCount"></span>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table class="devices-table">
+                <thead>
+                    <tr>
+                        <th data-sort="entity_type" onclick="sortTrash('entity_type')">Type</th>
+                        <th data-sort="name" onclick="sortTrash('name')">Name</th>
+                        <th data-sort="deleted_by" onclick="sortTrash('deleted_by')">Deleted By</th>
+                        <th data-sort="deleted_at" data-sort-dir="desc" onclick="sortTrash('deleted_at')">Deleted At</th>
+                        <th data-sort="days_remaining" onclick="sortTrash('days_remaining')">Auto-Purge</th>
+                        <th style="width:150px;text-align:right;" data-i18n="common.actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="trashTableBody">
+                    <tr>
+                        <td colspan="6" style="text-align:center;padding:2.5rem;color:var(--text-muted);">
+                            <div class="loading" style="margin:0 auto 0.75rem;"></div>
+                            Loading trash…
                         </td>
                     </tr>
                 </tbody>
@@ -2090,11 +2128,12 @@
 <script src="js/notification-management.js"></script>
 <script src="js/management-advanced.js"></script>
 <script src="js/plugins-management.js"></script>
+<script src="js/trash-management.js"></script>
 <script src="js/marked.min.js"></script>
 <script src="js/system-update.js"></script>
 <script>
 (function () {
-    const SECTIONS = ['devices', 'companies', 'users', 'drivers', 'sim_cards', 'notifications', 'clips', 'routes', 'billing', 'plugins'];
+    const SECTIONS = ['devices', 'companies', 'users', 'drivers', 'sim_cards', 'notifications', 'clips', 'routes', 'billing', 'plugins', 'trash'];
     const _sectionTabs = SECTIONS.map(s => {
         let tabId = 'mgmtTab' + s.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
         return {
@@ -2130,6 +2169,7 @@
         routes:    'manage_routes',
         billing:   null,
         plugins:   null,
+        trash:     null,
     };
 
     const _sectionPermissions = {
@@ -2143,6 +2183,7 @@
         routes:    'manage_routes',
         billing:   null,
         plugins:   null,
+        trash:     null,
     };
 
     function _canAccessSection(name) {
@@ -2150,6 +2191,7 @@
         if (name === 'companies') return localStorage.getItem('is_admin') === 'true';
         if (name === 'billing') return localStorage.getItem('is_admin') === 'true';
         if (name === 'plugins') return localStorage.getItem('is_admin') === 'true';
+        if (name === 'trash') return localStorage.getItem('is_admin') === 'true';
         return !perm || hasPermission(perm);
     }
 
@@ -2188,6 +2230,8 @@
             notifyEl.innerHTML = `<button class="header-menu-item" onclick="rtpOpenExchangeRatesModal(); ${_closeMenu}"><span class="header-menu-item-icon"><i class="mdi mdi-swap-horizontal" style="font-size:15px;"></i></span><span>Exchange Rates</span></button>`;
         } else if (name === 'plugins' && localStorage.getItem('is_admin') === 'true') {
             notifyEl.innerHTML = `<button class="header-menu-item" onclick="triggerUploadPluginZip(); ${_closeMenu}"><span class="header-menu-item-icon"><i class="mdi mdi-upload" style="font-size:15px;"></i></span><span>Upload Plugin (.zip)</span></button>`;
+        } else if (name === 'trash' && localStorage.getItem('is_admin') === 'true') {
+            notifyEl.innerHTML = `<button class="header-menu-item" onclick="emptyTrash(); ${_closeMenu}" style="color:var(--accent-danger);"><span class="header-menu-item-icon"><i class="mdi mdi-delete-sweep-outline" style="font-size:15px;"></i></span><span>Empty Trash</span></button>`;
         }
 
         const refreshEl = document.getElementById('snRefreshAction');
@@ -2206,6 +2250,7 @@
         routes:    () => rtpInitRoutes(),
         billing:   () => rtpInitBilling(),
         plugins:   () => initPluginsSection(),
+        trash:     () => initTrashSection(),
     };
 
     let _currentMgmtSection = 'devices';
@@ -2258,6 +2303,8 @@
 
         const pluginsTab = document.getElementById('mgmtTabPlugins');
         if (pluginsTab && isAdmin) pluginsTab.style.display = '';
+        const trashTab = document.getElementById('mgmtTabTrash');
+        if (trashTab && isAdmin) trashTab.style.display = '';
 
         if (!hasPermission('manage_drivers')) {
             const t = document.getElementById('mgmtTabDrivers');

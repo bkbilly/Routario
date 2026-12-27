@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow, noarchive">
+    <title>Authorize MCP Access - Routario</title>
+    <link rel="icon" href="/icons/logo-192.png" type="image/png">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/vendor/mdi/css/materialdesignicons.min.css">
+    <style>
+        body {
+            min-height: 100vh;
+            background: var(--bg-primary, #0b1120);
+            color: var(--text-primary, #e2e8f0);
+            font-family: var(--font-sans, 'Outfit', system-ui, sans-serif);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 1.25rem;
+        }
+        .consent-card {
+            width: 100%;
+            max-width: 440px;
+            background: var(--bg-card, #131c2e);
+            border: 1px solid var(--border-color, #233048);
+            border-radius: 16px;
+            padding: 1.75rem 2rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+        }
+        .consent-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .consent-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: rgba(59, 130, 246, 0.14);
+            color: var(--accent-primary, #3b82f6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            flex-shrink: 0;
+        }
+        .consent-title { font-size: 1.2rem; font-weight: 700; margin: 0; }
+        .consent-sub { font-size: 0.85rem; color: var(--text-muted, #94a3b8); margin-top: 0.15rem; }
+        .consent-box {
+            background: var(--bg-secondary, #0f172a);
+            border: 1px solid var(--border-color, #233048);
+            border-radius: 10px;
+            padding: 0.9rem 1rem;
+            margin: 1rem 0 1.25rem;
+            font-size: 0.86rem;
+            line-height: 1.5;
+        }
+        .consent-actions {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: flex-end;
+        }
+        .consent-error {
+            display: none;
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            color: #f87171;
+            border-radius: 8px;
+            padding: 0.6rem 0.85rem;
+            font-size: 0.84rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <main class="consent-card">
+        <div class="consent-header">
+            <div class="consent-icon"><i class="mdi mdi-robot-outline"></i></div>
+            <div>
+                <h1 class="consent-title">Authorize MCP Client</h1>
+                <div class="consent-sub" id="consentClientName">Connecting AI Assistant…</div>
+            </div>
+        </div>
+        <div id="consentError" class="consent-error"></div>
+        <div class="consent-box">
+            <div style="margin-bottom:0.5rem;">
+                Signed in as <strong id="consentUsername">—</strong>
+            </div>
+            <div style="color:var(--text-secondary, #cbd5e1);">
+                This application requests read access to your accessible fleet data via Routario MCP:
+            </div>
+            <ul style="margin:0.45rem 0 0;padding-left:1.2rem;color:var(--text-muted, #94a3b8);font-size:0.82rem;">
+                <li>Vehicles, live telemetry, and trip history</li>
+                <li>Alerts, geofences, drivers, and fleet reports</li>
+            </ul>
+        </div>
+        <div class="consent-actions">
+            <button type="button" class="btn btn-secondary" onclick="denyConsent()">Deny</button>
+            <button type="button" class="btn btn-primary" id="approveBtn" onclick="approveConsent()">
+                <i class="mdi mdi-check"></i> Authorize
+            </button>
+        </div>
+    </main>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const token = localStorage.getItem('token');
+        if (!token) {
+            sessionStorage.setItem('routario_post_login_url', window.location.pathname + window.location.search);
+            window.location.href = '/login.html';
+        }
+
+        const clientId = params.get('client_id') || 'mcp_client';
+        const clientName = params.get('client_name') || clientId;
+        const redirectUri = params.get('redirect_uri') || '';
+        const state = params.get('state') || '';
+        const scope = params.get('scope') || 'mcp:read';
+        const codeChallenge = params.get('code_challenge') || '';
+        const codeChallengeMethod = params.get('code_challenge_method') || 'S256';
+
+        document.getElementById('consentClientName').textContent = clientName;
+        document.getElementById('consentUsername').textContent = localStorage.getItem('username') || 'Current User';
+
+        function showErr(msg) {
+            const el = document.getElementById('consentError');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        function denyConsent() {
+            if (redirectUri) {
+                const sep = redirectUri.includes('?') ? '&' : '?';
+                window.location.href = `${redirectUri}${sep}error=access_denied${state ? `&state=${encodeURIComponent(state)}` : ''}`;
+            } else {
+                window.location.href = '/gps-dashboard.html';
+            }
+        }
+
+        async function approveConsent() {
+            const btn = document.getElementById('approveBtn');
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/mcp/oauth/authorize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({
+                        client_id: clientId,
+                        client_name: clientName,
+                        redirect_uri: redirectUri,
+                        state,
+                        scope,
+                        code_challenge: codeChallenge,
+                        code_challenge_method: codeChallengeMethod,
+                    }),
+                });
+                if (res.status === 401) {
+                    sessionStorage.setItem('routario_post_login_url', window.location.pathname + window.location.search);
+                    window.location.href = '/login.html';
+                    return;
+                }
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Authorization failed');
+                window.location.href = data.redirect_url;
+            } catch (e) {
+                showErr(e.message);
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -3,10 +3,12 @@ from types import SimpleNamespace
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from datetime import datetime
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 
 from core.audit import write_audit_log
+from routes.trash import create_trash_item
 from core.auth import require_admin
 from core.currency import cents_at_rate, currency_snapshot
 from core.database import get_db
@@ -73,7 +75,7 @@ async def list_plans(_: User = Depends(require_admin)):
     _require_billing_permission(_)
     db = get_db()
     async with db.get_session() as session:
-        result = await session.execute(select(BillingPlan).order_by(BillingPlan.name))
+        result = await session.execute(select(BillingPlan).where(BillingPlan.deleted_at.is_(None)).order_by(BillingPlan.name))
         return [_plan_payload(p) for p in result.scalars().all()]
 
 
@@ -114,14 +116,33 @@ async def delete_plan(plan_id: int, request: Request, current_user: User = Depen
     db = get_db()
     async with db.get_session() as session:
         plan = await session.get(BillingPlan, plan_id)
-        if not plan:
+        if not plan or plan.deleted_at is not None:
             raise HTTPException(status_code=404, detail="Plan not found")
-        await session.execute(
-            update(Company)
-            .where(Company.billing_plan_id == plan_id)
-            .values(billing_plan_id=None)
+        was_active = bool(plan.is_active)
+        plan.deleted_at = datetime.utcnow()
+        plan.is_active = False
+        await create_trash_item(
+            session,
+            entity_type="billing_plan",
+            entity_id=plan.id,
+            name=plan.name,
+            company_id=None,
+            deleted_by=current_user,
+            snapshot={
+                "name": plan.name,
+                "currency": plan.currency,
+                "base_price_cents": plan.base_price_cents,
+                "included_devices": plan.included_devices,
+                "included_positions": plan.included_positions,
+                "included_api_calls": plan.included_api_calls,
+                "included_voip_calls": plan.included_voip_calls,
+                "price_per_device_cents": plan.price_per_device_cents,
+                "price_per_1000_positions_cents": plan.price_per_1000_positions_cents,
+                "price_per_1000_api_calls_cents": plan.price_per_1000_api_calls_cents,
+                "price_per_voip_call_cents": plan.price_per_voip_call_cents,
+                "is_active": was_active,
+            },
         )
-        await session.delete(plan)
     await write_audit_log("billing.plan_deleted", actor=current_user, target_type="billing_plan", target_id=plan_id, request=request)
     return {"status": "deleted"}
 

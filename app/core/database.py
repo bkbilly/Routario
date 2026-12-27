@@ -453,6 +453,13 @@ class DatabaseService:
             ])
             migrations.append("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_activity TIMESTAMP")
             migrations.append("ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number VARCHAR(50)")
+            migrations.append("ALTER TABLE devices ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP")
+            migrations.append("ALTER TABLE companies ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP")
+            migrations.append("ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP")
+            migrations.append("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP")
+            migrations.append("ALTER TABLE sim_cards ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP")
+            migrations.append("ALTER TABLE geofences ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP")
+            migrations.append("ALTER TABLE billing_plans ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP")
             migrations.append("ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS endpoint TEXT")
             migrations.append("ALTER TABLE push_subscriptions DROP CONSTRAINT IF EXISTS push_subscriptions_user_id_key")
             migrations.append("CREATE INDEX IF NOT EXISTS ix_push_subscriptions_endpoint ON push_subscriptions (endpoint)")
@@ -481,6 +488,13 @@ class DatabaseService:
             ])
             migrations.append("ALTER TABLE users ADD COLUMN last_activity DATETIME")
             migrations.append("ALTER TABLE users ADD COLUMN phone_number VARCHAR(50)")
+            migrations.append("ALTER TABLE devices ADD COLUMN deleted_at DATETIME")
+            migrations.append("ALTER TABLE companies ADD COLUMN deleted_at DATETIME")
+            migrations.append("ALTER TABLE users ADD COLUMN deleted_at DATETIME")
+            migrations.append("ALTER TABLE drivers ADD COLUMN deleted_at DATETIME")
+            migrations.append("ALTER TABLE sim_cards ADD COLUMN deleted_at DATETIME")
+            migrations.append("ALTER TABLE geofences ADD COLUMN deleted_at DATETIME")
+            migrations.append("ALTER TABLE billing_plans ADD COLUMN deleted_at DATETIME")
             migrations.append("ALTER TABLE push_subscriptions ADD COLUMN endpoint TEXT")
 
         for stmt in migrations:
@@ -713,6 +727,7 @@ class DatabaseService:
                     and_(
                         or_(Geofence.device_id == device_id, Geofence.device_id.is_(None)),
                         Geofence.is_active == True,
+                        Geofence.deleted_at.is_(None),
                     )
                 )
             )
@@ -763,7 +778,7 @@ class DatabaseService:
     ) -> Optional[Geofence]:
         async with self.get_session() as session:
             result = await session.execute(
-                select(Geofence).where(Geofence.id == geofence_id)
+                select(Geofence).where(Geofence.id == geofence_id, Geofence.deleted_at.is_(None))
             )
             gf = result.scalar_one_or_none()
             if not gf:
@@ -791,7 +806,7 @@ class DatabaseService:
             query = (
                 select(Geofence, User)
                 .outerjoin(User, Geofence.user_id == User.id)
-                .where(Geofence.is_active == True)
+                .where(Geofence.is_active == True, Geofence.deleted_at.is_(None))
             )
             if company_id is not None:
                 company_user_ids = select(User.id).where(User.company_id == company_id)
@@ -831,7 +846,7 @@ class DatabaseService:
     async def delete_geofence(self, geofence_id: int, user_id: Optional[int] = None):
         async with self.get_session() as session:
             result = await session.execute(
-                select(Geofence).where(Geofence.id == geofence_id)
+                select(Geofence).where(Geofence.id == geofence_id, Geofence.deleted_at.is_(None))
             )
             gf = result.scalar_one_or_none()
             if not gf:
@@ -888,10 +903,11 @@ class DatabaseService:
         async with self.get_session() as session:
             result = await session.execute(
                 select(User).where(
+                    User.deleted_at.is_(None),
                     or_(
                         func.lower(User.username) == identifier_lower,
                         func.lower(User.email) == identifier_lower,
-                    )
+                    ),
                 )
             )
             user = result.scalar_one_or_none()
@@ -915,7 +931,7 @@ class DatabaseService:
 
     async def update_user(self, user_id: int, user_data: UserUpdate) -> Optional[User]:
         async with self.get_session() as session:
-            result = await session.execute(select(User).where(User.id == user_id))
+            result = await session.execute(select(User).where(User.id == user_id, User.deleted_at.is_(None)))
             user = result.scalar_one_or_none()
             if not user:
                 return None
@@ -997,7 +1013,7 @@ class DatabaseService:
 
     async def get_user(self, user_id: int) -> Optional[User]:
         async with self.get_session() as session:
-            result = await session.execute(select(User).where(User.id == user_id))
+            result = await session.execute(select(User).where(User.id == user_id, User.deleted_at.is_(None)))
             return result.scalar_one_or_none()
 
     async def get_users_by_ids(self, user_ids: List[int]) -> List[User]:
@@ -1005,13 +1021,13 @@ class DatabaseService:
         if not ids:
             return []
         async with self.get_session() as session:
-            result = await session.execute(select(User).where(User.id.in_(ids)))
+            result = await session.execute(select(User).where(User.id.in_(ids), User.deleted_at.is_(None)))
             return result.scalars().all()
 
     async def get_users_with_device_access(self, device: Device) -> List[User]:
         """Return all unique users with access to a device (assigned, superadmins, and company admins)."""
         users_by_id: Dict[int, User] = {
-            u.id: u for u in (device.users or []) if u.id is not None
+            u.id: u for u in (device.users or []) if u.id is not None and u.deleted_at is None
         }
         conditions = [User.is_admin == True]
         if device.company_id is not None:
@@ -1019,7 +1035,7 @@ class DatabaseService:
                 (User.is_company_admin == True) & (User.company_id == device.company_id)
             )
         async with self.get_session() as session:
-            result = await session.execute(select(User).where(or_(*conditions)))
+            result = await session.execute(select(User).where(User.deleted_at.is_(None), or_(*conditions)))
             for user in result.scalars().all():
                 users_by_id.setdefault(user.id, user)
         return list(users_by_id.values())
@@ -1038,7 +1054,7 @@ class DatabaseService:
             conditions = [User.is_admin == True]
             if company_id is not None:
                 conditions.append(User.company_id == company_id)
-            stmt = select(User).where(or_(*conditions))
+            stmt = select(User).where(User.deleted_at.is_(None), or_(*conditions))
             result = await session.execute(stmt)
             users = result.scalars().all()
 
@@ -1063,7 +1079,7 @@ class DatabaseService:
     async def get_user_by_username(self, username: str) -> Optional[User]:
         async with self.get_session() as session:
             result = await session.execute(
-                select(User).where(User.username == username)
+                select(User).where(User.username == username, User.deleted_at.is_(None))
             )
             return result.scalar_one_or_none()
 
@@ -1073,7 +1089,7 @@ class DatabaseService:
             return None
         async with self.get_session() as session:
             result = await session.execute(
-                select(User).where(func.lower(User.email) == identifier)
+                select(User).where(func.lower(User.email) == identifier, User.deleted_at.is_(None))
             )
             return result.scalar_one_or_none()
 
@@ -1094,17 +1110,17 @@ class DatabaseService:
 
     async def get_company(self, company_id: int) -> Optional[Company]:
         async with self.get_session() as session:
-            result = await session.execute(select(Company).where(Company.id == company_id))
+            result = await session.execute(select(Company).where(Company.id == company_id, Company.deleted_at.is_(None)))
             return result.scalar_one_or_none()
 
     async def get_all_companies(self) -> List[Company]:
         async with self.get_session() as session:
-            result = await session.execute(select(Company))
+            result = await session.execute(select(Company).where(Company.deleted_at.is_(None)))
             return result.scalars().all()
 
     async def update_company(self, company_id: int, data: CompanyUpdate) -> Optional[Company]:
         async with self.get_session() as session:
-            result = await session.execute(select(Company).where(Company.id == company_id))
+            result = await session.execute(select(Company).where(Company.id == company_id, Company.deleted_at.is_(None)))
             company = result.scalar_one_or_none()
             if not company:
                 return None
@@ -1168,7 +1184,7 @@ class DatabaseService:
         async with self.get_session() as session:
             result = await session.execute(
                 select(Device)
-                .where(Device.imei == imei)
+                .where(Device.imei == imei, Device.deleted_at.is_(None))
                 .options(
                     selectinload(Device.state).selectinload(DeviceState.current_driver),
                     selectinload(Device.users),
@@ -1182,7 +1198,7 @@ class DatabaseService:
         async with self.get_session() as session:
             result = await session.execute(
                 select(Device)
-                .where(Device.id == device_id)
+                .where(Device.id == device_id, Device.deleted_at.is_(None))
                 .options(
                     selectinload(Device.state).selectinload(DeviceState.current_driver),
                     selectinload(Device.users),
@@ -1199,7 +1215,7 @@ class DatabaseService:
             q = (
                 select(Device)
                 .join(Device.users)
-                .where(User.id == user_id)
+                .where(User.id == user_id, Device.deleted_at.is_(None))
                 .options(
                     selectinload(Device.state).selectinload(DeviceState.current_driver),
                     selectinload(Device.sim_card),
@@ -1216,7 +1232,7 @@ class DatabaseService:
             user = await session.get(User, user_id)
             if not user:
                 return []
-            q = select(Device).options(
+            q = select(Device).where(Device.deleted_at.is_(None)).options(
                 selectinload(Device.state).selectinload(DeviceState.current_driver),
                 selectinload(Device.sim_card),
                 selectinload(Device.company),
@@ -1238,7 +1254,7 @@ class DatabaseService:
         async with self.get_session() as session:
             result = await session.execute(
                 select(Device)
-                .where(Device.id == device_id)
+                .where(Device.id == device_id, Device.deleted_at.is_(None))
                 .options(
                     selectinload(Device.state).selectinload(DeviceState.current_driver),
                     selectinload(Device.users),
@@ -1463,7 +1479,7 @@ class DatabaseService:
     ) -> Optional[Device]:
         if not imei or not isinstance(imei, str) or '\x00' in imei:
             return None
-        result = await session.execute(select(Device).where(Device.imei == imei))
+        result = await session.execute(select(Device).where(Device.imei == imei, Device.deleted_at.is_(None)))
         return result.scalar_one_or_none()
 
     async def _get_or_create_state(

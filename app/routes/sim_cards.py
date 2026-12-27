@@ -6,11 +6,13 @@ and querying provider integration schemas.
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import datetime
 from pydantic import BaseModel
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import selectinload
 
 from core.audit import write_audit_log
+from routes.trash import create_trash_item
 from core.auth import get_current_user, require_permission
 from core.database import get_db
 from models import Device, SimCard, SimSmsLog, User
@@ -130,7 +132,7 @@ async def list_sim_cards(current_user: User = Depends(require_sim_admin)):
     """List SIM cards for caller's company (or all for super admin)."""
     db = get_db()
     async with db.get_session() as session:
-        q = select(SimCard).options(selectinload(SimCard.device))
+        q = select(SimCard).where(SimCard.deleted_at.is_(None)).options(selectinload(SimCard.device))
         if not current_user.is_admin:
             q = q.where(
                 (SimCard.company_id == current_user.company_id) | (SimCard.company_id.is_(None))
@@ -168,7 +170,7 @@ async def create_sim_card(
         # If device_id provided, ensure no other SIM is linked to this device
         if data.device_id:
             dev = await session.get(Device, data.device_id)
-            if not dev or (not current_user.is_admin and company_id and dev.company_id != company_id):
+            if not dev or dev.deleted_at is not None or (not current_user.is_admin and company_id and dev.company_id != company_id):
                 raise HTTPException(status_code=400, detail="Invalid device for this company")
             # Unlink previous sim card
             await session.execute(
@@ -298,12 +300,34 @@ async def delete_sim_card(
     db = get_db()
     async with db.get_session() as session:
         sim = await session.get(SimCard, sim_id)
-        if not sim:
+        if not sim or sim.deleted_at is not None:
             raise HTTPException(status_code=404, detail="SIM card not found")
         _check_sim_access(sim, current_user)
 
         company_id = sim.company_id
-        await session.delete(sim)
+        sim.deleted_at = datetime.utcnow()
+        await create_trash_item(
+            session,
+            entity_type="sim_card",
+            entity_id=sim.id,
+            name=sim.phone_number,
+            company_id=company_id,
+            deleted_by=current_user,
+            snapshot={
+                "company_id": sim.company_id,
+                "device_id": sim.device_id,
+                "provider_id": sim.provider_id,
+                "account_label": sim.account_label,
+                "credentials": sim.credentials or {},
+                "phone_number": sim.phone_number,
+                "iccid": sim.iccid,
+                "plan_name": sim.plan_name,
+                "balance": sim.balance,
+                "remaining_data_mb": sim.remaining_data_mb,
+                "currency": sim.currency,
+                "expiry_date": sim.expiry_date,
+            },
+        )
         await session.commit()
 
         await write_audit_log(

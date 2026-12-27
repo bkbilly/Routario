@@ -5,13 +5,14 @@ from typing import Optional
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Depends
+from datetime import datetime
 from pydantic import BaseModel, Field
 
 from core.config import get_settings
 from core.database import get_db
 from core.auth import get_current_user, require_permission
 from core.valhalla import is_valhalla_available
-from models import User
+from models import User, Geofence
 from models.schemas import GeofenceCreate, GeofenceUpdate, GeofenceResponse
 
 router = APIRouter(prefix="/api/geofences", tags=["geofences"])
@@ -154,11 +155,39 @@ async def delete_geofence(
     geofence_id: int,
     current_user: User = Depends(require_permission("manage_geofences")),
 ):
+    from routes.trash import create_trash_item
+
     db = get_db()
     user_id = None if (current_user.is_admin or current_user.is_company_admin) else current_user.id
-    result = await db.delete_geofence(geofence_id, user_id=user_id)
-    if result is False:
-        raise HTTPException(status_code=404, detail="Geofence not found")
-    if result == "forbidden":
-        raise HTTPException(status_code=403, detail="You do not have access to this geofence")
+    async with db.get_session() as session:
+        gf = await session.get(Geofence, geofence_id)
+        if not gf or gf.deleted_at is not None:
+            raise HTTPException(status_code=404, detail="Geofence not found")
+        if user_id is not None and gf.user_id != user_id:
+            raise HTTPException(status_code=403, detail="You do not have access to this geofence")
+        was_active = bool(gf.is_active)
+        gf.deleted_at = datetime.utcnow()
+        gf.is_active = False
+        await create_trash_item(
+            session,
+            entity_type="geofence",
+            entity_id=gf.id,
+            name=gf.name,
+            company_id=None,
+            deleted_by=current_user,
+            snapshot={
+                "name": gf.name,
+                "description": gf.description,
+                "polygon_wkt": gf.polygon_wkt,
+                "alert_on_enter": gf.alert_on_enter,
+                "alert_on_exit": gf.alert_on_exit,
+                "is_active": was_active,
+                "color": gf.color,
+                "geometry_type": gf.geometry_type,
+                "buffer_meters": gf.buffer_meters,
+                "device_id": gf.device_id,
+                "user_id": gf.user_id,
+            },
+        )
+        await session.flush()
     return {"deleted": True}

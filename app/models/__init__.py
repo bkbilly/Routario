@@ -5,7 +5,7 @@ from .models import (
     ScheduledReportRun, AuditLog, ApiKey, BillingPlan, UsageEvent,
     BillingInvoice, CurrencyRate, SupportTicket, SupportTicketComment,
     PlannedRoute, RouteStop, UserPasskey, SystemSetting, SimCard, SimSmsLog,
-    SipCallLog,
+    SipCallLog, TrashItem,
 )
 from .schemas import (
     NormalizedPosition, DeviceCreate, DeviceResponse, DeviceStateResponse,

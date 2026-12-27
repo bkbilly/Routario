@@ -342,7 +342,8 @@
       "clips": "Clips",
       "routes": "Routes",
       "billing": "Billing",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "trash": "Trash"
     },
     "devices": {
       "searchPlaceholder": "Search by name, IMEI, plate, protocol, company…",

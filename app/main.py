@@ -77,7 +77,10 @@ async def _get_company_for_login_slug(login_slug: Optional[str]) -> Optional[Com
     db = get_db()
     async with db.get_session() as session:
         result = await session.execute(
-            select(Company).where(Company.login_slug == login_slug.strip().lower())
+            select(Company).where(
+                Company.login_slug == login_slug.strip().lower(),
+                Company.deleted_at.is_(None),
+            )
         )
         return result.scalar_one_or_none()
 

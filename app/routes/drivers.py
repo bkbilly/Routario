@@ -63,10 +63,10 @@ async def list_drivers(current_user: User = Depends(require_permission("manage_d
     async with db.get_session() as session:
         # ── Pre-sync all user-linked drivers with their user records ────
         all_user_drivers = list((await session.execute(
-            select(Driver).where(Driver.user_id.isnot(None))
+            select(Driver).where(Driver.user_id.isnot(None), Driver.deleted_at.is_(None))
         )).scalars().all())
         all_users = list((await session.execute(
-            select(User)
+            select(User).where(User.deleted_at.is_(None))
         )).scalars().all())
         user_by_id = {u.id: u for u in all_users}
         for d in all_user_drivers:
@@ -81,13 +81,13 @@ async def list_drivers(current_user: User = Depends(require_permission("manage_d
         await session.flush()
 
         # ── Regular drivers ───────────────────────────────────────────
-        dq = select(Driver)
+        dq = select(Driver).where(Driver.deleted_at.is_(None))
         if not current_user.is_admin:
             dq = dq.where(Driver.company_id == current_user.company_id)
         drivers = list((await session.execute(dq)).scalars().all())
 
         # ── Users that should also appear as drivers ──────────────────
-        uq = select(User).where(User.is_driver == True)
+        uq = select(User).where(User.is_driver == True, User.deleted_at.is_(None))
         if not current_user.is_admin:
             uq = uq.where(User.company_id == current_user.company_id)
         users = list((await session.execute(uq)).scalars().all())
@@ -199,26 +199,42 @@ async def delete_driver(
     driver_id: int,
     current_user: User = Depends(require_permission("manage_drivers")),
 ):
+    from routes.trash import create_trash_item
+
     _require_admin_access(current_user)
     db = get_db()
     async with db.get_session() as session:
         driver = await session.get(Driver, driver_id)
-        if not driver:
+        if not driver or driver.deleted_at is not None:
             raise HTTPException(status_code=404, detail="Driver not found")
         if driver.user_id:
             raise HTTPException(status_code=400, detail="User-linked drivers cannot be deleted here. Manage the user account instead.")
         _check_driver_access(driver, current_user)
 
-        # Snapshot driver name and avatar to all trips of this driver before deletion
-        await session.execute(
-            update(Trip)
-            .where(Trip.driver_id == driver_id)
-            .values(
-                _driver_name=driver.name,
-                _driver_avatar_url=driver.avatar_url,
-            )
+        from datetime import datetime
+        driver.deleted_at = datetime.utcnow()
+        await create_trash_item(
+            session,
+            entity_type="driver",
+            entity_id=driver.id,
+            name=driver.name,
+            company_id=driver.company_id,
+            deleted_by=current_user,
+            snapshot={
+                "name": driver.name,
+                "phone": driver.phone,
+                "license_number": driver.license_number,
+                "icon_filename": driver.icon_filename,
+                "company_id": driver.company_id,
+                "user_id": driver.user_id,
+                "notes": driver.notes,
+                "assignment_rule": driver.assignment_rule,
+                "assignment_vehicles": driver.assignment_vehicles,
+                "assignment_mode": driver.assignment_mode,
+                "assignment_grace_period": driver.assignment_grace_period,
+                "assignment_clear": driver.assignment_clear,
+            },
         )
-        await session.delete(driver)
     return {"status": "deleted"}
 
 

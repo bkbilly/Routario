@@ -7,21 +7,30 @@ Routario API key (`Authorization: Bearer rt_...`) or JWT token.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
+import secrets
+import time
 import uuid
 from datetime import datetime, timedelta
 from typing import Any, Optional
+from urllib.parse import urlencode, urlparse
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from core.auth import get_current_user
+from core.api_keys import generate_api_key, hash_api_key
+from core.auth import bearer_scheme, get_current_user
+from core.config import get_settings
 from core.database import get_db
 from core.permissions import user_has_permission
 from core.system_update import get_app_version
-from models import AlertHistory, Device, DeviceState, Driver, FuelLog, Geofence, Trip, User
+from models import AlertHistory, ApiKey, Device, DeviceState, Driver, FuelLog, Geofence, Trip, User
 from reports import REPORT_REGISTRY, get_report
 from reports.common import filtered_device_map, normalize_utc
 
@@ -325,7 +334,7 @@ async def _exec_tool(name: str, args: dict[str, Any], user: User) -> Any:
         if name == "get_geofences":
             req_ids = [int(args["device_id"])] if args.get("device_id") is not None else None
             device_map = await filtered_device_map(session, user, req_ids)
-            q = select(Geofence)
+            q = select(Geofence).where(Geofence.deleted_at.is_(None))
             if req_ids:
                 q = q.where(Geofence.device_id.in_(device_map.keys()))
             elif not user.is_admin:
@@ -378,7 +387,7 @@ async def _exec_tool(name: str, args: dict[str, Any], user: User) -> Any:
         if name == "get_drivers":
             if not user_has_permission(user, "manage_drivers") and not user.is_admin:
                 raise PermissionError("Missing 'manage_drivers' permission")
-            q = select(Driver)
+            q = select(Driver).where(Driver.deleted_at.is_(None))
             if not user.is_admin and user.company_id is not None:
                 q = q.where(Driver.company_id == user.company_id)
             res = await session.execute(q.order_by(Driver.name.asc()))
@@ -423,8 +432,226 @@ async def _exec_tool(name: str, args: dict[str, Any], user: User) -> Any:
 
 # ── HTTP Endpoints ────────────────────────────────────────────────────────────
 
+def _public_origin(request: Request) -> str:
+    base = str(request.base_url).rstrip("/")
+    fwd_proto = request.headers.get("x-forwarded-proto")
+    if fwd_proto and base.startswith("http://") and fwd_proto.split(",")[0].strip().lower() == "https":
+        base = "https://" + base[len("http://"):]
+    return base
+
+
+async def _get_mcp_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> User:
+    try:
+        return await get_current_user(request, credentials)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            origin = _public_origin(request)
+            raise HTTPException(
+                status_code=401,
+                detail=exc.detail,
+                headers={"WWW-Authenticate": f'Bearer resource_metadata="{origin}/.well-known/oauth-protected-resource"'},
+            )
+        raise
+
+
+def _is_allowed_redirect_uri(uri: str) -> bool:
+    try:
+        parsed = urlparse(uri)
+    except Exception:
+        return False
+    scheme = (parsed.scheme or "").lower()
+    if scheme in ("claude", "cursor", "vscode", "vscode-insiders"):
+        return True
+    if scheme == "https" and parsed.netloc:
+        return True
+    if scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1", "::1"):
+        return True
+    return False
+
+
+def _sign_mcp_code(payload_dict: dict[str, Any]) -> str:
+    settings = get_settings()
+    raw = json.dumps(payload_dict, separators=(",", ":")).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(settings.secret_key.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def _verify_mcp_code(code: str) -> dict[str, Any]:
+    if not code or "." not in code:
+        raise ValueError("Invalid authorization code")
+    b64, sig = code.rsplit(".", 1)
+    settings = get_settings()
+    expected = hmac.new(settings.secret_key.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        raise ValueError("Invalid authorization code signature")
+    pad = "=" * (-len(b64) % 4)
+    data = json.loads(base64.urlsafe_b64decode(b64 + pad).decode("utf-8"))
+    if int(time.time()) > int(data.get("exp", 0)):
+        raise ValueError("Authorization code expired")
+    return data
+
+
+@router.get("/.well-known/oauth-protected-resource")
+@router.get("/.well-known/oauth-protected-resource/mcp")
+async def mcp_protected_resource_metadata(request: Request):
+    """RFC 9728 OAuth Protected Resource Metadata for MCP clients."""
+    origin = _public_origin(request)
+    return {
+        "resource": f"{origin}/mcp",
+        "authorization_servers": [origin],
+        "scopes_supported": ["mcp:read"],
+        "bearer_methods_supported": ["header"],
+        "resource_name": "Routario MCP",
+    }
+
+
+@router.get("/.well-known/oauth-authorization-server")
+async def mcp_authorization_server_metadata(request: Request):
+    """RFC 8414 OAuth Authorization Server Metadata for MCP clients."""
+    origin = _public_origin(request)
+    return {
+        "issuer": origin,
+        "authorization_endpoint": f"{origin}/mcp-consent.html",
+        "token_endpoint": f"{origin}/api/mcp/oauth/token",
+        "registration_endpoint": f"{origin}/api/mcp/oauth/register",
+        "response_types_supported": ["code"],
+        "grant_types_supported": ["authorization_code"],
+        "code_challenge_methods_supported": ["S256", "plain"],
+        "scopes_supported": ["mcp:read"],
+        "token_endpoint_auth_methods_supported": ["none", "client_secret_post"],
+    }
+
+
+@router.post("/api/mcp/oauth/register")
+async def mcp_oauth_register(request: Request):
+    """RFC 7591 Dynamic Client Registration for MCP clients (Claude, Cursor, ChatGPT)."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    redirect_uris = body.get("redirect_uris") or []
+    if not isinstance(redirect_uris, list) or not redirect_uris or not all(_is_allowed_redirect_uri(str(u)) for u in redirect_uris):
+        raise HTTPException(status_code=400, detail="Valid redirect_uris are required")
+    client_name = str(body.get("client_name") or "MCP Client")[:80]
+    client_id = f"mcp_{secrets.token_urlsafe(12)}"
+    return JSONResponse(
+        {
+            "client_id": client_id,
+            "client_name": client_name,
+            "redirect_uris": redirect_uris,
+            "grant_types": ["authorization_code"],
+            "response_types": ["code"],
+            "token_endpoint_auth_method": "none",
+        },
+        status_code=201,
+    )
+
+
+@router.post("/api/mcp/oauth/authorize")
+async def mcp_oauth_authorize(request: Request, current_user: User = Depends(get_current_user)):
+    """Issue a short-lived signed authorization code after user consent."""
+    body = await request.json()
+    redirect_uri = str(body.get("redirect_uri") or "").strip()
+    if not _is_allowed_redirect_uri(redirect_uri):
+        raise HTTPException(status_code=400, detail="Invalid or disallowed redirect_uri")
+
+    client_id = str(body.get("client_id") or "mcp_client")[:80]
+    client_name = str(body.get("client_name") or client_id)[:80]
+    state = str(body.get("state") or "")
+    scope = str(body.get("scope") or "mcp:read")
+    code_challenge = str(body.get("code_challenge") or "")
+    code_challenge_method = str(body.get("code_challenge_method") or "S256")
+
+    code = _sign_mcp_code({
+        "uid": current_user.id,
+        "cid": client_id,
+        "cname": client_name,
+        "ru": redirect_uri,
+        "cc": code_challenge,
+        "ccm": code_challenge_method,
+        "sc": scope,
+        "exp": int(time.time()) + 300,
+    })
+
+    q = {"code": code}
+    if state:
+        q["state"] = state
+    sep = "&" if "?" in redirect_uri else "?"
+    return {"redirect_url": f"{redirect_uri}{sep}{urlencode(q)}"}
+
+
+@router.post("/api/mcp/oauth/token")
+async def mcp_oauth_token(request: Request):
+    """Exchange an authorization code (+ PKCE verifier) for a Routario MCP API key."""
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "application/x-www-form-urlencoded" in content_type:
+        form = await request.form()
+        data = dict(form)
+    else:
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+
+    if data.get("grant_type") != "authorization_code":
+        return JSONResponse({"error": "unsupported_grant_type"}, status_code=400)
+
+    try:
+        code_data = _verify_mcp_code(str(data.get("code") or ""))
+    except Exception as exc:
+        return JSONResponse({"error": "invalid_grant", "error_description": str(exc)}, status_code=400)
+
+    redirect_uri = str(data.get("redirect_uri") or "")
+    if redirect_uri and redirect_uri != code_data.get("ru"):
+        return JSONResponse({"error": "invalid_grant", "error_description": "redirect_uri mismatch"}, status_code=400)
+
+    code_challenge = code_data.get("cc") or ""
+    if code_challenge:
+        verifier = str(data.get("code_verifier") or "")
+        method = (code_data.get("ccm") or "S256").upper()
+        if not verifier:
+            return JSONResponse({"error": "invalid_grant", "error_description": "Missing code_verifier"}, status_code=400)
+        if method == "S256":
+            computed = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode("ascii").rstrip("=")
+        else:
+            computed = verifier
+        if not hmac.compare_digest(computed, code_challenge):
+            return JSONResponse({"error": "invalid_grant", "error_description": "Invalid PKCE code_verifier"}, status_code=400)
+
+    db = get_db()
+    user_id = int(code_data["uid"])
+    user = await db.get_user(user_id)
+    if not user:
+        return JSONResponse({"error": "invalid_grant", "error_description": "User not found"}, status_code=400)
+
+    raw_key = generate_api_key()
+    client_name = code_data.get("cname") or "MCP Client"
+    async with db.get_session() as session:
+        api_key = ApiKey(
+            user_id=user.id,
+            company_id=user.company_id,
+            name=f"MCP OAuth ({client_name})"[:120],
+            key_prefix=raw_key[:12],
+            key_hash=hash_api_key(raw_key),
+            scopes=[code_data.get("sc") or "mcp:read"],
+            is_active=True,
+        )
+        session.add(api_key)
+        await session.flush()
+
+    return {
+        "access_token": raw_key,
+        "token_type": "Bearer",
+        "scope": code_data.get("sc") or "mcp:read",
+    }
+
+
 @router.get("/mcp")
-async def mcp_info(current_user: User = Depends(get_current_user)):
+async def mcp_info(current_user: User = Depends(_get_mcp_user)):
     """Discovery endpoint returning MCP server metadata and available tools."""
     return {
         "name": "routario-mcp",
@@ -436,7 +663,7 @@ async def mcp_info(current_user: User = Depends(get_current_user)):
 
 
 @router.delete("/mcp")
-async def mcp_close_session(current_user: User = Depends(get_current_user)):
+async def mcp_close_session(current_user: User = Depends(_get_mcp_user)):
     """Close an MCP session (stateless server acknowledgement)."""
     return Response(status_code=204)
 
@@ -444,7 +671,7 @@ async def mcp_close_session(current_user: User = Depends(get_current_user)):
 @router.post("/mcp")
 async def mcp_rpc(
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_get_mcp_user),
 ):
     """MCP Streamable HTTP JSON-RPC 2.0 handler."""
     try:

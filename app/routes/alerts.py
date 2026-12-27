@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from core.database import get_db
 from core.auth import get_current_user
 from models import AlertHistory, User
+from routes.trash import create_trash_item
 from models.schemas import AlertResponse
 from alerts import ALERT_DEFINITIONS_PUBLIC
 from sqlalchemy import select
@@ -226,9 +227,34 @@ async def delete_alert(
 ):
     alert = await _get_alert_owned(alert_id, current_user)
     db = get_db()
-    success = await db.delete_alert(alert_id)
-    if not success:
-        raise HTTPException(status_code=404, detail="Alert not found")
+    async with db.get_session() as session:
+        row = await session.get(AlertHistory, alert_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="Alert not found")
+        await create_trash_item(
+            session,
+            entity_type="alert",
+            entity_id=row.id,
+            name=f"{row.alert_type}: {(row.message or '')[:60]}",
+            company_id=None,
+            deleted_by=current_user,
+            snapshot={
+                "user_id": row.user_id,
+                "device_id": row.device_id,
+                "alert_type": row.alert_type,
+                "severity": row.severity,
+                "message": row.message,
+                "latitude": row.latitude,
+                "longitude": row.longitude,
+                "address": row.address,
+                "alert_metadata": row.alert_metadata or {},
+                "is_read": row.is_read,
+                "read_at": row.read_at.isoformat() if row.read_at else None,
+                "is_acknowledged": row.is_acknowledged,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            },
+        )
+        await session.delete(row)
     try:
         from main import ws_manager
         await ws_manager.broadcast_alert_dismissed(

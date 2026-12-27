@@ -78,6 +78,7 @@ class Settings(BaseSettings):
     enable_websockets: bool = True
     enable_notifications: bool = True
     enable_command_queue: bool = True
+    trash_retention_days: int = 7
 
     # Push Notifications (VAPID)
     vapid_private_key: str = ""
@@ -363,6 +364,7 @@ SYSTEM_SETTINGS_METADATA = {
     "enable_websockets": {"type": "bool", "category": "Core System & Operations", "label": "WebSockets Enabled", "description": "Enable live WebSocket connection server", "secret": False},
     "enable_notifications": {"type": "bool", "category": "Core System & Operations", "label": "Notifications Enabled", "description": "Enable push notification delivery system", "secret": False},
     "enable_command_queue": {"type": "bool", "category": "Core System & Operations", "label": "Command Queue Enabled", "description": "Enable background queueing for device commands", "secret": False},
+    "trash_retention_days": {"type": "int", "category": "Core System & Operations", "label": "Trash Retention (Days)", "description": "Days before trashed items (vehicles, geofences, drivers) are permanently deleted", "secret": False, "default": 7},
 
     # Email & SMTP Notifications
     "smtp_enabled": {"type": "bool", "category": "Email & SMTP Notifications", "label": "Email Sending Enabled", "description": "Enable sending platform system emails for alerts, tickets, and reports", "secret": False, "default": False},

@@ -151,9 +151,9 @@ async def get_all_users(caller: User = Depends(require_company_admin)):
     db = get_db()
     async with db.get_session() as session:
         if caller.is_admin:
-            result = await session.execute(select(User))
+            result = await session.execute(select(User).where(User.deleted_at.is_(None)))
         else:
-            result = await session.execute(select(User).where(User.company_id == caller.company_id))
+            result = await session.execute(select(User).where(User.company_id == caller.company_id, User.deleted_at.is_(None)))
         return result.scalars().all()
 
 
@@ -286,6 +286,8 @@ async def update_user(
         )
         user_data.permissions = _enforce_permission_dependencies(user_data.permissions)
 
+    old_channels = list(target.notification_channels) if isinstance(target.notification_channels, list) else []
+
     await _ensure_unique_user_identity(email=user_data.email, exclude_user_id=user_id)
     try:
         user = await db.update_user(user_id, user_data)
@@ -293,6 +295,28 @@ async def update_user(
         raise HTTPException(status_code=400, detail=_user_integrity_detail(exc)) from exc
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+
+    if isinstance(user_data.notification_channels, list) and old_channels:
+        new_ids = {c.get("id") for c in user_data.notification_channels if isinstance(c, dict) and c.get("id")}
+        new_pairs = {(c.get("name"), c.get("url")) for c in user_data.notification_channels if isinstance(c, dict)}
+        removed = [
+            c for c in old_channels
+            if isinstance(c, dict)
+            and (c.get("id") not in new_ids if c.get("id") else (c.get("name"), c.get("url")) not in new_pairs)
+        ]
+        if removed:
+            from routes.trash import create_trash_item
+            async with db.get_session() as session:
+                for ch in removed:
+                    await create_trash_item(
+                        session,
+                        entity_type="notification",
+                        entity_id=user_id,
+                        name=ch.get("name") or ch.get("type") or "Notification Channel",
+                        company_id=target.company_id,
+                        deleted_by=caller,
+                        snapshot={"user_id": user_id, "username": target.username, "channel": ch},
+                    )
     return user
 
 
@@ -308,14 +332,43 @@ async def delete_user(user_id: int, caller: User = Depends(require_company_admin
         if not target or target.company_id != caller.company_id:
             raise HTTPException(status_code=403, detail="Cannot delete a user outside your company")
     db = get_db()
+    from routes.trash import create_trash_item
     async with db.get_session() as session:
-        # Convert any linked driver to a standalone driver before deleting the user
-        await session.execute(
-            update(Driver).where(Driver.user_id == user_id).values(user_id=None)
-        )
-        result = await session.execute(delete(User).where(User.id == user_id))
-        if result.rowcount == 0:
+        target_user = await session.get(User, user_id)
+        if not target_user or target_user.deleted_at is not None:
             raise HTTPException(status_code=404, detail="User not found")
+        from datetime import datetime
+        target_user.deleted_at = datetime.utcnow()
+        await create_trash_item(
+            session,
+            entity_type="user",
+            entity_id=target_user.id,
+            name=target_user.username,
+            company_id=target_user.company_id,
+            deleted_by=caller,
+            snapshot={
+                "username": target_user.username,
+                "email": target_user.email,
+                "phone_number": target_user.phone_number,
+                "password_hash": target_user.password_hash,
+                "is_admin": target_user.is_admin,
+                "company_id": target_user.company_id,
+                "is_company_admin": target_user.is_company_admin,
+                "is_driver": target_user.is_driver,
+                "permissions": target_user.permissions,
+                "notification_channels": target_user.notification_channels,
+                "webhook_urls": target_user.webhook_urls,
+                "timezone": target_user.timezone,
+                "language": target_user.language,
+                "units": target_user.units,
+                "currency": target_user.currency,
+                "theme": target_user.theme,
+                "sidebar_compact": target_user.sidebar_compact,
+                "time_format": target_user.time_format,
+                "date_format": target_user.date_format,
+                "avatar_filename": target_user.avatar_filename,
+            },
+        )
     return {"status": "deleted"}
 
 

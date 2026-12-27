@@ -45,6 +45,7 @@ class Company(Base):
     billing_plan_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('billing_plans.id', ondelete='SET NULL'), nullable=True)
     billing_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     billing_status: Mapped[str] = mapped_column(String(30), default='active', nullable=False)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=None, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     users:   Mapped[List["User"]]   = relationship(back_populates="company")
@@ -91,6 +92,7 @@ class User(Base):
     time_format: Mapped[str] = mapped_column(String(10),  default='auto')
     date_format: Mapped[str] = mapped_column(String(20),  default='auto')
     avatar_filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=None, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     last_login: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     last_activity: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
@@ -143,6 +145,7 @@ class Driver(Base):
     assignment_mode:         Mapped[Optional[str]]  = mapped_column(String(20),  nullable=True)
     assignment_grace_period: Mapped[Optional[int]]  = mapped_column(Integer,     nullable=True)
     assignment_clear:        Mapped[Optional[str]]  = mapped_column(String(20),  nullable=True)
+    deleted_at:     Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=None, index=True)
     created_at:     Mapped[datetime]      = mapped_column(DateTime, default=datetime.utcnow)
 
     company: Mapped[Optional["Company"]] = relationship("Company")
@@ -181,6 +184,7 @@ class Device(Base):
     checkin_token: Mapped[Optional[str]] = mapped_column(String(64),  unique=True, nullable=True, index=True)
     custom_attributes: Mapped[Dict]      = mapped_column(JsonType, default={})
     is_active:     Mapped[bool]           = mapped_column(Boolean, default=True)
+    deleted_at:    Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, index=True)
     config:        Mapped[Dict]           = mapped_column(JsonType, default={})
     created_at:    Mapped[datetime]       = mapped_column(DateTime, default=datetime.utcnow)
     company_id:    Mapped[Optional[int]]  = mapped_column(Integer, ForeignKey('companies.id', ondelete='SET NULL'), nullable=True)
@@ -232,6 +236,7 @@ class SimCard(Base):
     remaining_data_mb: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     currency:      Mapped[str]           = mapped_column(String(10), default='EUR')
     expiry_date:   Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    deleted_at:    Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=None, index=True)
     created_at:    Mapped[datetime]      = mapped_column(DateTime, default=datetime.utcnow)
 
     company: Mapped[Optional["Company"]] = relationship("Company", back_populates="sim_cards")
@@ -414,6 +419,7 @@ class Geofence(Base):
     color:          Mapped[str]           = mapped_column(String(20), default='#3388ff')
     geometry_type:  Mapped[str]           = mapped_column(String(20), default='polygon')
     buffer_meters:  Mapped[int]           = mapped_column(Integer, default=50)
+    deleted_at:     Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=None, index=True)
     created_at:     Mapped[datetime]      = mapped_column(DateTime, default=datetime.utcnow)
 
     device: Mapped[Optional["Device"]] = relationship(back_populates="geofences")
@@ -648,6 +654,7 @@ class BillingPlan(Base):
     price_per_1000_api_calls_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     price_per_voip_call_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_active:   Mapped[bool]     = mapped_column(Boolean, default=True, nullable=False)
+    deleted_at:  Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=None, index=True)
     created_at:  Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
@@ -807,5 +814,20 @@ class SipCallLog(Base):
 
     company: Mapped[Optional["Company"]] = relationship("Company")
     user: Mapped[Optional["User"]] = relationship("User")
+
+
+class TrashItem(Base):
+    __tablename__ = 'trash_items'
+
+    id:              Mapped[int]            = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entity_type:     Mapped[str]            = mapped_column(String(30), nullable=False, index=True)
+    entity_id:       Mapped[int]            = mapped_column(Integer, nullable=False, index=True)
+    name:            Mapped[str]            = mapped_column(String(200), nullable=False)
+    company_id:      Mapped[Optional[int]]  = mapped_column(Integer, nullable=True, index=True)
+    deleted_by_id:   Mapped[Optional[int]]  = mapped_column(Integer, ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    deleted_by_name: Mapped[Optional[str]]  = mapped_column(String(120), nullable=True)
+    deleted_at:      Mapped[datetime]       = mapped_column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    expires_at:      Mapped[datetime]       = mapped_column(DateTime, nullable=False, index=True)
+    snapshot:        Mapped[Dict]           = mapped_column(JsonType, default={})
 
 

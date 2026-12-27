@@ -75,17 +75,27 @@ async def accessible_devices(session, user: Any) -> list[Any]:
     from models import Device, user_device_association
 
     if user.is_admin:
-        result = await session.execute(select(Device).where(Device.is_active == True))
+        result = await session.execute(
+            select(Device).where(Device.is_active == True, Device.deleted_at.is_(None))
+        )
         return result.scalars().all()
     if user.is_company_admin and user.company_id:
         result = await session.execute(
-            select(Device).where(Device.company_id == user.company_id, Device.is_active == True)
+            select(Device).where(
+                Device.company_id == user.company_id,
+                Device.is_active == True,
+                Device.deleted_at.is_(None),
+            )
         )
         return result.scalars().all()
     result = await session.execute(
         select(Device)
         .join(user_device_association, user_device_association.c.device_id == Device.id)
-        .where(user_device_association.c.user_id == user.id, Device.is_active == True)
+        .where(
+            user_device_association.c.user_id == user.id,
+            Device.is_active == True,
+            Device.deleted_at.is_(None),
+        )
     )
     return result.scalars().all()
 
