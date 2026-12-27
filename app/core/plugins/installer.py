@@ -224,15 +224,19 @@ async def install_plugin_from_url(
     mgr = get_plugin_manager()
     logger.info("Installing plugin from URL / path: %s", download_url)
 
-    # 1. Local path check (if not HTTP/HTTPS URL)
+    # 1. Local path / file:// URI check (if not HTTP/HTTPS URL)
     if not download_url.startswith(("http://", "https://")):
-        local_cand = Path(download_url)
-        for base in [Path("plugins"), Path("plugins/examples"), Path(".")]:
-            p = base / download_url.strip("/")
-            if p.is_dir() and ((p / "plugin.json").is_file() or (p / "manifest.json").is_file()):
-                return await install_plugin_from_directory(p)
+        from urllib.parse import unquote, urlparse
+
+        raw_local = unquote(urlparse(download_url).path) if download_url.startswith("file://") else download_url
+        local_cand = Path(raw_local).expanduser()
         if local_cand.is_dir() and ((local_cand / "plugin.json").is_file() or (local_cand / "manifest.json").is_file()):
             return await install_plugin_from_directory(local_cand)
+        for base in [Path("plugins"), Path("plugins/examples"), Path(".")]:
+            p = base / raw_local.strip("/")
+            if p.is_dir() and ((p / "plugin.json").is_file() or (p / "manifest.json").is_file()):
+                return await install_plugin_from_directory(p)
+        raise ValueError(f"Local plugin directory not found or missing plugin.json: '{raw_local}'")
 
     # 2. Local fallback if URL points to Routario repo
     if "bkbilly/Routario" in download_url:

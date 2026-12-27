@@ -320,7 +320,8 @@ Navigate to **User Settings → System Settings → Offline Map Layers**:
 
 Super admins can extend Routario from **Management → Plugins**:
 
-- **Plugin repositories** — browse and install plugins from configured repositories.
+- **Plugin repositories** — browse and install plugins from GitHub/HTTP repositories or local filesystem paths (`file://` or directory path).
+- **Supported plugin types** — **Protocols**, **Parameters** (`ParameterModelPack` / `BaseParameterProvider`), **SIM Providers** (`BaseSimIntegration`), **Alerts**, **Reports**, **Integrations**, and custom **FastAPI routers**.
 - **ZIP upload** — upload custom `.zip` plugin packages directly from the settings menu.
 - **Lifecycle control** — enable, disable, or uninstall plugins (with dependency/usage checks for linked devices, alerts, or reports).
 
@@ -331,7 +332,8 @@ Super admins can extend Routario from **Management → Plugins**:
 Manage cellular SIM cards assigned to GPS trackers under **Management → SIM Cards**:
 
 - **Inventory** — track ICCID, MSISDN, assigned vehicle, and active status.
-- **Carrier sync** — connect **1NCE**, **Things Mobile**, or **IoTSIM.gr** credentials to fetch live data usage and SIM status.
+- **Carrier sync** — connect **1NCE**, **Things Mobile**, **IoTSIM.gr**, or custom SIM provider plugins to fetch live data usage and SIM status.
+- **Send SMS & History** — send SMS messages directly to SIM cards (e.g., via Things Mobile or compatible SIM provider plugins) and inspect sent messages in the **History** tab.
 
 ---
 

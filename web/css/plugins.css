@@ -196,6 +196,18 @@
     color: #c084fc;
 }
 
+.plugin-cat-badge.cat-parameter {
+    background: rgba(34, 211, 238, 0.12);
+    border-color: rgba(34, 211, 238, 0.3);
+    color: #22d3ee;
+}
+
+.plugin-cat-badge.cat-sim {
+    background: rgba(244, 114, 182, 0.12);
+    border-color: rgba(244, 114, 182, 0.3);
+    color: #f472b6;
+}
+
 .plugin-restart-banner {
     display: none;
     align-items: center;

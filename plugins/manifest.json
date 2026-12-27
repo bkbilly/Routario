@@ -69,6 +69,36 @@
       "dependencies": [],
       "requires_restart": false,
       "homepage": "https://github.com/bkbilly/Routario"
+    },
+    {
+      "id": "teltonika_fmb130_params",
+      "name": "Teltonika FMB130 Parameter Pack",
+      "version": "1.0.0",
+      "description": "Adds Teltonika FMB130 hardware model and parameter schema to the Device Parameters tab without modifying core protocols.",
+      "author": "Routario Community",
+      "categories": [
+        "parameters"
+      ],
+      "icon": "mdi-tune",
+      "path": "examples/teltonika_fmb130_params",
+      "dependencies": [],
+      "requires_restart": false,
+      "homepage": "https://github.com/bkbilly/Routario"
+    },
+    {
+      "id": "custom_sim_provider",
+      "name": "Custom M2M SIM Provider",
+      "version": "1.0.0",
+      "description": "Example SIM provider plugin demonstrating BaseSimIntegration registration, credential testing, SIM discovery, and SMS sending.",
+      "author": "Routario Community",
+      "categories": [
+        "sim_providers"
+      ],
+      "icon": "mdi-sim",
+      "path": "examples/custom_sim_provider",
+      "dependencies": [],
+      "requires_restart": false,
+      "homepage": "https://github.com/bkbilly/Routario"
     }
   ]
 }

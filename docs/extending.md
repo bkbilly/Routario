@@ -264,3 +264,137 @@ No registration step is needed — the channel is discovered automatically on th
 
 !!! info
     The built-in `AppriseChannel` is named with a `z_` prefix so it sorts last and only handles URLs that no other channel claimed first. Your custom channel will take priority over Apprise for any scheme it matches.
+
+---
+
+## Adding Device Parameters via Plugins
+
+Routario's `ParameterRegistry` allows plugins to add device configuration parameters in two ways without modifying core files:
+
+1. **`ParameterModelPack`** — adds new hardware models and parameter schemas to an **existing** protocol (such as `teltonika`) without replacing its protocol decoder.
+2. **`BaseParameterProvider`** — adds full parameter read/write/response-parsing/SMS support for a protocol that does not have built-in parameter support yet.
+
+`PluginManager` automatically discovers subclasses and instances of both `ParameterModelPack` and `BaseParameterProvider` in your plugin's `.py` files and unregisters them cleanly when the plugin is disabled or uninstalled.
+
+### Option 1: Adding a Model Schema (`ParameterModelPack`)
+
+Create a plugin directory (see `plugins/examples/teltonika_fmb130_params/`) with `plugin.json`:
+
+```json
+{
+  "id": "teltonika_fmb130_params",
+  "name": "Teltonika FMB130 Parameters",
+  "version": "1.0.0",
+  "description": "Adds Teltonika FMB130 parameter schema to the Device Parameters tab.",
+  "categories": ["parameters"],
+  "icon": "mdi-tune"
+}
+```
+
+And `parameters.py`:
+
+```python
+from protocols.parameters import ParameterModelPack
+
+
+class TeltonikaFMB130Pack(ParameterModelPack):
+    PROTOCOL = "teltonika"
+    MODELS = [
+        {
+            "id": "fmb130",
+            "label": "Teltonika FMB130",
+            "description": "Advanced GSM/GNSS tracker with DOUT/DIN & 1-Wire",
+        }
+    ]
+    SCHEMAS = {
+        "fmb130": [
+            {
+                "id": "2001",
+                "category": "GPRS & Server",
+                "label": "APN Name",
+                "type": "string",
+                "critical": True,
+                "description": "Cellular APN name.",
+            },
+            {
+                "id": "1000",
+                "category": "Data Acquisition",
+                "label": "Min Period (On Stop)",
+                "type": "int",
+                "min": 0,
+                "max": 2592000,
+                "unit": "s",
+            },
+        ]
+    }
+```
+
+### Option 2: Adding Full Protocol Parameter Support (`BaseParameterProvider`)
+
+Subclass `BaseParameterProvider` from `protocols.parameters` to implement parameter support for another protocol:
+
+```python
+from protocols.parameters import BaseParameterProvider
+
+
+class MyProtocolParameterProvider(BaseParameterProvider):
+    PROTOCOL = "my_protocol"
+    CONFIG_VALUES_KEY = "my_protocol_params"
+    CONFIG_FIRMWARE_KEY = "my_protocol_firmware"
+
+    def get_models(self):
+        return [{"id": "model_a", "label": "Model A"}]
+
+    def get_schema(self, model_id):
+        return [{"id": "1", "category": "System", "label": "Interval", "type": "int"}]
+
+    def chunk_read_commands(self, param_ids, max_len=140):
+        return [f"getparam {';'.join(param_ids)}"]
+
+    def chunk_write_commands(self, changes, max_len=140):
+        pairs = [f"{k}:{v}" for k, v in changes.items()]
+        return [f"setparam {';'.join(pairs)}"]
+
+    def parse_response(self, response_text, sent_command_type=None, sent_payload=None):
+        # Return {param_id: value_str}
+        return {}
+```
+
+---
+
+## Adding a SIM Provider via Plugins
+
+Plugins can register custom M2M/IoT SIM card providers by subclassing `BaseSimIntegration` from `sim_integrations.base` (see `plugins/examples/custom_sim_provider/`). `PluginManager` automatically discovers subclasses with a `PROVIDER_ID` and registers/unregisters them in `SimProviderRegistry`:
+
+```json
+{
+  "id": "custom_sim_provider",
+  "name": "Custom SIM Provider",
+  "version": "1.0.0",
+  "categories": ["sim_providers"],
+  "icon": "mdi-sim"
+}
+```
+
+```python
+from sim_integrations.base import BaseSimIntegration
+from sim_integrations.models import SimProviderField
+
+
+class CustomSimProvider(BaseSimIntegration):
+    PROVIDER_ID = "custom_sim"
+    DISPLAY_NAME = "Custom SIM Carrier"
+    SUPPORTS_SMS = True
+    FIELDS = [
+        SimProviderField(key="api_key", label="API Key", field_type="password", required=True),
+    ]
+
+    async def test_credentials(self, credentials):
+        return True, "Connected"
+
+    async def fetch_remote_sims(self, credentials):
+        return []
+
+    async def get_data_sessions(self, credentials, date_from=None, date_till=None, msisdn=None):
+        return []
+```

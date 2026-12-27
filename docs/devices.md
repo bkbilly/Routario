@@ -30,7 +30,12 @@ Protocol decoders are registered at startup, but listeners are opened only for p
 
 The Teltonika decoder supports Codec 8, 8E, 16, and 26 binary frames over both TCP and UDP. It decodes the full I/O element set including digital inputs, analog inputs, fuel level, battery voltage, ICCID, driver behaviour events (harsh braking, acceleration, cornering), GNSS PDOP/HDOP, and hundreds of other AVL parameters.
 
-**Supported commands:** `cpureset`, `getver`, `getgps`, `readio`, `getrecord`, `getinfo`, `setparam`, `getparam`, `flush`, `readstatus`, `getimei`, `custom` (raw text or hex)
+**Supported commands:** `cpureset`, `getver`, `getgps`, `on_demand_tracking`, `readio`, `getrecord`, `getinfo`, `setparam`, `getparam`, `flush`, `readstatus`, `getimei`, `custom` (raw text or hex)
+
+**Device Parameters tab:** Teltonika devices support full remote parameter management (`getparam`/`setparam`) in **Device Management → Parameters** (requires `manage_device_parameters` permission for admins):
+- Read individual parameters, categories, or all parameters (with automatic command chunking and ACK-paced TCP dispatch).
+- Edit and write parameter changes, import `.cfg` files (plain text or gzipped), and auto-detect firmware/model via `getver`.
+- Send commands and parameter reads/writes over **GPRS** or **SMS** (via the device's assigned SIM card with optional SMS login/password authentication).
 
 **Camera support:** Teltonika devices can be marked as dashcam-capable in Device Management. Routario exposes HTTP clip upload/list/playback endpoints for Teltonika DualCam and generic HTTP camera clips.
 

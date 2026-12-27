@@ -838,12 +838,12 @@ async def check_command_support(
                 pass
 
     from routes.commands import _check_device_sms_available
-    from protocols.teltonika_params import TELTONIKA_SMS_AUTH_FIELDS
+    from protocols.parameters import ParameterRegistry
 
     sms_available, sim, _ = _check_device_sms_available(device)
     cfg = device.config or {}
-    is_teltonika = (device.protocol or "").lower() == "teltonika"
-    sms_auth_fields = TELTONIKA_SMS_AUTH_FIELDS if is_teltonika else []
+    provider = ParameterRegistry.get_provider(device.protocol)
+    sms_auth_fields = provider.SMS_AUTH_FIELDS if provider else []
 
     return {
         "supports_commands": len(available_commands) > 0,

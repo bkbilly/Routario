@@ -281,6 +281,34 @@ The GPS Simulator polls every **5 seconds**, advancing the vehicle in real time 
 
 ---
 
+---
+
+## Home Assistant
+
+Pull live positions, battery, accuracy, and entity attributes directly from a Home Assistant instance over its WebSocket API.
+
+### Credentials
+
+| Field | Required | Description |
+|---|---|---|
+| `url` | Yes | Home Assistant base URL (e.g. `https://ha.example.com`) |
+| `access_token` | Yes | Long-Lived Access Token generated in your Home Assistant user profile |
+
+### How to connect
+
+1. In Home Assistant, open your **Profile → Security → Long-Lived Access Tokens** and create a token.
+2. In Routario, open **Device Management → Add New Device** and select **Home Assistant** from External Integrations.
+3. Enter your Home Assistant URL and Long-Lived Access Token, then click **Test Connection**.
+4. Click **Browse Devices** to select a `device_tracker.*` or `person.*` entity and save.
+
+### What is synced
+
+- Live GPS coordinates (`latitude`, `longitude`) and `gps_accuracy` (`sensors.accuracy`)
+- Battery level, speed, altitude, and entity attributes
+- Real-time state updates via Home Assistant WebSocket subscription
+
+---
+
 ## Adding New Integration Providers
 
 See [Extending Routario → Adding a Cloud Integration](extending.md#adding-a-cloud-integration).

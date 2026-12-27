@@ -14,14 +14,16 @@ The main dashboard provides a real-time bird's-eye view of your entire fleet:
 - **Offline map tile server** — host your own offline raster and vector maps (.mbtiles, .pmtiles, .gpkg, .zip) for 100% air-gapped tracking with zero external service dependencies.
 - **Jump to device** — clicking a device on the sidebar or map flies the view to its current position.
 - **Map context menu & ruler** — right-click (or long-press on mobile) anywhere on the map to measure distances with the interactive **Map Ruler**, **Find Nearest Vehicle**, **Zoom to All Vehicles**, copy coordinates, or open the location in Google Maps / Street View.
-- **Mobile one-handed zoom** — double-tap and drag down/up on touch devices to zoom smoothly, just like Google Maps.
+- **Mobile navigation & touch zoom** — responsive mobile bottom navigation bar and double-tap-and-drag one-handed zoom on touch devices.
+- **Multi-language UI** — built-in internationalization (English and Greek).
+- **Cell-tower (LBS) fallback geolocation** — optional fallback positioning when packets lack a valid GPS fix, while preserving telemetry and alerts.
 
 ---
 
 ## Trip History & Playback
 
 - **Date-range picker** — query any time window for any device. Quick-select buttons (Today, Yesterday, 1 Hour, 2 Hours, 1 Day, 2 Days, 7 Days, current month, previous month) fill the range instantly. The Load button is disabled when the start time is not before the end time.
-- **Route playback** — animate the vehicle's path on the map with play/pause and a scrub slider.
+- **Route playback** — animate single- or multi-vehicle paths on the map with play/pause, a scrub slider, and GPS accuracy circles.
 - **Trip segmentation** — trips are automatically detected and separated by ignition events. Each trip shows start/end time, distance, and duration. When no trips are found in the selected range, the view switches automatically to the point details panel.
 - **Sensor graph** — plot any sensor attribute (speed, fuel level, temperature, voltage, etc.) over time on an interactive chart.
 - **Raw data table** — browse individual position records with full sensor payloads.
@@ -34,8 +36,9 @@ The main dashboard provides a real-time bird's-eye view of your entire fleet:
 - **Add / edit / delete devices** — configure name, IMEI, license plate, protocol, vehicle icon, powertrain type (**Fuel**, **Electric (EV)**, **Hybrid**), and per-device alerts from a single modal.
 - **Driver check-in tokens** — generate, rotate, or revoke per-vehicle `web+routario://checkin/...` QR/NFC tokens.
 - **Odometer tracking** — cumulative distance is calculated from GPS data and shown per device.
-- **Device commands** — send predefined or custom commands to supported devices (reboot, set interval, set output, request position, etc.) and track delivery status: `pending` → `sent` → `acked`.
-- **Raw data viewer** — inspect every position record with full sensor payloads for diagnostics.
+- **Device commands & SMS transport** — send predefined or custom commands over **GPRS** or **SMS** (via the device's assigned SIM card), with delivery status (`pending` → `sent` → `acked`) and an `SMS` badge in command history.
+- **Device parameters** — read and write device configuration parameters remotely (Teltonika `getparam`/`setparam`, `.cfg` import, model auto-detection via `getver`, and extensible parameter plugins).
+- **Raw data & packet diagnostics** — inspect every position record with full sensor payloads, plus a **Raw Tracker Packet Logging** toggle in Runtime Logs for protocol debugging.
 - **Device search & filtering** — instantly filter the device table by name, IMEI, plate, or protocol.
 
 ---
@@ -208,13 +211,13 @@ Per-vehicle records across three tabs:
 ## SIM Card & IoT Management
 
 - **SIM inventory** — track ICCID, MSISDN, status, and vehicle assignment per SIM card.
-- **Provider integrations** — built-in sync with **1NCE**, **Things Mobile**, and **IoTSIM.gr** for live data usage and connectivity status.
+- **Provider integrations** — built-in sync with **1NCE**, **Things Mobile**, and **IoTSIM.gr** (plus custom SIM provider plugins) for live data usage, connectivity status, and **SMS sending with history**.
 
 ---
 
 ## Plugin System & Store
 
-- **Extensible architecture** — install, enable, disable, or remove custom protocols, alerts, reports, and integrations from configured plugin repositories or `.zip` uploads.
+- **Extensible architecture** — install, enable, disable, or remove custom protocols, device parameter schemas/providers, SIM providers, alerts, reports, and integrations from remote or local (`file://` / directory) repositories or `.zip` uploads.
 
 ---
 
@@ -238,6 +241,7 @@ Pull live positions from third-party GPS platforms without reconfiguring your de
 | **3D Tracking** | European fleet management platform |
 | **GPS-Server.net** | Hosted and white-label/self-hosted installations |
 | **Google Find Hub** | BLE trackers and Android phones via Find Hub |
+| **Home Assistant** | Real-time `device_tracker.*` / `person.*` sync via WebSocket API |
 | **GPS Simulator** | Built-in virtual vehicle — drive any route with configurable speed, ignition, and sensors, no hardware needed |
 
 [:octicons-arrow-right-24: Cloud Integrations](integrations.md)

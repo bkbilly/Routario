@@ -12,6 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import unquote, urlparse
 
 import httpx
 from sqlalchemy import select, update
@@ -27,20 +28,42 @@ DEFAULT_OFFICIAL_REPO_NAME = "Routario Official Repository"
 SETTING_KEY_REPOSITORIES = "plugin_repositories"
 
 
+def _resolve_local_manifest_path(base_url: str, subfolder: Optional[str] = None) -> Optional[Path]:
+    """Return a local Path if base_url is a filesystem path or file:// URI, else None."""
+    url = (base_url or "").strip()
+    if not url:
+        return None
+
+    if url.lower().startswith("file://"):
+        parsed = urlparse(url)
+        p = Path(unquote(parsed.path))
+    elif not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", url):
+        p = Path(url).expanduser()
+    else:
+        return None
+
+    sub = (subfolder or "").strip().strip("/")
+    if sub:
+        p = p / sub
+
+    if not p.name.lower().endswith(".json"):
+        p = p / "manifest.json"
+
+    return p
+
+
 def normalize_manifest_url(base_url: str, subfolder: Optional[str] = None) -> str:
     """
     Normalizes a repository or raw URL into a direct manifest.json fetch URL.
-    Handles standard URLs, raw URLs, and GitHub tree/blob subfolder URLs.
-    
-    Examples:
-      - https://github.com/user/repo -> https://raw.githubusercontent.com/user/repo/main/manifest.json
-      - https://github.com/user/repo/tree/main/subfolder -> https://raw.githubusercontent.com/user/repo/main/subfolder/manifest.json
-      - https://raw.githubusercontent.com/user/repo/main/subfolder -> https://raw.githubusercontent.com/user/repo/main/subfolder/manifest.json
-      - https://example.com/plugins -> https://example.com/plugins/manifest.json
+    Handles standard URLs, raw URLs, GitHub tree/blob subfolder URLs, and local paths / file:// URIs.
     """
     url = (base_url or "").strip()
     if not url:
         raise ValueError("Repository URL cannot be empty")
+
+    local_path = _resolve_local_manifest_path(url, subfolder)
+    if local_path is not None:
+        return local_path.resolve().as_uri()
 
     sub = (subfolder or "").strip().strip("/")
 
@@ -92,6 +115,24 @@ async def validate_and_fetch_manifest(
     Returns (manifest_data, normalized_manifest_url, repo_name).
     """
     manifest_url = normalize_manifest_url(url, subfolder)
+
+    # Local filesystem / file:// repository
+    if manifest_url.startswith("file://"):
+        local_manifest = Path(unquote(urlparse(manifest_url).path))
+        if not local_manifest.is_file():
+            raise ValueError(
+                f"Local manifest file not found at '{local_manifest}'. Please ensure manifest.json exists."
+            )
+        try:
+            data = json.loads(local_manifest.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as e:
+            raise ValueError(f"Invalid JSON in local manifest '{local_manifest}': {e}")
+        if not isinstance(data, dict) or not isinstance(data.get("plugins"), list):
+            raise ValueError(
+                f"Invalid manifest structure at '{local_manifest}'. Must be a JSON object containing a 'plugins' array."
+            )
+        repo_name = data.get("name") or local_manifest.parent.name or "Local Repository"
+        return data, manifest_url, repo_name
 
     # Check local fallback for official repository first
     local_fallback = Path("plugins/manifest.json")
@@ -288,6 +329,8 @@ async def fetch_aggregated_catalog() -> List[PluginManifest]:
             data, normalized_manifest_url, _ = await validate_and_fetch_manifest(repo.url, repo.subfolder)
             plugins_raw = data.get("plugins", [])
             manifests = []
+            is_local = normalized_manifest_url.startswith("file://")
+            local_base_dir = Path(unquote(urlparse(normalized_manifest_url).path)).parent if is_local else None
             repo_base_raw = normalized_manifest_url.rsplit("/", 1)[0]
 
             for item in plugins_raw:
@@ -295,8 +338,11 @@ async def fetch_aggregated_catalog() -> List[PluginManifest]:
                     plugin_id = item["id"]
                     plugin_path = (item.get("path") or item.get("download_url") or plugin_id).strip("/")
 
-                    if not item.get("download_url") or not item["download_url"].startswith(("http://", "https://")):
-                        item["download_url"] = f"{repo_base_raw}/{plugin_path}"
+                    if not item.get("download_url") or not item["download_url"].startswith(("http://", "https://", "file://")):
+                        if is_local and local_base_dir is not None:
+                            item["download_url"] = str((local_base_dir / plugin_path).resolve())
+                        else:
+                            item["download_url"] = f"{repo_base_raw}/{plugin_path}"
 
                     item["path"] = plugin_path
                     item["repository_name"] = repo.name

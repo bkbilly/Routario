@@ -1662,3 +1662,74 @@ def parse_teltonika_cfg_bytes(raw_bytes: bytes) -> Dict[str, Any]:
         "model": detected_model,
         "params": params,
     }
+
+
+from protocols.parameters import BaseParameterProvider, ParameterRegistry  # noqa: E402
+
+
+class TeltonikaParameterProvider(BaseParameterProvider):
+    PROTOCOL = "teltonika"
+    CONFIG_VALUES_KEY = "teltonika_params"
+    CONFIG_FIRMWARE_KEY = "teltonika_firmware"
+    SMS_AUTH_FIELDS = TELTONIKA_SMS_AUTH_FIELDS
+    SUPPORTS_CFG_IMPORT = True
+    SUPPORTS_DETECT = True
+
+    READ_COMMAND_TYPE = "getparam"
+    WRITE_COMMAND_TYPE = "setparam"
+    DETECT_COMMAND_TYPE = "getver"
+    DETECT_COMMAND_PAYLOAD = "getver"
+
+    def get_models(self) -> List[Dict[str, Any]]:
+        return list(TELTONIKA_MODELS)
+
+    def get_schema(self, model_id: Optional[str]) -> List[Dict[str, Any]]:
+        return get_model_schema(model_id)
+
+    def chunk_read_commands(self, param_ids: List[str], max_len: int = 140) -> List[str]:
+        return chunk_getparam_commands(param_ids, max_len=max_len)
+
+    def chunk_write_commands(self, changes: Dict[str, Any], max_len: int = 140) -> List[str]:
+        return chunk_setparam_commands(changes, max_len=max_len)
+
+    def extract_read_ids(self, command_type: str, payload: Optional[str]) -> List[str]:
+        return extract_getparam_ids(command_type, payload)
+
+    def extract_write_pairs(self, command_type: str, payload: Optional[str]) -> Dict[str, str]:
+        return extract_setparam_pairs(command_type, payload)
+
+    def parse_response(
+        self,
+        response_text: str,
+        sent_command_type: Optional[str] = None,
+        sent_payload: Optional[str] = None,
+    ) -> Dict[str, str]:
+        return parse_teltonika_param_response(
+            response_text,
+            sent_command_type=sent_command_type,
+            sent_payload=sent_payload,
+        )
+
+    def detect_model_from_response(self, response_text: str) -> Optional[str]:
+        return detect_model_from_getver(response_text)
+
+    def format_sms_prefix(self, sms_auth: Optional[Dict[str, str]] = None) -> str:
+        auth = sms_auth if isinstance(sms_auth, dict) else {}
+        return format_teltonika_sms_prefix(
+            auth.get("sms_login", ""),
+            auth.get("sms_password", ""),
+        )
+
+    def format_sms_command(self, cmd: str, sms_auth: Optional[Dict[str, str]] = None) -> str:
+        auth = sms_auth if isinstance(sms_auth, dict) else {}
+        return format_teltonika_sms_command(
+            cmd,
+            auth.get("sms_login", ""),
+            auth.get("sms_password", ""),
+        )
+
+    def parse_cfg_bytes(self, raw_bytes: bytes) -> Dict[str, Any]:
+        return parse_teltonika_cfg_bytes(raw_bytes)
+
+
+ParameterRegistry.register_provider(TeltonikaParameterProvider())

@@ -2052,12 +2052,8 @@
                     <span class="search-icon"><i class="mdi mdi-magnify"></i></span>
                     <input type="text" id="catalogSearchInput" class="search-input" placeholder="Search catalog by name, author, tag…" oninput="renderPluginCatalog()">
                 </div>
-                <div class="catalog-filter-bar" style="margin-bottom:0;">
+                <div id="pluginCatalogFilterBar" class="catalog-filter-bar" style="margin-bottom:0;">
                     <button type="button" class="catalog-filter-btn active" data-cat="all" onclick="filterPluginCatalog('all')">All</button>
-                    <button type="button" class="catalog-filter-btn" data-cat="protocols" onclick="filterPluginCatalog('protocols')"><i class="mdi mdi-antenna"></i> Protocols</button>
-                    <button type="button" class="catalog-filter-btn" data-cat="integrations" onclick="filterPluginCatalog('integrations')"><i class="mdi mdi-cloud-sync"></i> Integrations</button>
-                    <button type="button" class="catalog-filter-btn" data-cat="alerts" onclick="filterPluginCatalog('alerts')"><i class="mdi mdi-bell-alert"></i> Alerts</button>
-                    <button type="button" class="catalog-filter-btn" data-cat="reports" onclick="filterPluginCatalog('reports')"><i class="mdi mdi-file-chart"></i> Reports</button>
                 </div>
             </div>
             <div id="pluginCatalogGrid" class="plugin-catalog-grid" style="overflow-y:auto;flex:1;min-height:0;"></div>

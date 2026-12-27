@@ -1,0 +1,12 @@
+{
+  "id": "custom_sim_provider",
+  "name": "Custom M2M SIM Provider",
+  "version": "1.0.0",
+  "description": "Example SIM provider plugin demonstrating BaseSimIntegration registration, credential testing, SIM discovery, and SMS sending.",
+  "author": "Routario Community",
+  "categories": ["sim_providers"],
+  "icon": "mdi-sim",
+  "dependencies": [],
+  "requires_restart": false,
+  "homepage": "https://github.com/bkbilly/Routario"
+}

@@ -573,6 +573,7 @@ async function loadPluginCatalog() {
             throw new Error(err.detail || `HTTP ${res.status}`);
         }
         _pluginCatalog = await res.json();
+        renderCatalogFilterBar();
         renderPluginCatalog();
     } catch (e) {
         gridEl.innerHTML = `
@@ -582,6 +583,65 @@ async function loadPluginCatalog() {
             </div>
         `;
     }
+}
+
+const _CATALOG_CATEGORY_META = {
+    protocols:     { label: 'Protocols',     icon: 'mdi-antenna',     order: 1 },
+    parameters:    { label: 'Parameters',    icon: 'mdi-tune',        order: 2 },
+    integrations:  { label: 'Integrations',  icon: 'mdi-cloud-sync',  order: 3 },
+    sim_providers: { label: 'SIM Providers', icon: 'mdi-sim',         order: 4 },
+    alerts:        { label: 'Alerts',        icon: 'mdi-bell-alert',  order: 5 },
+    reports:       { label: 'Reports',       icon: 'mdi-file-chart',  order: 6 },
+};
+
+function _normalizeCatalogCategory(cat) {
+    const c = String(cat || '').trim().toLowerCase();
+    if (!c) return '';
+    if (c === 'protocol') return 'protocols';
+    if (c === 'parameter') return 'parameters';
+    if (c === 'integration') return 'integrations';
+    if (c === 'sim' || c === 'sim_provider') return 'sim_providers';
+    if (c === 'alert') return 'alerts';
+    if (c === 'report') return 'reports';
+    return c;
+}
+
+function renderCatalogFilterBar() {
+    const bar = document.getElementById('pluginCatalogFilterBar');
+    if (!bar) return;
+
+    const available = new Set();
+    for (const p of _pluginCatalog) {
+        const cats = Array.isArray(p.categories) && p.categories.length
+            ? p.categories
+            : (p.category ? [p.category] : []);
+        for (const raw of cats) {
+            const norm = _normalizeCatalogCategory(raw);
+            if (norm) available.add(norm);
+        }
+    }
+
+    const sortedCats = Array.from(available).sort((a, b) => {
+        const oa = _CATALOG_CATEGORY_META[a]?.order ?? 99;
+        const ob = _CATALOG_CATEGORY_META[b]?.order ?? 99;
+        return oa !== ob ? oa - ob : a.localeCompare(b);
+    });
+
+    if (_pluginCatalogFilter !== 'all' && !available.has(_normalizeCatalogCategory(_pluginCatalogFilter))) {
+        _pluginCatalogFilter = 'all';
+    }
+
+    const buttons = [
+        `<button type="button" class="catalog-filter-btn ${_pluginCatalogFilter === 'all' ? 'active' : ''}" data-cat="all" onclick="filterPluginCatalog('all')">All</button>`,
+        ...sortedCats.map(cat => {
+            const meta = _CATALOG_CATEGORY_META[cat];
+            const label = meta ? meta.label : (cat.charAt(0).toUpperCase() + cat.slice(1));
+            const icon = meta ? meta.icon : 'mdi-tag-outline';
+            const active = _normalizeCatalogCategory(_pluginCatalogFilter) === cat ? 'active' : '';
+            return `<button type="button" class="catalog-filter-btn ${active}" data-cat="${escapeHtml(cat)}" onclick="filterPluginCatalog('${escapeHtml(cat)}')"><i class="mdi ${icon}"></i> ${escapeHtml(label)}</button>`;
+        }),
+    ];
+    bar.innerHTML = buttons.join('');
 }
 
 function filterPluginCatalog(category) {
@@ -679,6 +739,13 @@ function renderPluginCatalog() {
             } else if (clower.includes('integration')) {
                 catClass = 'cat-integration';
                 iconClass = 'mdi-cloud-sync';
+            } else if (clower.includes('param')) {
+                catClass = 'cat-parameter';
+                iconClass = 'mdi-tune';
+            } else if (clower.includes('sim')) {
+                catClass = 'cat-sim';
+                iconClass = 'mdi-sim';
+                label = 'SIM Providers';
             }
             return `<span class="plugin-cat-badge ${catClass}"><i class="mdi ${iconClass}"></i> ${escapeHtml(label)}</span>`;
         }).join(' ');

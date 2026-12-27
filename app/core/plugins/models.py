@@ -16,6 +16,11 @@ VALID_PLUGIN_CATEGORIES = {
     "reports": "reports",
     "integration": "integrations",
     "integrations": "integrations",
+    "parameter": "parameters",
+    "parameters": "parameters",
+    "sim": "sim_providers",
+    "sim_provider": "sim_providers",
+    "sim_providers": "sim_providers",
 }
 
 
@@ -130,6 +135,8 @@ class PluginComponents(BaseModel):
     alerts: List[str] = Field(default_factory=list)
     reports: List[str] = Field(default_factory=list)
     integrations: List[str] = Field(default_factory=list)
+    parameters: List[str] = Field(default_factory=list)
+    sim_providers: List[str] = Field(default_factory=list)
 
 
 class PluginInfo(BaseModel):

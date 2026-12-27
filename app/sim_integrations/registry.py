@@ -27,6 +27,13 @@ class SimProviderRegistry:
         return decorator
 
     @staticmethod
+    def unregister(provider_id: str) -> None:
+        """Unregister a SIM provider class."""
+        if provider_id in _REGISTRY:
+            _REGISTRY.pop(provider_id, None)
+            logger.debug(f"SIM provider unregistered: {provider_id}")
+
+    @staticmethod
     def get(provider_id: str) -> Optional[BaseSimIntegration]:
         """Return an instantiated provider instance or None."""
         cls = _REGISTRY.get(provider_id)

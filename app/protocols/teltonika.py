@@ -6,6 +6,7 @@ import logging
 
 from models.schemas import NormalizedPosition
 from . import BaseProtocolDecoder, ProtocolRegistry
+from . import teltonika_params  # noqa: F401  (registers TeltonikaParameterProvider)
 
 logger = logging.getLogger(__name__)
 

@@ -42,6 +42,8 @@ from integrations.integration_model import IntegrationAccount
 from integrations.registry import IntegrationRegistry
 from models import Device, ScheduledReport, SystemSetting, User
 from protocols import BaseProtocolDecoder, ProtocolRegistry
+from protocols.parameters import BaseParameterProvider, ParameterModelPack, ParameterRegistry
+from sim_integrations import BaseSimIntegration, SimProviderRegistry
 from reports import REPORT_REGISTRY, register_report, unregister_report
 from reports.base import Report
 
@@ -231,7 +233,16 @@ class PluginManager:
 
         reg_entry = self._registered_components.setdefault(
             plugin_id,
-            {"protocols": set(), "alerts": set(), "reports": set(), "integrations": set(), "modules": set()},
+            {
+                "protocols": set(),
+                "alerts": set(),
+                "reports": set(),
+                "integrations": set(),
+                "param_providers": set(),
+                "param_packs": set(),
+                "sim_providers": set(),
+                "modules": set(),
+            },
         )
 
         components = PluginComponents()
@@ -297,7 +308,46 @@ class PluginManager:
                             components.integrations.append(provider_id)
                             reg_entry["integrations"].add(provider_id)
 
-                    # E. FastAPI Router
+                    # E. Parameter Providers & Model Packs
+                    if isinstance(obj, BaseParameterProvider):
+                        try:
+                            p_key = ParameterRegistry.register_provider(obj)
+                            components.parameters.append(p_key)
+                            reg_entry["param_providers"].add(p_key)
+                        except Exception as exc:
+                            logger.warning("Could not register parameter provider %s: %s", name, exc)
+                    elif inspect.isclass(obj) and issubclass(obj, BaseParameterProvider) and obj is not BaseParameterProvider:
+                        try:
+                            p_key = ParameterRegistry.register_provider(obj())
+                            components.parameters.append(p_key)
+                            reg_entry["param_providers"].add(p_key)
+                        except Exception as exc:
+                            logger.warning("Could not instantiate parameter provider %s: %s", name, exc)
+
+                    if isinstance(obj, ParameterModelPack):
+                        try:
+                            pack_key = ParameterRegistry.register_model_pack(obj, owner=f"{plugin_id}:{name}")
+                            components.parameters.append(pack_key)
+                            reg_entry["param_packs"].add(pack_key)
+                        except Exception as exc:
+                            logger.warning("Could not register parameter model pack %s: %s", name, exc)
+                    elif inspect.isclass(obj) and issubclass(obj, ParameterModelPack) and obj is not ParameterModelPack:
+                        try:
+                            pack_key = ParameterRegistry.register_model_pack(obj(), owner=f"{plugin_id}:{name}")
+                            components.parameters.append(pack_key)
+                            reg_entry["param_packs"].add(pack_key)
+                        except Exception as exc:
+                            logger.warning("Could not instantiate parameter model pack %s: %s", name, exc)
+
+                    # E2. SIM Providers
+                    if inspect.isclass(obj) and issubclass(obj, BaseSimIntegration) and obj is not BaseSimIntegration:
+                        sim_pid = getattr(obj, "PROVIDER_ID", None)
+                        if sim_pid:
+                            SimProviderRegistry.register(sim_pid)(obj)
+                            components.sim_providers.append(sim_pid)
+                            reg_entry["sim_providers"].add(sim_pid)
+
+                    # F. FastAPI Router
                     if hasattr(obj, "routes") and hasattr(obj, "tags") and self._app_instance:
                         try:
                             self._app_instance.include_router(obj)
@@ -310,6 +360,8 @@ class PluginManager:
             components.alerts = list(set(components.alerts))
             components.reports = list(set(components.reports))
             components.integrations = list(set(components.integrations))
+            components.parameters = list(set(components.parameters))
+            components.sim_providers = list(set(components.sim_providers))
 
             if not plugin_info.manifest.categories:
                 derived = []
@@ -365,6 +417,16 @@ class PluginManager:
         # 4. Unregister integrations
         for i in reg_entry.get("integrations", set()):
             IntegrationRegistry.unregister(i)
+
+        # 5. Unregister parameter providers & model packs
+        for p_key in reg_entry.get("param_providers", set()):
+            ParameterRegistry.unregister_provider(p_key)
+        for pack_key in reg_entry.get("param_packs", set()):
+            ParameterRegistry.unregister_model_pack(pack_key)
+
+        # 6. Unregister SIM providers
+        for sim_pid in reg_entry.get("sim_providers", set()):
+            SimProviderRegistry.unregister(sim_pid)
 
         # 5. Clean sys.modules
         for mod_name in reg_entry.get("modules", set()):

@@ -707,6 +707,8 @@ async def response_validation_exception_handler(request: Request, exc: ResponseV
 @app.get("/api/protocols")
 async def get_protocols():
     from integrations.registry import IntegrationRegistry
+    from protocols.parameters import ParameterRegistry
+
     protocols_info = {}
     for name, decoder in ProtocolRegistry.get_all().items():
         try:
@@ -719,7 +721,7 @@ async def get_protocols():
             "protocol_types":    getattr(decoder, "PROTOCOL_TYPES", ["tcp"]),
             "supports_commands":   len(cmds) > 0,
             "supports_camera":     getattr(decoder, "SUPPORTS_CAMERA", False),
-            "supports_parameters": getattr(decoder, "SUPPORTS_PARAMETERS", False),
+            "supports_parameters": getattr(decoder, "SUPPORTS_PARAMETERS", False) or ParameterRegistry.has_support(name),
         }
     for intg_meta in IntegrationRegistry.all():
         pid = intg_meta["provider_id"]
