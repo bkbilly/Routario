@@ -689,6 +689,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def add_no_index_header(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
+    return response
+
 for router in ROUTE_REGISTRY:
     app.include_router(router)
 app.include_router(page_router)
