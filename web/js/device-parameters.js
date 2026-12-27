@@ -843,7 +843,8 @@ function renderDeviceParameters() {
         const val = _paramsSmsAuth[f.key] || '';
         const inputType = f.type === 'password' ? (_paramsShowSmsPw ? 'text' : 'password') : 'text';
         const width = f.type === 'password' ? '130px' : '120px';
-        return `<input type="${inputType}" data-param-focus="__sms_${_esc(f.key)}__" class="form-input dp-input" style="width:${width};" placeholder="${_esc(f.placeholder || f.label)}" value="${_esc(val)}" oninput="_paramsSmsAuth['${_esc(f.key)}']=this.value">`;
+        const autoAttr = f.type === 'password' ? 'new-password' : 'off';
+        return `<input type="${inputType}" name="device_${_esc(f.key)}" autocomplete="${autoAttr}" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" readonly onfocus="this.removeAttribute('readonly')" data-param-focus="__sms_${_esc(f.key)}__" class="form-input dp-input" style="width:${width};" placeholder="${_esc(f.placeholder || f.label)}" value="${_esc(val)}" oninput="_paramsSmsAuth['${_esc(f.key)}']=this.value">`;
     }).join('');
     const smsPwToggleHtml = hasPwField
         ? `<button type="button" class="btn btn-sm btn-secondary dp-icon-btn" onclick="_paramsShowSmsPw=!_paramsShowSmsPw; renderDeviceParameters();" title="${_paramsShowSmsPw ? 'Hide password' : 'Show password'}"><i class="mdi ${_paramsShowSmsPw ? 'mdi-eye-off-outline' : 'mdi-eye-outline'}"></i></button>`

@@ -180,7 +180,8 @@ function renderCommandTransportBar() {
         const val = _cmdSmsAuth[f.key] || '';
         const inputType = f.type === 'password' ? (_cmdShowSmsPw ? 'text' : 'password') : 'text';
         const width = f.type === 'password' ? '130px' : '120px';
-        return `<input type="${inputType}" class="form-input dp-input" style="width:${width};" placeholder="${esc(f.placeholder || f.label)}" value="${esc(val)}" oninput="_cmdSmsAuth['${esc(f.key)}']=this.value">`;
+        const autoAttr = f.type === 'password' ? 'new-password' : 'off';
+        return `<input type="${inputType}" name="device_${esc(f.key)}" autocomplete="${autoAttr}" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" readonly onfocus="this.removeAttribute('readonly')" class="form-input dp-input" style="width:${width};" placeholder="${esc(f.placeholder || f.label)}" value="${esc(val)}" oninput="_cmdSmsAuth['${esc(f.key)}']=this.value">`;
     }).join('');
     const smsPwToggleHtml = hasPwField
         ? `<button type="button" class="btn btn-sm btn-secondary dp-icon-btn" onclick="_cmdShowSmsPw=!_cmdShowSmsPw; renderCommandTransportBar();" title="${_cmdShowSmsPw ? 'Hide password' : 'Show password'}"><i class="mdi ${_cmdShowSmsPw ? 'mdi-eye-off-outline' : 'mdi-eye-outline'}"></i></button>`
