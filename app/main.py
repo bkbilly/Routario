@@ -466,6 +466,8 @@ async def command_callback(imei: str, writer) -> None:
         device = await db.get_device_by_imei(imei)
         if not device or not device.is_active:
             return
+        if await db.has_recent_sent_command(device.id):
+            return
         commands = await db.get_pending_commands(device.id)
         if not commands:
             return
@@ -494,6 +496,11 @@ async def command_callback(imei: str, writer) -> None:
                 else:
                     cmd_desc = payload_str or command.command_type
                 logger.info("Command sent to %s: %s", device.name, cmd_desc)
+                # Pace commands one at a time so devices are not flooded before ACKing.
+                break
+            except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, OSError) as exc:
+                logger.warning("Connection closed while sending command %s to %s: %s", command.id, device.name, exc)
+                break
             except Exception as exc:
                 logger.error("Failed to write command %s: %s", command.id, exc)
     except Exception as exc:

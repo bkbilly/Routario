@@ -1909,6 +1909,24 @@ class DatabaseService:
             )
             return result.scalars().all()
 
+    async def has_recent_sent_command(self, device_id: int, within_seconds: int = 30) -> bool:
+        """Return True if a command was sent to this device recently and is still awaiting ACK."""
+        cutoff = datetime.utcnow() - timedelta(seconds=within_seconds)
+        async with self.get_session() as session:
+            result = await session.execute(
+                select(CommandQueue.id)
+                .where(
+                    and_(
+                        CommandQueue.device_id == device_id,
+                        CommandQueue.direction == "sent",
+                        CommandQueue.status == "sent",
+                        CommandQueue.sent_at >= cutoff,
+                    )
+                )
+                .limit(1)
+            )
+            return result.scalar_one_or_none() is not None
+
     async def mark_command_sent(self, command_id: int):
         async with self.get_session() as session:
             await session.execute(

@@ -5,7 +5,7 @@ Send and inspect commands for GPS devices.
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query, Depends, UploadFile, File
+from fastapi import APIRouter, HTTPException, Query, Depends, UploadFile, File, Request
 
 from core.database import get_db
 from core.auth import get_current_user, verify_device_access, require_permission

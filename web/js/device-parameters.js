@@ -245,6 +245,17 @@ async function saveParamSmsAuth() {
     }
 }
 
+function _formatApiError(detail, fallback) {
+    if (!detail) return fallback;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail)) {
+        const msgs = detail.map(d => (d && typeof d === 'object' ? (d.msg || JSON.stringify(d)) : String(d))).filter(Boolean);
+        return msgs.length ? msgs.join('; ') : fallback;
+    }
+    if (typeof detail === 'object') return detail.msg || detail.message || JSON.stringify(detail);
+    return String(detail);
+}
+
 async function autoDetectParamModel() {
     if (!_paramsDeviceId) return;
     try {
@@ -255,7 +266,7 @@ async function autoDetectParamModel() {
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || 'Failed to queue detection command');
+            throw new Error(_formatApiError(err.detail, 'Failed to queue detection command'));
         }
         showAlert(
             _paramsTransport === 'sms'
@@ -278,7 +289,7 @@ async function readParamIds(paramIds, label = 'parameters') {
             body: JSON.stringify({ param_ids: paramIds, ..._getParamTransportBody() }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || 'Failed to queue read');
+        if (!res.ok) throw new Error(_formatApiError(data.detail, 'Failed to queue read'));
         showAlert(
             data.transport === 'sms'
                 ? `Sent ${data.queued_commands || 1} getparam SMS(s) for ${label}`
@@ -385,7 +396,7 @@ async function applyParamDrafts() {
             body: JSON.stringify({ changes: _paramsDrafts, ..._getParamTransportBody() }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || 'Failed to queue parameter changes');
+        if (!res.ok) throw new Error(_formatApiError(data.detail, 'Failed to queue parameter changes'));
         _paramsDrafts = {};
         showAlert(
             data.transport === 'sms'

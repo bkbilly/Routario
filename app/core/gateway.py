@@ -135,6 +135,8 @@ class TCPDeviceHandler:
                                 if self.imei and self.ack_callback:
                                     response_text = result.get("response_text", "")
                                     await self.ack_callback(self.imei, response_text)
+                                if self.imei and self.command_callback:
+                                    await self.command_callback(self.imei, self.writer)
                                 continue  # No position to process
 
                             # Position embedded alongside login/response
@@ -182,6 +184,13 @@ class TCPDeviceHandler:
                             await self.command_callback(self.imei, self.writer)
 
                 except asyncio.TimeoutError:
+                    break
+                except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, EOFError) as e:
+                    logger.debug(
+                        f"{self.protocol.upper()} connection closed by peer "
+                        f"({self.client_ip}:{self.client_port}, imei={self.imei}): {e}"
+                    )
+                    self.buffer = b""
                     break
                 except Exception as e:
                     logger.error(f"Handler error: {e}", exc_info=True)
