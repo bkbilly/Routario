@@ -1217,6 +1217,11 @@ body.light-theme .toast-close:hover {
 .command-status.cancelled,
 .command-status.failed,
 .command-status.timeout   { background: rgba(239, 68, 68, 0.15);  color: var(--accent-danger); }
+.command-status.sms-transport {
+    background: rgba(139, 92, 246, 0.15);
+    color: #a78bfa;
+    margin-top: 0.25rem;
+}
 
 .command-direction {
     display: inline-flex;

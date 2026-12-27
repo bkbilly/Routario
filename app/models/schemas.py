@@ -582,6 +582,7 @@ class CommandResponse(BaseModel):
     direction: Optional[str] = "sent"
     command_type: str
     payload: str
+    transport: Optional[str] = "gprs"
     status: str
     created_at: datetime
     sent_at: Optional[datetime]

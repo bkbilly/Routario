@@ -162,6 +162,7 @@ class DatabaseService:
         # already exists) on PostgreSQL doesn't abort the whole block.
         migrations = [
             "ALTER TABLE command_queue ADD COLUMN direction VARCHAR(10) DEFAULT 'sent'",
+            "ALTER TABLE command_queue ADD COLUMN transport VARCHAR(20) DEFAULT 'gprs'",
             "ALTER TABLE integration_accounts ADD COLUMN state TEXT",
             "ALTER TABLE geofences ADD COLUMN buffer_meters INTEGER DEFAULT 50",
             # Old schema had a 'polygon' column (NOT NULL) that was renamed to
@@ -1889,6 +1890,7 @@ class DatabaseService:
                 direction="sent",
                 command_type=command_data.command_type,
                 payload=command_data.payload,
+                transport=(getattr(command_data, "transport", None) or "gprs").strip().lower(),
                 max_retries=command_data.max_retries,
             )
             session.add(cmd)
@@ -1920,6 +1922,7 @@ class DatabaseService:
                         CommandQueue.device_id == device_id,
                         CommandQueue.direction == "sent",
                         CommandQueue.status == "sent",
+                        or_(CommandQueue.transport == "gprs", CommandQueue.transport.is_(None)),
                         CommandQueue.sent_at >= cutoff,
                     )
                 )
@@ -1958,6 +1961,7 @@ class DatabaseService:
                         CommandQueue.device_id == device_id,
                         CommandQueue.direction == "sent",
                         CommandQueue.status == "sent",
+                        or_(CommandQueue.transport == "gprs", CommandQueue.transport.is_(None)),
                     )
                 )
                 .order_by(CommandQueue.sent_at.asc())

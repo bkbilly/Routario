@@ -699,9 +699,14 @@ function renderCommandHistory(commands) {
             actionBtn = `<button type="button" class="btn-delete-command" onclick="deleteCommandHistory(${cmd.id})" title="Delete entry"><i class="mdi mdi-trash-can-outline"></i></button>`;
         }
 
+        const isSms = (cmd.transport || '').toLowerCase() === 'sms';
+        const transportBadge = isSms
+            ? `<br><span class="command-status sms-transport" title="Sent via SMS"><i class="mdi mdi-message-text-outline"></i> SMS</span>`
+            : '';
+
         return `
             <td style="white-space: nowrap;">${datePart}<br><span style="color: var(--text-muted); font-size: 0.8rem; font-family: var(--font-mono);">${timePart}</span></td>
-            <td>${statusBadge}</td>
+            <td>${statusBadge}${transportBadge}</td>
             <td style="font-weight: 600;">${escape(cmdType)}</td>
             <td class="command-payload" title="${displayData}">${displayData}</td>
             <td>${actionBtn}</td>
@@ -710,7 +715,7 @@ function renderCommandHistory(commands) {
 
     commands.forEach((cmd, idx) => {
         const idStr = String(cmd.id);
-        const rowSig = `${cmd.status}|${cmd.payload || ''}|${cmd.response || ''}|${cmd.command_type || ''}`;
+        const rowSig = `${cmd.status}|${cmd.transport || ''}|${cmd.payload || ''}|${cmd.response || ''}|${cmd.command_type || ''}`;
         let tr = existingRows.get(idStr);
         if (!tr) {
             tr = document.createElement('tr');

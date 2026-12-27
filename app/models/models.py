@@ -453,6 +453,7 @@ class CommandQueue(Base):
     direction:    Mapped[str]           = mapped_column(String(10), default='sent')
     command_type: Mapped[str]           = mapped_column(String(50), nullable=False)
     payload:      Mapped[str]           = mapped_column(Text, nullable=False)
+    transport:    Mapped[str]           = mapped_column(String(20), default='gprs')
     status:       Mapped[str]           = mapped_column(String(20), default='pending')
     created_at:   Mapped[datetime]      = mapped_column(DateTime, default=datetime.utcnow)
     sent_at:      Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)

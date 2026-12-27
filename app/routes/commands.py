@@ -419,7 +419,11 @@ async def get_device_parameters(
     has_pending_reads = False
     # Iterate oldest -> newest so newer queued setparam overrides older pending ones
     for cmd in reversed(commands):
-        if cmd.direction != "sent" or cmd.status not in ("pending", "sent"):
+        if (
+            cmd.direction != "sent"
+            or cmd.status not in ("pending", "sent")
+            or (getattr(cmd, "transport", None) or "gprs").lower() == "sms"
+        ):
             continue
         ctype = (cmd.command_type or "").lower()
         payload_l = (cmd.payload or "").strip().lower()
@@ -726,7 +730,15 @@ async def read_device_parameters(
         sent_count = await _send_teltonika_sms_commands(
             device_id, cmds, sms_login, sms_password, caller, request
         )
-        return {"ok": True, "transport": "sms", "queued_commands": sent_count, "command_ids": []}
+        queued_ids = []
+        for full_cmd in cmds:
+            arg = full_cmd[len("getparam "):]
+            res = await db.create_command(
+                CommandCreate(device_id=device_id, command_type="getparam", payload=arg, transport="sms")
+            )
+            await db.mark_command_sent(res.id)
+            queued_ids.append(res.id)
+        return {"ok": True, "transport": "sms", "queued_commands": sent_count, "command_ids": queued_ids}
 
     queued_ids = []
     for full_cmd in cmds:
@@ -775,7 +787,15 @@ async def write_device_parameters(
         sent_count = await _send_teltonika_sms_commands(
             device_id, cmds, sms_login, sms_password, caller, request
         )
-        return {"ok": True, "transport": "sms", "queued_commands": sent_count, "command_ids": []}
+        queued_ids = []
+        for full_cmd in cmds:
+            arg = full_cmd[len("setparam "):]
+            res = await db.create_command(
+                CommandCreate(device_id=device_id, command_type="setparam", payload=arg, transport="sms")
+            )
+            await db.mark_command_sent(res.id)
+            queued_ids.append(res.id)
+        return {"ok": True, "transport": "sms", "queued_commands": sent_count, "command_ids": queued_ids}
 
     queued_ids = []
     for full_cmd in cmds:
@@ -815,7 +835,11 @@ async def detect_device_parameter_model(
             caller,
             request,
         )
-        return {"ok": True, "transport": "sms", "queued_commands": sent_count}
+        res = await db.create_command(
+            CommandCreate(device_id=device_id, command_type="getver", payload="getver", transport="sms")
+        )
+        await db.mark_command_sent(res.id)
+        return {"ok": True, "transport": "sms", "queued_commands": sent_count, "command_id": res.id}
 
     res = await db.create_command(
         CommandCreate(device_id=device_id, command_type="getver", payload="getver")
