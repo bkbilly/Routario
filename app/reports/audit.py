@@ -11,7 +11,7 @@ class AuditReport(Report):
     definition = ReportDefinition(
         key="audit",
         label="Audit",
-        description="System audit log for super admins.",
+        description="System security and admin audit log of logins, configuration changes, and user actions (super admins).",
         needs_date_range=True,
         supports_vehicle_filter=False,
         supports_user_filter=False,

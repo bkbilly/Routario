@@ -751,6 +751,24 @@ async function lbLogMaintenanceService(uid, deviceId) {
             body: JSON.stringify(payload),
         });
         if (!res.ok) throw new Error('Save failed');
+
+        // Also record a completed service entry in the vehicle's logbook
+        try {
+            const mType = row.params?.maintenance_type || 'service';
+            const mLabel = row.params?.custom_label || String(mType).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            const fd = new FormData();
+            fd.append('description', mLabel);
+            fd.append('date', new Date().toISOString());
+            if (odometer > 0) fd.append('odometer', String(Math.round(odometer)));
+            await apiFetch(`${API_BASE}/devices/${deviceId}/logbook`, {
+                method: 'POST',
+                body: fd,
+            });
+            if (typeof _lbLoadEntries === 'function') _lbLoadEntries(deviceId);
+        } catch (logErr) {
+            console.warn('Could not append logbook entry for logged service:', logErr);
+        }
+
         if (typeof loadDevices === 'function') loadDevices();
         showAlert('Service logged and saved.', 'success');
     } catch (e) {

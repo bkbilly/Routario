@@ -677,6 +677,42 @@
 
     let demoPluginCatalog = [
         {
+            id: 'teltonika_fmb130_params',
+            name: 'Teltonika FMB130 Parameter Pack',
+            version: '1.0.0',
+            description: 'Adds Teltonika FMB130 hardware model and parameter schema to the Device Parameters tab without modifying core protocols.',
+            author: 'Routario Community',
+            categories: ['parameters'],
+            category: 'parameters',
+            icon: 'mdi-tune',
+            icon_url: null,
+            dependencies: [],
+            path: 'examples/teltonika_fmb130_params',
+            download_url: 'https://raw.githubusercontent.com/bkbilly/Routario/main/plugins/examples/teltonika_fmb130_params/plugin.json',
+            files: ['plugin.json', 'parameters.py'],
+            requires_restart: false,
+            repository_name: 'Routario Official Plugin Repository',
+            repository_url: 'https://github.com/bkbilly/Routario/tree/main/plugins',
+        },
+        {
+            id: 'custom_sim_provider',
+            name: 'Custom M2M SIM Provider',
+            version: '1.0.0',
+            description: 'Example SIM provider plugin demonstrating BaseSimIntegration registration, credential testing, SIM discovery, and SMS sending.',
+            author: 'Routario Community',
+            categories: ['sim_providers'],
+            category: 'sim_providers',
+            icon: 'mdi-sim',
+            icon_url: null,
+            dependencies: [],
+            path: 'examples/custom_sim_provider',
+            download_url: 'https://raw.githubusercontent.com/bkbilly/Routario/main/plugins/examples/custom_sim_provider/plugin.json',
+            files: ['plugin.json', 'sim_provider.py'],
+            requires_restart: false,
+            repository_name: 'Routario Official Plugin Repository',
+            repository_url: 'https://github.com/bkbilly/Routario/tree/main/plugins',
+        },
+        {
             id: 'cold_chain_guard',
             name: 'Cold-Chain & Temperature Guard',
             version: '1.0.0',
@@ -751,6 +787,42 @@
     ];
 
     let demoInstalledPlugins = [
+        {
+            id: 'teltonika_fmb130_params',
+            name: 'Teltonika FMB130 Parameter Pack',
+            version: '1.0.0',
+            description: 'Adds Teltonika FMB130 hardware model and parameter schema to the Device Parameters tab without modifying core protocols.',
+            author: 'Routario Community',
+            categories: ['parameters'],
+            category: 'parameters',
+            icon: 'mdi-tune',
+            icon_url: null,
+            dependencies: [],
+            path: 'examples/teltonika_fmb130_params',
+            download_url: 'https://raw.githubusercontent.com/bkbilly/Routario/main/plugins/examples/teltonika_fmb130_params/plugin.json',
+            files: ['plugin.json', 'parameters.py'],
+            requires_restart: false,
+            repository_name: 'Routario Official Plugin Repository',
+            repository_url: 'https://github.com/bkbilly/Routario/tree/main/plugins',
+        },
+        {
+            id: 'custom_sim_provider',
+            name: 'Custom M2M SIM Provider',
+            version: '1.0.0',
+            description: 'Example SIM provider plugin demonstrating BaseSimIntegration registration, credential testing, SIM discovery, and SMS sending.',
+            author: 'Routario Community',
+            categories: ['sim_providers'],
+            category: 'sim_providers',
+            icon: 'mdi-sim',
+            icon_url: null,
+            dependencies: [],
+            path: 'examples/custom_sim_provider',
+            download_url: 'https://raw.githubusercontent.com/bkbilly/Routario/main/plugins/examples/custom_sim_provider/plugin.json',
+            files: ['plugin.json', 'sim_provider.py'],
+            requires_restart: false,
+            repository_name: 'Routario Official Plugin Repository',
+            repository_url: 'https://github.com/bkbilly/Routario/tree/main/plugins',
+        },
         {
             id: 'cold_chain_guard',
             manifest: {
@@ -860,7 +932,7 @@
 
     const reportDefs = [
         { key: 'alerts', label: 'Alerts', description: 'Alert history for the selected period. Admins can filter by user.', renderer: 'alerts', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: true, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
-        { key: 'audit', label: 'Audit', description: 'System audit log for super admins.', renderer: 'table', needs_date_range: true, supports_vehicle_filter: false, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, super_admin_required: true, schedule_supported: false, schedule_uses_device_filter: false, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
+        { key: 'audit', label: 'Audit', description: 'System security and admin audit log of logins, configuration changes, and user actions (super admins).', renderer: 'table', needs_date_range: true, supports_vehicle_filter: false, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, super_admin_required: true, schedule_supported: false, schedule_uses_device_filter: false, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
         { key: 'billing', label: 'Billing', description: 'Draft billing usage and totals by company for the selected billing period.', renderer: 'table', needs_date_range: false, supports_vehicle_filter: false, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, company_admin_required: true, schedule_supported: true, schedule_uses_device_filter: false, schedule_uses_user_filter: false, controls: [
             { key: 'period_type', label: 'Billing Period', type: 'select', default: 'year', options: [{ value: 'year', label: 'Year' }, { value: 'month', label: 'Month' }] },
             { key: 'year', label: 'Year', type: 'number', default: now.getFullYear(), min: 1970, max: 2100, step: 1 },
@@ -874,11 +946,14 @@
         { key: 'drivers', label: 'Driver Activity', description: 'Activity per driver for the selected period - trips, distance, driving time, and top speed.', renderer: 'drivers', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
         { key: 'eco_driving', label: 'Eco-Driving', description: 'Driver safety performance, eco scores (0-100), harsh accelerations, harsh braking, sharp cornering, and speeding metrics.', renderer: 'table', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: true, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
         { key: 'geofences', label: 'Geofence Activity', description: 'Geofence enter and exit activity by vehicle, geofence, event, and recipient.', renderer: 'geofences', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
-        { key: 'logbook', label: 'Logbook', description: 'Fuel or maintenance logbook reports for the selected vehicles and period.', renderer: 'logbook', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [{ key: 'logbook_type', label: 'Logbook Type', type: 'select', default: 'maintenance', options: [{ value: 'maintenance', label: 'Maintenance' }, { value: 'fuel', label: 'Fuel' }] }], schedule_controls: [] },
+        { key: 'idle_stop', label: 'Idle & Stops', description: 'Stationary intervals split into engine-on idling and parked stops for the selected vehicles.', renderer: 'table', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [{ key: 'event_filter', label: 'Event Type', type: 'select', default: 'all', options: [{ value: 'all', label: 'Idle & Stops' }, { value: 'idle', label: 'Idle Only (Ignition On)' }, { value: 'stop', label: 'Stops Only (Parked)' }] }, { key: 'min_minutes', label: 'Min Duration (min)', type: 'number', default: 5, min: 1, max: 1440 }], schedule_controls: [] },
+        { key: 'logbook', label: 'Logbook', description: 'Fuel, EV charging, service history, and upcoming or overdue maintenance for the selected vehicles.', renderer: 'logbook', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [{ key: 'logbook_type', label: 'Logbook Type', type: 'select', default: 'maintenance', options: [{ value: 'maintenance', label: 'Maintenance' }, { value: 'fuel', label: 'Fuel' }] }], schedule_controls: [] },
         { key: 'sensor_graphs', label: 'Sensor Graphs', description: 'Interactive sensor graphs and data tables for up to 5 vehicles across a date range.', renderer: 'sensor_graphs', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
         { key: 'sensors', label: 'Vehicle Sensors', description: 'Current sensor readings for all vehicles. Enable historical data to view sensor values over a date range.', renderer: 'sensors', needs_date_range: false, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: true, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
         { key: 'sim_cards', label: 'SIM Cards', description: 'SIM card data usage, cost, and session history for assigned vehicles over the selected period.', renderer: 'table', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
         { key: 'sip_calls', label: 'SIP Calls', description: 'Outbound VoIP and SIP voice call history, call duration, status, and destination extensions.', renderer: 'table', needs_date_range: true, supports_vehicle_filter: false, supports_user_filter: true, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: false, schedule_uses_user_filter: true, controls: [], schedule_controls: [] },
+        { key: 'sms_commands', label: 'SMS & Commands', description: 'Audit log of device commands (GPRS & SMS) and SIM SMS messages sent during the period.', renderer: 'table', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [{ key: 'channel_filter', label: 'Transport', type: 'select', default: 'all', options: [{ value: 'all', label: 'All (GPRS & SMS)' }, { value: 'sms', label: 'SMS Only' }, { value: 'gprs', label: 'GPRS Only' }] }], schedule_controls: [] },
+        { key: 'speeding', label: 'Speeding', description: 'Speeding alert events and road-limit violations for the selected vehicles and period.', renderer: 'table', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
         { key: 'summary', label: 'Fleet Summary', description: 'Totals per vehicle for the selected period - trips, distance, driving time, and top speed.', renderer: 'summary', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
         { key: 'trips', label: 'Trip List', description: 'Individual trips with start/end location, distance, duration, and driver. Click any row to view the route on a map.', renderer: 'trips', needs_date_range: true, supports_vehicle_filter: true, supports_user_filter: false, supports_driver_filter: false, supports_historical_toggle: false, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: false, controls: [], schedule_controls: [] },
         { key: 'users', label: 'User Fleet', description: 'Account readiness by user - vehicle access, push status, notification channels, alert backlog, schedules, and key permissions.', renderer: 'users', needs_date_range: true, supports_vehicle_filter: false, supports_user_filter: true, supports_driver_filter: false, supports_historical_toggle: false, company_admin_required: true, schedule_supported: true, schedule_uses_device_filter: true, schedule_uses_user_filter: true, controls: [], schedule_controls: [] },
@@ -1357,6 +1432,95 @@
                 rows,
                 default_sort: { key: 'data_usage_mb', dir: -1 },
                 csv_filename: 'sim_cards.csv',
+            };
+        }
+        if (type === 'speeding') {
+            const devs = filteredDevices(input);
+            const rows = [
+                { created_at: iso(1.5), vehicle: devs[0]?.name || 'Alpha Van', license_plate: devs[0]?.license_plate || 'IKA-4821', speed_kmh: 98.4, limit_kmh: 80, excess_kmh: 18.4, severity: 'warning', message: 'Speeding: 98.4 km/h — road limit 80 km/h (+10% tolerance = 88 km/h).' },
+                { created_at: iso(4.2), vehicle: devs[1]?.name || 'Bravo Truck', license_plate: devs[1]?.license_plate || 'ZKB-9104', speed_kmh: 64.0, limit_kmh: 50, excess_kmh: 14.0, severity: 'warning', message: 'Speeding: 64.0 km/h — road limit 50 km/h (+10% tolerance = 55 km/h).' },
+            ];
+            return {
+                type: 'speeding',
+                columns: [
+                    { key: 'created_at', label: 'Date / Time', type: 'datetime' },
+                    { key: 'vehicle', label: 'Vehicle', type: 'text', detail_key: 'license_plate' },
+                    { key: 'speed_kmh', label: 'Speed', type: 'number', decimals: 1, suffix: ' km/h' },
+                    { key: 'limit_kmh', label: 'Limit', type: 'number', decimals: 0, suffix: ' km/h' },
+                    { key: 'excess_kmh', label: 'Over Limit', type: 'number', decimals: 1, suffix: ' km/h' },
+                    { key: 'severity', label: 'Severity', type: 'severity' },
+                    { key: 'message', label: 'Details', type: 'text', max_width: 280 },
+                ],
+                summary: [
+                    { label: 'Speeding Events', value: rows.length, tone: 'warning' },
+                    { label: 'Vehicles', value: new Set(rows.map(r => r.vehicle)).size },
+                    { label: 'Peak Speed', value: '98.4 km/h' },
+                ],
+                rows,
+                default_sort: { key: 'created_at', dir: -1 },
+                csv_filename: 'speeding.csv',
+            };
+        }
+        if (type === 'idle_stop') {
+            const ef = queryOf(input).get('event_filter') || 'all';
+            const devs = filteredDevices(input);
+            const allRows = [
+                { vehicle: devs[0]?.name || 'Alpha Van', license_plate: devs[0]?.license_plate || 'IKA-4821', event_type: 'Idle', start_time: iso(3.0), end_time: iso(2.7), duration_min: 18.0, coordinates: '37.98380, 23.72750' },
+                { vehicle: devs[1]?.name || 'Bravo Truck', license_plate: devs[1]?.license_plate || 'ZKB-9104', event_type: 'Stop', start_time: iso(5.5), end_time: iso(4.5), duration_min: 60.0, coordinates: '37.97150, 23.72670' },
+            ];
+            const rows = allRows.filter(r => ef === 'all' || r.event_type.toLowerCase() === ef);
+            return {
+                type: 'idle_stop',
+                columns: [
+                    { key: 'vehicle', label: 'Vehicle', type: 'text', detail_key: 'license_plate' },
+                    { key: 'event_type', label: 'Type', type: 'text' },
+                    { key: 'start_time', label: 'Start', type: 'datetime' },
+                    { key: 'end_time', label: 'End', type: 'datetime' },
+                    { key: 'duration_min', label: 'Duration', type: 'number', decimals: 1, suffix: ' min' },
+                    { key: 'coordinates', label: 'Location', type: 'text' },
+                ],
+                summary: [
+                    { label: 'Total Events', value: rows.length },
+                    { label: 'Idle Events', value: rows.filter(r => r.event_type === 'Idle').length, tone: 'warning' },
+                    { label: 'Total Idle', value: `${rows.filter(r => r.event_type === 'Idle').reduce((s, r) => s + r.duration_min, 0).toFixed(0)} min` },
+                    { label: 'Stop Events', value: rows.filter(r => r.event_type === 'Stop').length },
+                    { label: 'Total Stopped', value: `${rows.filter(r => r.event_type === 'Stop').reduce((s, r) => s + r.duration_min, 0).toFixed(0)} min` },
+                ],
+                rows,
+                default_sort: { key: 'start_time', dir: -1 },
+                csv_filename: 'idle_stop.csv',
+            };
+        }
+        if (type === 'sms_commands') {
+            const cf = queryOf(input).get('channel_filter') || 'all';
+            const devs = filteredDevices(input);
+            const allRows = [
+                { timestamp: iso(0.4), vehicle: devs[0]?.name || 'Alpha Van', license_plate: devs[0]?.license_plate || 'IKA-4821', source: 'Command Queue', transport: 'SMS', command_type: 'getparam', payload: '1000;1001;1002', status: 'Sent', response: null },
+                { timestamp: iso(1.2), vehicle: devs[0]?.name || 'Alpha Van', license_plate: devs[0]?.license_plate || 'IKA-4821', source: 'Command Queue', transport: 'GPRS', command_type: 'getver', payload: 'getver', status: 'Acked', response: 'Ver:03.29.00.Rev.18 FMC920' },
+                { timestamp: iso(2.5), vehicle: devs[1]?.name || 'Bravo Truck', license_plate: devs[1]?.license_plate || 'ZKB-9104', source: 'SIM SMS (admin)', transport: 'SMS', command_type: 'sms', payload: '  getgps', status: 'Sent', response: 'Accepted by carrier' },
+            ];
+            const rows = allRows.filter(r => cf === 'all' || r.transport.toLowerCase() === cf);
+            return {
+                type: 'sms_commands',
+                columns: [
+                    { key: 'timestamp', label: 'Date / Time', type: 'datetime' },
+                    { key: 'vehicle', label: 'Vehicle / Number', type: 'text', detail_key: 'license_plate' },
+                    { key: 'source', label: 'Source', type: 'text' },
+                    { key: 'transport', label: 'Transport', type: 'text' },
+                    { key: 'command_type', label: 'Type', type: 'text' },
+                    { key: 'payload', label: 'Command / Message', type: 'text', max_width: 260 },
+                    { key: 'status', label: 'Status', type: 'text' },
+                    { key: 'response', label: 'Response', type: 'text', max_width: 220 },
+                ],
+                summary: [
+                    { label: 'Total Entries', value: rows.length },
+                    { label: 'SMS', value: rows.filter(r => r.transport === 'SMS').length },
+                    { label: 'GPRS', value: rows.filter(r => r.transport === 'GPRS').length },
+                    { label: 'Acked', value: rows.filter(r => r.status === 'Acked').length, tone: 'success' },
+                ],
+                rows,
+                default_sort: { key: 'timestamp', dir: -1 },
+                csv_filename: 'sms_commands.csv',
             };
         }
         if (type === 'sensors') {

@@ -286,7 +286,7 @@
 
             <div class="sidebar-section" id="sidebarHistoryDetails" style="display: none; flex: 1; overflow-y: auto; padding-bottom: 0;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; padding: 0 0 0 0;">
-                    <h3 class="section-title" id="historyDeviceName" style="margin-bottom: 0;">History Details</h3>
+                    <h3 class="section-title" id="historyDeviceName" style="margin-bottom: 0;" data-i18n="dashboard.history.detailsTitle">History Details</h3>
                     <button class="sidebar-close-btn" onclick="exitHistoryMode()" title="Close History"><i class="mdi mdi-close"></i></button>
                 </div>
 
@@ -452,9 +452,9 @@
                     </div>
                     <!-- Row 4: batch pagination (only shown when needed) -->
                     <div id="historyBatchNav" style="display:none; justify-content:center; align-items:center; gap:0.5rem; padding-top:0.25rem;">
-                        <button id="historyPrevBatch" class="btn btn-secondary" style="font-size:0.75rem;padding:0.3rem 0.7rem;" onclick="loadHistoryBatch(-1)"><i class="mdi mdi-chevron-left"></i> Prev</button>
+                        <button id="historyPrevBatch" class="btn btn-secondary" style="font-size:0.75rem;padding:0.3rem 0.7rem;" onclick="loadHistoryBatch(-1)"><i class="mdi mdi-chevron-left"></i> <span data-i18n="dashboard.history.prev">Prev</span></button>
                         <span id="historyBatchLabel" style="font-size:0.75rem;color:var(--text-muted);"></span>
-                        <button id="historyNextBatch" class="btn btn-secondary" style="font-size:0.75rem;padding:0.3rem 0.7rem;" onclick="loadHistoryBatch(1)">Next <i class="mdi mdi-chevron-right"></i></button>
+                        <button id="historyNextBatch" class="btn btn-secondary" style="font-size:0.75rem;padding:0.3rem 0.7rem;" onclick="loadHistoryBatch(1)"><span data-i18n="dashboard.history.next">Next</span> <i class="mdi mdi-chevron-right"></i></button>
                     </div>
                 </div>
             </div>
@@ -620,7 +620,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <div>
-                    <h2 class="modal-title"><i class="mdi mdi-history"></i> View History</h2>
+                    <h2 class="modal-title"><i class="mdi mdi-history"></i> <span data-i18n="dashboard.history.viewHistory">View History</span></h2>
                     <div id="historyModalDeviceName" style="font-size:1rem; color:var(--text-muted); margin-top:0.2rem;"></div>
                 </div>
                 <button class="modal-close" onclick="closeHistoryModal()"><i class="mdi mdi-close"></i></button>
@@ -659,7 +659,7 @@
                     </div>
 
                     <div class="form-group" id="historyCompareGroup" style="display:none;">
-                        <label class="form-label">Compare Additional Vehicles (optional)</label>
+                        <label class="form-label" data-i18n="dashboard.history.compareVehicles">Compare Additional Vehicles (optional)</label>
                         <div id="historyCompareList" style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem; padding:0.5rem; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-secondary);"></div>
                     </div>
                 </div>

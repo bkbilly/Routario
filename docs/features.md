@@ -123,6 +123,8 @@ Generate reports across your fleet for any time window:
 - **Trips report** — each trip with start/end time, distance, duration, and a map view of the route.
 - **Daily activity** — totals rolled up by calendar day for the whole fleet, each vehicle, or each driver.
 - **Driver activity** — per-driver totals for trips, distance, driving time, top speed, and vehicles used.
+- **Speeding & Idle/Stops** — dedicated speeding violation report (speed vs. road limit) and stationary idle vs. parked stop breakdown.
+- **SMS & Commands** — audit log of GPRS/SMS device commands and SIM SMS messages.
 - **User fleet** — user readiness report for company admins: assigned vehicles, push status, notification channels, webhooks, permissions, alerts, and last activity.
 - **Vehicle sensors** — current sensor values or historical sensor rows over a selected period.
 - **Alerts** — alert history report with optional user filtering for admins.

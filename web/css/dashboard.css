@@ -3515,16 +3515,16 @@ body.light-theme .leaflet-bar a:hover {
 }
 
 .vp-subtitle {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.25rem;
     font-size: 0.68rem;
     font-weight: 500;
     color: var(--text-muted);
     font-family: var(--font-mono, 'JetBrains Mono', monospace);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    line-height: 1.2;
+    word-break: break-word;
 }
 
 .vp-ign-pill {

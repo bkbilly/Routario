@@ -369,11 +369,14 @@ const _REPORT_ICONS = {
     daily:         '📅',
     drivers:       '👤',
     eco_driving:   '🌿',
+    speeding:      '🚨',
+    idle_stop:     '🅿️',
     sensors:       '🔌',
     sensor_graphs: '📈',
     logbook:       '📋',
     geofences:     '📍',
     sim_cards:     '📶',
+    sms_commands:  '💬',
     alerts:        '🔔',
     sip_calls:     '📞',
     users:         '👥',
@@ -386,26 +389,22 @@ function _reportIcon(key) {
     return _REPORT_ICONS[key] || '📄';
 }
 
-function _populateReportSelect(id, defs) {
-    const select = document.getElementById(id);
-    if (!select) return;
-    const current = select.value;
-    if (!defs || !defs.length) {
-        select.innerHTML = '<option value="">No reports available</option>';
-        return;
-    }
+function _tr(key, fallback) {
+    return typeof t === 'function' ? t(key, fallback) : fallback;
+}
 
-    const categoryMap = {
-        'Fleet & Vehicles': ['summary', 'sensors', 'sensor_graphs', 'trips', 'daily', 'drivers', 'eco_driving', 'sim_cards', 'logbook', 'geofences'],
-        'System & Management': ['alerts', 'sip_calls', 'users', 'billing', 'audit'],
-        'AI & Analytics': ['ai_custom'],
-    };
+function _groupedReportDefs(defs) {
+    const categoryMap = [
+        [_tr('reports.groups.fleet', 'Fleet & Vehicles'), ['summary', 'sensors', 'sensor_graphs', 'trips', 'daily', 'speeding', 'idle_stop', 'drivers', 'eco_driving', 'sim_cards', 'logbook', 'geofences']],
+        [_tr('reports.groups.system', 'System & Management'), ['alerts', 'sms_commands', 'sip_calls', 'users', 'billing', 'audit']],
+        [_tr('reports.groups.ai', 'AI & Analytics'), ['ai_custom']],
+    ];
 
     const defMap = Object.fromEntries(defs.map(d => [d.key, d]));
     const assignedKeys = new Set();
     const groups = [];
 
-    for (const [catName, keys] of Object.entries(categoryMap)) {
+    for (const [catName, keys] of categoryMap) {
         const catDefs = keys.map(k => defMap[k]).filter(Boolean);
         if (catDefs.length) {
             catDefs.forEach(d => assignedKeys.add(d.key));
@@ -415,8 +414,122 @@ function _populateReportSelect(id, defs) {
 
     const remainingDefs = defs.filter(d => !assignedKeys.has(d.key));
     if (remainingDefs.length) {
-        groups.push({ label: 'Other Reports', defs: remainingDefs });
+        groups.push({ label: _tr('reports.groups.other', 'Other Reports'), defs: remainingDefs });
     }
+    return groups;
+}
+
+function _syncReportTypeLabel() {
+    const labelEl = document.getElementById('reportTypeLabel');
+    const select = document.getElementById('reportType');
+    if (!labelEl || !select) return;
+    const def = _reportDefMap[select.value];
+    if (!def) {
+        labelEl.textContent = select.options[select.selectedIndex]?.textContent || 'Select report';
+        return;
+    }
+    const icon = _reportIcon(def.key);
+    labelEl.textContent = String(def.label || '').startsWith(icon) ? def.label : `${icon} ${def.label}`;
+}
+
+function _renderReportTypeDropdown(query = '') {
+    const listEl = document.getElementById('reportTypeOptsList');
+    if (!listEl) return;
+    const q = String(query || '').trim().toLowerCase();
+    const current = document.getElementById('reportType')?.value || '';
+    const groups = _groupedReportDefs(_reportDefs);
+
+    const htmlParts = [];
+    for (const g of groups) {
+        const matched = g.defs.filter(d => {
+            if (!q) return true;
+            return (d.label || '').toLowerCase().includes(q)
+                || (d.description || '').toLowerCase().includes(q)
+                || (d.key || '').toLowerCase().includes(q)
+                || g.label.toLowerCase().includes(q);
+        });
+        if (!matched.length) continue;
+        htmlParts.push(`<div class="report-type-group-label">${_esc(g.label)}</div>`);
+        for (const d of matched) {
+            const icon = _reportIcon(d.key);
+            const title = String(d.label || '').startsWith(icon) ? d.label : `${icon} ${d.label}`;
+            const active = d.key === current ? 'active' : '';
+            htmlParts.push(`
+                <button type="button" class="report-type-opt ${active}" onclick="selectReportType('${_esc(d.key)}')">
+                    <span class="report-type-opt-title">${_esc(title)}</span>
+                    ${d.description ? `<span class="report-type-opt-desc">${_esc(d.description)}</span>` : ''}
+                </button>
+            `);
+        }
+    }
+
+    listEl.innerHTML = htmlParts.length
+        ? htmlParts.join('')
+        : `<div style="padding:0.9rem;text-align:center;color:var(--text-muted);font-size:0.82rem;">${_esc(_tr('reports.noMatchingReports', 'No matching reports'))}</div>`;
+}
+
+function toggleReportTypeDropdown(e) {
+    if (e) e.stopPropagation();
+    const wrap = document.getElementById('reportTypeSelectWrap');
+    if (!wrap) return;
+    const willOpen = !wrap.classList.contains('open');
+    document.querySelectorAll('.veh-select-wrap.open').forEach(el => {
+        if (el !== wrap) el.classList.remove('open');
+    });
+    wrap.classList.toggle('open', willOpen);
+    if (willOpen) {
+        const dropdown = document.getElementById('reportTypeDropdown');
+        if (dropdown && typeof RoutarioMultiSelect?.positionDropdown === 'function') {
+            RoutarioMultiSelect.positionDropdown(wrap, dropdown, 360);
+        }
+        const input = document.getElementById('reportTypeSearch');
+        if (input) {
+            input.value = '';
+            _renderReportTypeDropdown('');
+            const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+            if (window.innerWidth > 640 && !isTouch) {
+                setTimeout(() => input.focus(), 10);
+            }
+        }
+    }
+}
+
+function filterReportTypeOptions(query) {
+    _renderReportTypeDropdown(query);
+}
+
+function selectReportType(key) {
+    const select = document.getElementById('reportType');
+    const wrap = document.getElementById('reportTypeSelectWrap');
+    if (wrap) wrap.classList.remove('open');
+    if (!select) return;
+    select.value = key;
+    _syncReportTypeLabel();
+    _renderReportTypeDropdown(document.getElementById('reportTypeSearch')?.value || '');
+    onReportTypeChange();
+}
+
+if (typeof document !== 'undefined') {
+    document.addEventListener('click', (e) => {
+        const wrap = document.getElementById('reportTypeSelectWrap');
+        if (wrap && (e.target === wrap || !wrap.contains(e.target))) wrap.classList.remove('open');
+    });
+}
+
+function _populateReportSelect(id, defs) {
+    const select = document.getElementById(id);
+    if (!select) return;
+    const current = select.value;
+    if (!defs || !defs.length) {
+        select.innerHTML = '<option value="">No reports available</option>';
+        if (id === 'reportType') {
+            _syncReportTypeLabel();
+            _renderReportTypeDropdown('');
+        }
+        return;
+    }
+
+    const groups = _groupedReportDefs(defs);
 
     select.innerHTML = groups.map(g =>
         `<optgroup label="${_esc(g.label)}">${
@@ -432,6 +545,11 @@ function _populateReportSelect(id, defs) {
         select.value = current;
     } else if (defs.length) {
         select.value = defs[0].key;
+    }
+
+    if (id === 'reportType') {
+        _syncReportTypeLabel();
+        _renderReportTypeDropdown('');
     }
 }
 
@@ -775,6 +893,7 @@ function _getScheduleControlValues() {
 }
 
 function onReportTypeChange() {
+    _syncReportTypeLabel();
     _reportData = [];
     _reportPayload = null;
     _reportPage = 1;
@@ -1502,18 +1621,30 @@ function _formatValue(value, col = {}, row = {}) {
         let color = 'var(--text-muted)';
         let border = 'rgba(148, 163, 184, 0.28)';
 
-        if (s === 'active' || s === 'completed' || s === 'answered' || s === 'ok' || s === 'passed' || s === 'full tank') {
+        if (s === 'active' || s === 'completed' || s === 'answered' || s === 'ok' || s === 'passed' || s === 'full tank' || s === 'acked') {
             bg = 'rgba(34, 197, 94, 0.12)';
             color = '#16a34a';
             border = 'rgba(34, 197, 94, 0.28)';
-        } else if (s.includes('waiting') || s === 'pending' || s === 'no_answer' || s === 'no answer' || s === 'busy' || s === 'rejected' || s === 'not active' || s === 'not-active' || s === 'inactive' || s === 'due soon' || s === 'low balance') {
-            bg = 'rgba(249, 115, 22, 0.12)';
-            color = '#ea580c';
-            border = 'rgba(249, 115, 22, 0.28)';
+        } else if (s === 'overdue') {
+            bg = 'rgba(225, 29, 72, 0.15)';
+            color = '#e11d48';
+            border = 'rgba(225, 29, 72, 0.35)';
         } else if (s.includes('error') || s === 'failed' || s === 'blocked' || s === 'suspended' || s === 'expired' || s === 'terminated' || s === 'due') {
             bg = 'rgba(239, 68, 68, 0.12)';
             color = '#dc2626';
             border = 'rgba(239, 68, 68, 0.28)';
+        } else if (s.includes('waiting') || s === 'pending' || s === 'no_answer' || s === 'no answer' || s === 'busy' || s === 'rejected' || s === 'not active' || s === 'not-active' || s === 'inactive' || s === 'due soon' || s === 'low balance') {
+            bg = 'rgba(249, 115, 22, 0.12)';
+            color = '#ea580c';
+            border = 'rgba(249, 115, 22, 0.28)';
+        } else if (s === 'upcoming' || s === 'service entry' || s === 'info') {
+            bg = 'rgba(59, 130, 246, 0.12)';
+            color = '#3b82f6';
+            border = 'rgba(59, 130, 246, 0.28)';
+        } else if (s === 'sent') {
+            bg = 'rgba(99, 102, 241, 0.12)';
+            color = '#6366f1';
+            border = 'rgba(99, 102, 241, 0.28)';
         } else if (s === 'missing credentials') {
             bg = 'rgba(249, 115, 22, 0.12)';
             color = '#ea580c';
@@ -1522,10 +1653,6 @@ function _formatValue(value, col = {}, row = {}) {
             bg = 'rgba(148, 163, 184, 0.12)';
             color = 'var(--text-muted)';
             border = 'rgba(148, 163, 184, 0.28)';
-        } else if (s === 'service entry' || s === 'info') {
-            bg = 'rgba(59, 130, 246, 0.12)';
-            color = '#2563eb';
-            border = 'rgba(59, 130, 246, 0.28)';
         }
 
         const errText = row.status_error || row.error || (col.error_key ? row[col.error_key] : null);

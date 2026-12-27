@@ -208,7 +208,20 @@
       "endTime": "End Time",
       "loading": "Loading history…",
       "fetching": "Fetching positions…",
-      "loadHistory": "Load History"
+      "loadHistory": "Load History",
+      "viewHistory": "View History",
+      "compareVehicles": "Compare Additional Vehicles (optional)",
+      "yesterday": "Yesterday",
+      "twoDaysAgo": "2 Days Ago",
+      "twoHours": "2 Hours",
+      "sixHours": "6 Hours",
+      "twoDays": "2 Days",
+      "sevenDays": "7 Days",
+      "thisMonth": "This Month",
+      "lastMonth": "Last Month",
+      "twoMonthsAgo": "2 Months Ago",
+      "prev": "Prev",
+      "next": "Next"
     },
     "popup": {
       "unknownDevice": "Unknown Device",
@@ -548,6 +561,14 @@
     },
     "backToSchedules": "Back to Schedules",
     "reportType": "Report Type",
+    "searchReportPlaceholder": "Search reports or descriptions…",
+    "noMatchingReports": "No matching reports",
+    "groups": {
+      "fleet": "Fleet & Vehicles",
+      "system": "System & Management",
+      "ai": "AI & Analytics",
+      "other": "Other Reports"
+    },
     "loadingReports": "Loading reports...",
     "historicalData": "Historical data",
     "from": "From",
@@ -817,7 +838,7 @@
       },
       "logbook": {
         "label": "Logbook",
-        "description": "Fuel or maintenance logbook reports for the selected vehicles and period."
+        "description": "Fuel, EV charging, service history, and upcoming or overdue maintenance for the selected vehicles."
       },
       "eco_driving": {
         "label": "Eco-Driving",
@@ -841,7 +862,26 @@
       },
       "audit": {
         "label": "Audit",
-        "description": "System audit log for super admins."
+        "description": "System security and admin audit log of logins, configuration changes, and user actions (super admins)."
+      },
+      "speeding": {
+        "label": "Speeding",
+        "description": "Speeding alert events and road-limit violations for the selected vehicles and period."
+      },
+      "idle_stop": {
+        "label": "Idle & Stops",
+        "description": "Stationary intervals split into engine-on idling and parked stops for the selected vehicles.",
+        "controls": {
+          "event_filter": "Event Type",
+          "min_minutes": "Min Duration (min)"
+        }
+      },
+      "sms_commands": {
+        "label": "SMS & Commands",
+        "description": "Audit log of device commands (GPRS & SMS) and SIM SMS messages sent during the period.",
+        "controls": {
+          "channel_filter": "Transport"
+        }
       }
     },
     "systemSettings": {

@@ -330,12 +330,13 @@
             }
             .modal.alerts-drawer.active .alerts-drawer-panel { transform: translateX(0); }
             .alerts-modal-header {
+                position: relative;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 flex-wrap: wrap;
                 gap: 0.5rem;
-                padding: 0 0 0.85rem 0;
+                padding: 0 2.4rem 0.85rem 0;
                 margin-bottom: 0.85rem;
                 border-bottom: 1px solid var(--border-color);
                 flex-shrink: 0;
@@ -396,6 +397,9 @@
                 cursor: pointer;
             }
             .alerts-drawer-close-btn {
+                position: absolute;
+                top: 0;
+                right: 0;
                 width: 32px;
                 height: 32px;
                 border-radius: 8px;
@@ -1252,11 +1256,51 @@
         });
     }
 
+    function positionSelectDropdown(wrap, dropdown, maxCap = 300) {
+        if (!wrap || !dropdown) return;
+        if (window.innerWidth <= 640) {
+            dropdown.style.top = '';
+            dropdown.style.bottom = '';
+            dropdown.style.maxHeight = '';
+            return;
+        }
+        const rect = wrap.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom - 12;
+        const spaceAbove = rect.top - 12;
+        if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+            dropdown.style.top = 'auto';
+            dropdown.style.bottom = 'calc(100% + 4px)';
+            dropdown.style.maxHeight = `${Math.max(120, Math.min(maxCap, spaceAbove))}px`;
+        } else {
+            dropdown.style.bottom = 'auto';
+            dropdown.style.top = 'calc(100% + 4px)';
+            dropdown.style.maxHeight = `${Math.max(120, Math.min(maxCap, spaceBelow))}px`;
+        }
+    }
+
     function createMultiSelect(cfg) {
         const getSelected = () => cfg.selectedSet;
+        if (typeof document !== 'undefined') {
+            document.addEventListener('click', (e) => {
+                const wrap = document.getElementById(cfg.wrapId);
+                if (wrap && (e.target === wrap || !wrap.contains(e.target))) {
+                    wrap.classList.remove('open');
+                }
+            });
+        }
         const toggle = (e) => {
             if (e) e.stopPropagation();
-            document.getElementById(cfg.wrapId)?.classList.toggle('open');
+            const wrap = document.getElementById(cfg.wrapId);
+            if (!wrap) return;
+            const willOpen = !wrap.classList.contains('open');
+            document.querySelectorAll('.veh-select-wrap.open').forEach(el => {
+                if (el !== wrap) el.classList.remove('open');
+            });
+            wrap.classList.toggle('open', willOpen);
+            if (willOpen) {
+                const dropdown = wrap.querySelector('.veh-select-dropdown');
+                positionSelectDropdown(wrap, dropdown, 260);
+            }
         };
         const syncAll = () => {
             const checked = document.querySelectorAll(`#${cfg.listId} input[type=checkbox]:checked`);
@@ -1384,6 +1428,7 @@
 
     window.RoutarioMultiSelect = {
         create: createMultiSelect,
+        positionDropdown: positionSelectDropdown,
     };
 
     window.RoutarioModals = {

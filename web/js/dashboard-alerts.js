@@ -31,28 +31,75 @@ function _placeAlertHighlight(lat, lng, alertObj, iconHtml, title) {
         zIndexOffset: 1000,
     }).addTo(map);
 
+    const _esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
+
     const device = devices.find(d => d.id === alertObj.device_id);
-    const meta   = alertObj.alert_metadata;
+    const meta   = alertObj.alert_metadata || {};
     const ts     = alertObj.created_at.endsWith('Z') ? alertObj.created_at : alertObj.created_at + 'Z';
     const dt     = new Date(ts);
     const datePart = typeof formatDateValue === 'function' ? formatDateValue(dt) : dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-    const timePart = typeof formatTimeValue === 'function' ? formatTimeValue(dt) : dt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-    const rows   = [];
-    if (device) rows.push(`<span class="vp-label">Device</span><span class="vp-value">${(VEHICLE_ICONS[device.vehicle_type] || VEHICLE_ICONS['other']).emoji} ${device.name}</span>`);
-    rows.push(`<span class="vp-label">Time</span><span class="vp-value vp-mono">${datePart}<br>${timePart}</span>`);
-    if (meta?.rule_condition) rows.push(`<span class="vp-label">Condition</span><span class="vp-value vp-mono">${meta.rule_condition}</span>`);
-    const _tr = (k, p, d) => (typeof window.t === 'function' ? window.t(k, p, d) : (typeof p === 'string' ? p : d));
-    if (alertObj.address)     rows.push(`<span class="vp-label">${_tr('common.address', null, 'Address')}</span><span class="vp-value">${alertObj.address}</span>`);
+    const timePart = typeof formatTimeValue === 'function' ? formatTimeValue(dt, { withSeconds: true }) : dt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    const sev = String(alertObj.severity || '').toLowerCase();
+    const sevColors = {
+        critical: '#f87171',
+        high:     '#f87171',
+        warning:  '#fbbf24',
+        info:     '#60a5fa',
+    };
+    const sevColor = sevColors[sev] || '#60a5fa';
+    const sevBadge = sev
+        ? `<span class="vp-ign-pill" style="color:${sevColor};border-color:${sevColor}40;background:${sevColor}18;text-transform:uppercase;flex-shrink:0;">${_esc(sev)}</span>`
+        : '';
+
+    const msgText = typeof getAlertDisplayMessage === 'function' ? getAlertDisplayMessage(alertObj) : alertObj.message;
+    const msgBlock = msgText
+        ? `<div style="margin:0.55rem 0.75rem 0;padding:0.48rem 0.65rem;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid var(--border-color);font-size:0.79rem;line-height:1.4;color:var(--text-primary);word-break:break-word;">${_esc(msgText)}</div>`
+        : '';
+
+    const makeTile = (iconCls, label, valHtml, isMono = false) => `
+        <div class="vp-stat-tile" style="padding:0.38rem 0.55rem;">
+            <i class="mdi ${iconCls} vp-tile-icon"></i>
+            <div class="vp-tile-body" style="min-width:0;flex:1;">
+                <span class="vp-tile-label">${_esc(label)}</span>
+                <span class="vp-tile-val${isMono ? ' vp-mono' : ''}" style="white-space:normal;word-break:break-word;font-size:0.78rem;">${valHtml}</span>
+            </div>
+        </div>`;
+
+    const tiles = [];
+    if (device) {
+        const emoji = (VEHICLE_ICONS[device.vehicle_type] || VEHICLE_ICONS['other']).emoji;
+        tiles.push(makeTile('mdi-car', _tr('common.device', null, 'Device'), `${emoji} ${_esc(device.name)}`));
+    }
+    tiles.push(makeTile(
+        'mdi-clock-outline',
+        _tr('common.time', null, 'Time'),
+        `<span style="display:block;">${_esc(datePart)}</span><span style="display:block;color:var(--text-muted);font-size:0.74rem;font-family:var(--font-mono, 'JetBrains Mono', monospace);">${_esc(timePart)}</span>`
+    ));
+    if (meta?.rule_condition) {
+        tiles.push(makeTile('mdi-tune', _tr('common.condition', null, 'Condition'), _esc(meta.rule_condition), true));
+    }
+    if (alertObj.address) {
+        tiles.push(makeTile('mdi-map-marker-outline', _tr('common.address', null, 'Address'), _esc(alertObj.address)));
+    }
+    if (alertObj.latitude != null && alertObj.longitude != null) {
+        tiles.push(makeTile('mdi-crosshairs-gps', _tr('common.coordinates', null, 'Location'), `${Number(alertObj.latitude).toFixed(5)}, ${Number(alertObj.longitude).toFixed(5)}`, true));
+    }
 
     alertHighlightMarker.bindPopup(`
-        <div class="vp-popup" style="min-width:180px;">
+        <div class="vp-popup">
             <div class="vp-header">
                 <span class="vp-icon">${iconHtml}</span>
-                <span class="vp-name">${title}</span>
+                <div class="vp-title-wrap">
+                    <span class="vp-name" style="white-space:normal;word-break:break-word;line-height:1.25;">${_esc(title)}</span>
+                </div>
+                ${sevBadge}
             </div>
-            <div class="vp-grid">${rows.join('')}</div>
+            ${msgBlock}
+            ${tiles.length ? `<div style="display:flex;flex-direction:column;gap:0.35rem;padding:0.55rem 0.75rem 0.7rem;">${tiles.join('')}</div>` : ''}
         </div>`,
-        { closeButton: true, maxWidth: 220 }
+        { closeButton: true, maxWidth: 265 }
     ).openPopup();
 }
 
@@ -83,15 +130,44 @@ async function jumpToAlert(alert) {
 
         if (historyData.length) {
             const alertMs = alertTime.getTime();
-            let closestIdx = 0, closestDiff = Infinity;
+            let bestCoordIdx = -1;
+            let bestCoordDist = Infinity;
+            let bestCoordTimeDiff = Infinity;
+            let bestTimeIdx = 0;
+            let bestTimeDiff = Infinity;
+
             historyData.forEach((f, idx) => {
-                const t = f.properties.time;
-                const diff = Math.abs(new Date(t.endsWith('Z') ? t : t + 'Z').getTime() - alertMs);
-                if (diff < closestDiff) { closestDiff = diff; closestIdx = idx; }
+                const props = f.properties || {};
+                const t = props.time;
+                const timeDiff = t ? Math.abs(new Date(t.endsWith('Z') ? t : t + 'Z').getTime() - alertMs) : Infinity;
+                if (timeDiff < bestTimeDiff) {
+                    bestTimeDiff = timeDiff;
+                    bestTimeIdx = idx;
+                }
+                if (props.coords_missing || !f.geometry?.coordinates) return;
+                const fLng = Number(f.geometry.coordinates[0]);
+                const fLat = Number(f.geometry.coordinates[1]);
+                const distSq = (fLat - lat) * (fLat - lat) + (fLng - lng) * (fLng - lng);
+                // Pick the spatially closest point; only break ties by closest timestamp when coordinates are virtually identical
+                if (
+                    bestCoordIdx < 0
+                    || distSq < bestCoordDist - 1e-10
+                    || (Math.abs(distSq - bestCoordDist) <= 1e-10 && timeDiff < bestCoordTimeDiff)
+                ) {
+                    bestCoordDist = distSq;
+                    bestCoordTimeDiff = timeDiff;
+                    bestCoordIdx = idx;
+                }
             });
-            historyIndex = closestIdx;
-            stopPlayback();
-            updatePlaybackUI();
+
+            const closestIdx = bestCoordIdx >= 0 ? bestCoordIdx : bestTimeIdx;
+            if (typeof seekHistory === 'function') {
+                seekHistory(closestIdx);
+            } else {
+                historyIndex = closestIdx;
+                stopPlayback();
+                updatePlaybackUI();
+            }
         }
     }
 

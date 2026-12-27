@@ -39,7 +39,7 @@ class LogbookReport(Report):
     definition = ReportDefinition(
         key="logbook",
         label="Logbook",
-        description="Fuel or maintenance logbook reports for the selected vehicles and period.",
+        description="Fuel, EV charging, service history, and upcoming or overdue maintenance for the selected vehicles.",
         renderer="logbook",
         controls=(
             {
@@ -144,15 +144,14 @@ class LogbookReport(Report):
                 })
 
         if logbook_type == "maintenance":
-            service_result = await session.execute(
-                select(LogbookEntry)
-                .where(
-                    LogbookEntry.device_id.in_(device_map.keys()),
-                    LogbookEntry.date >= start_date,
-                    LogbookEntry.date <= end_date,
-                )
-                .order_by(LogbookEntry.date.desc())
-            )
+            stmt = select(LogbookEntry).where(LogbookEntry.device_id.in_(device_map.keys()))
+            if start_date:
+                stmt = stmt.where(LogbookEntry.date >= start_date)
+            if end_date:
+                now_utc = datetime.utcnow()
+                effective_end = max(end_date, now_utc) if end_date.date() == now_utc.date() else end_date
+                stmt = stmt.where(LogbookEntry.date <= effective_end)
+            service_result = await session.execute(stmt.order_by(LogbookEntry.date.desc()))
             for entry in service_result.scalars().all():
                 device = device_map.get(entry.device_id)
                 rows.append({
@@ -189,34 +188,52 @@ class LogbookReport(Report):
                     due_km = remaining_km = None
                     due_date = None
                     days_remaining = None
-                    status = "Scheduled"
+                    status = "Upcoming"
                     status_rank = 0
 
                     if mode in ("km", "both"):
-                        due_km = _next_due_km(
-                            current_km,
-                            float(params.get("next_service_km") or 0),
-                            float(params.get("interval_km") or 0),
-                        )
-                        remaining_km = due_km - current_km
-                        warning_km = float(params.get("warning_km") or 0)
-                        if remaining_km <= 0:
-                            status, status_rank = "Due", 2
-                        elif warning_km and remaining_km <= warning_km:
-                            status, status_rank = "Due Soon", max(status_rank, 1)
+                        raw_next_km = params.get("next_service_km")
+                        if raw_next_km not in (None, ""):
+                            due_km = float(raw_next_km)
+                            remaining_km = due_km - current_km
+                            warning_km = float(params.get("warning_km") or 0)
+                            if remaining_km < 0:
+                                status, status_rank = "Overdue", 3
+                            elif remaining_km == 0:
+                                status, status_rank = "Due", max(status_rank, 2)
+                            elif warning_km and remaining_km <= warning_km:
+                                status, status_rank = "Due Soon", max(status_rank, 1)
 
                     if mode in ("days", "both"):
-                        due_date = _next_due_date(
-                            str(params.get("next_service_date") or ""),
-                            int(params.get("interval_days") or 0),
-                        )
+                        raw_next_date = str(params.get("next_service_date") or "").strip()
+                        if raw_next_date:
+                            try:
+                                due_date = date.fromisoformat(raw_next_date)
+                            except ValueError:
+                                due_date = None
                         if due_date:
                             days_remaining = (due_date - today).days
                             warning_days = int(params.get("warning_days") or 0)
-                            if days_remaining <= 0:
-                                status, status_rank = "Due", 2
+                            if days_remaining < 0:
+                                status, status_rank = "Overdue", 3
+                            elif days_remaining == 0 and status_rank < 3:
+                                status, status_rank = "Due", max(status_rank, 2)
                             elif warning_days and days_remaining <= warning_days and status_rank < 2:
                                 status, status_rank = "Due Soon", max(status_rank, 1)
+
+                    rem_note = None
+                    if remaining_km is not None:
+                        rem_note = (
+                            f"{round_value(abs(remaining_km), 0)} km overdue"
+                            if remaining_km < 0
+                            else f"{round_value(remaining_km, 0)} km remaining"
+                        )
+                    elif days_remaining is not None:
+                        rem_note = (
+                            f"{abs(days_remaining)} days overdue"
+                            if days_remaining < 0
+                            else f"{days_remaining} days remaining"
+                        )
 
                     rows.append({
                         "vehicle": device.name,
@@ -228,10 +245,7 @@ class LogbookReport(Report):
                         "price_per_liter": None,
                         "cost": None,
                         "status": status,
-                        "notes": (
-                            f"{round_value(remaining_km, 0)} km remaining" if remaining_km is not None else
-                            f"{days_remaining} days remaining" if days_remaining is not None else None
-                        ),
+                        "notes": rem_note,
                         "documents": [],
                     })
 
@@ -246,7 +260,7 @@ class LogbookReport(Report):
             if r.get("energy_type") == "EV (kWh)"
         )
         total_cost = sum(float(r["cost"] or 0) for r in rows)
-        due_count = sum(1 for r in rows if r["status"] == "Due")
+        due_count = sum(1 for r in rows if r["status"] in ("Due", "Overdue"))
         soon_count = sum(1 for r in rows if r["status"] == "Due Soon")
         summary = [
             {"label": "Entries", "value": len(rows)},

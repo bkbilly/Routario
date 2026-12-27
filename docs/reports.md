@@ -15,12 +15,15 @@ This means adding a new report does not require editing `reports.js`: create a n
 | **Daily Activity** | Daily totals grouped by the whole fleet, by vehicle, or by driver. |
 | **Driver Activity** | Per-driver totals for trips, distance, driving time, speed, and vehicles used. |
 | **Eco-Driving** | Driver safety scores (0–100), grades, harsh acceleration/braking/cornering, and speeding metrics. |
-| **Logbook** | Selectable **Maintenance**, **Fuel & Charging**, or **EV Charging** report with separated `L` and `kWh` totals, service entries, and maintenance due items. |
+| **Speeding** | Speeding alert events with vehicle speed, road limit, excess speed, and severity. |
+| **Idle & Stops** | Stationary intervals split into engine-on idling and parked stops with duration and coordinates. |
+| **Logbook** | Selectable **Maintenance**, **Fuel & Charging**, or **EV Charging** report with separated `L` and `kWh` totals, service entries, and upcoming/overdue maintenance items. |
 | **Geofence Activity** | Geofence enter and exit activity by vehicle, geofence, event, and notification recipient. |
 | **User Fleet** | Company-admin report for user readiness: assigned vehicles, push status, channels, webhooks, alerts, permissions, and last activity. |
 | **Vehicle Sensors** | Current vehicle sensor values, or historical sensor rows over a selected date range. |
 | **Sensor Graphs** | Interactive time-series charts and tables for up to 5 vehicles, including EV sensors (`soc`, `state_of_charge`, `battery_level_percent`, `charging`, `ev_range`, `battery_temp`). |
 | **SIM Cards** | SIM card inventory, status, assigned vehicle, and data usage overview. |
+| **SMS & Commands** | Audit log of device commands (GPRS & SMS) and SIM SMS messages sent during the period. |
 | **SIP Calls** | Log of automated VoIP/SIP voice alert calls and statuses. |
 | **Alerts** | Alert history over a selected period, with optional user filtering for admins. |
 | **Billing** | Draft billing usage, totals, and company billing details for a selected billing period. |

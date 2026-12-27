@@ -171,6 +171,64 @@
         .veh-opt:hover { background: var(--bg-tertiary); }
         .veh-opt input[type=checkbox] { accent-color: var(--accent-primary); flex-shrink: 0; }
         .veh-opt-divider { height: 1px; background: var(--border-color); margin: 0.3rem 0; }
+        .report-type-dropdown { min-width: 320px; max-height: min(360px, calc(100vh - 140px)); padding-top: 0; }
+        .report-type-search-wrap {
+            position: sticky;
+            top: 0;
+            background: var(--bg-card);
+            padding: 0.5rem 0.65rem;
+            border-bottom: 1px solid var(--border-color);
+            z-index: 2;
+        }
+        .report-type-search-wrap input { width: 100%; height: 32px; font-size: 0.82rem; padding: 0.25rem 0.55rem; }
+        .report-type-group-label {
+            padding: 0.45rem 0.85rem 0.2rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+        .report-type-opt {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+            width: 100%;
+            text-align: left;
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            padding: 0.45rem 0.85rem;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .report-type-opt:hover { background: var(--bg-tertiary); }
+        .report-type-opt.active { background: rgba(59, 130, 246, 0.14); }
+        .report-type-opt-title { font-size: 0.86rem; font-weight: 600; color: var(--text-primary); }
+        .report-type-opt-desc { font-size: 0.74rem; color: var(--text-muted); line-height: 1.3; }
+        @media (max-width: 640px) {
+            .veh-select-wrap.open::before {
+                content: '';
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.55);
+                z-index: 1199;
+            }
+            .veh-select-dropdown {
+                position: fixed;
+                top: 50% !important;
+                left: 50% !important;
+                right: auto !important;
+                bottom: auto !important;
+                transform: translate(-50%, -50%);
+                width: calc(100vw - 2rem);
+                max-width: 420px;
+                min-width: 0;
+                max-height: 75vh !important;
+                z-index: 1200;
+                box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+            }
+        }
         .export-menu-wrap { position: relative; display: inline-flex; }
         .export-menu { display: none; position: absolute; top: calc(100% + 0.35rem); right: 0; min-width: 130px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: var(--shadow-lg); padding: 0.35rem; z-index: 300; }
         .export-menu.open { display: grid; gap: 0.15rem; }
@@ -1521,9 +1579,21 @@
             <div class="report-controls">
                 <div class="form-group">
                     <label class="form-label" data-i18n="reports.reportType">Report Type</label>
-                    <select id="reportType" class="form-input" onchange="onReportTypeChange()">
+                    <select id="reportType" class="form-input" style="display:none;" onchange="onReportTypeChange()">
                         <option value="" data-i18n="reports.loadingReports">Loading reports...</option>
                     </select>
+                    <div class="veh-select-wrap" id="reportTypeSelectWrap">
+                        <button type="button" class="form-input veh-select-btn" onclick="toggleReportTypeDropdown(event)">
+                            <span id="reportTypeLabel" data-i18n="reports.loadingReports">Loading reports...</span>
+                            <i class="mdi mdi-chevron-down" style="font-size:1rem;flex-shrink:0;"></i>
+                        </button>
+                        <div class="veh-select-dropdown report-type-dropdown" id="reportTypeDropdown">
+                            <div class="report-type-search-wrap">
+                                <input type="text" id="reportTypeSearch" class="form-input" placeholder="Search reports or descriptions…" data-i18n-placeholder="reports.searchReportPlaceholder" oninput="filterReportTypeOptions(this.value)" onclick="event.stopPropagation()">
+                            </div>
+                            <div id="reportTypeOptsList"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="form-group" id="historyCheckGroup" style="display:none;">
                     <label class="form-label">&nbsp;</label>

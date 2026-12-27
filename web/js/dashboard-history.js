@@ -339,6 +339,7 @@ function _setActiveQuickBtn(btn) {
 const HISTORY_QUICK_GROUPS = {
     'today-yesterday': [
         {
+            labelKey: 'dashboard.history.today',
             label: 'Today',
             set() {
                 const start = new Date(); start.setHours(0, 0, 0, 0);
@@ -348,6 +349,7 @@ const HISTORY_QUICK_GROUPS = {
             }
         },
         {
+            labelKey: 'dashboard.history.yesterday',
             label: 'Yesterday',
             set() {
                 const start = new Date(); start.setDate(start.getDate() - 1); start.setHours(0, 0, 0, 0);
@@ -357,6 +359,7 @@ const HISTORY_QUICK_GROUPS = {
             }
         },
         {
+            labelKey: 'dashboard.history.twoDaysAgo',
             label: '2 Days Ago',
             set() {
                 const start = new Date(); start.setDate(start.getDate() - 2); start.setHours(0, 0, 0, 0);
@@ -367,17 +370,22 @@ const HISTORY_QUICK_GROUPS = {
         },
     ],
     'hours': [
-        { label: '1 Hour',  set() { _setRangeHours(1);  } },
-        { label: '2 Hours', set() { _setRangeHours(2);  } },
-        { label: '6 Hours', set() { _setRangeHours(6);  } },
+        { labelKey: 'dashboard.history.oneHour',  label: '1 Hour',  set() { _setRangeHours(1);  } },
+        { labelKey: 'dashboard.history.twoHours', label: '2 Hours', set() { _setRangeHours(2);  } },
+        { labelKey: 'dashboard.history.sixHours', label: '6 Hours', set() { _setRangeHours(6);  } },
     ],
     'days': [
-        { label: '1 Day',  set() { _setRangeHours(24);  } },
-        { label: '2 Days', set() { _setRangeHours(48);  } },
-        { label: '7 Days', set() { _setRangeHours(168); } },
+        { labelKey: 'dashboard.history.oneDay',    label: '1 Day',  set() { _setRangeHours(24);  } },
+        { labelKey: 'dashboard.history.twoDays',   label: '2 Days', set() { _setRangeHours(48);  } },
+        { labelKey: 'dashboard.history.sevenDays', label: '7 Days', set() { _setRangeHours(168); } },
     ],
     'months': [], // populated in DOMContentLoaded
 };
+
+function _histLabel(stepObj) {
+    if (!stepObj) return '';
+    return (stepObj.labelKey && typeof t === 'function') ? t(stepObj.labelKey, stepObj.label) : stepObj.label;
+}
 
 function _setRangeHours(hours) {
     const now   = new Date();
@@ -394,7 +402,7 @@ function cycleHistoryGroup(btn, groupKey) {
     const currentStep = parseInt(btn.dataset.step || '0');
     const step = isActive ? (currentStep + 1) % steps.length : currentStep;
     btn.dataset.step = step;
-    btn.textContent  = steps[step].label;
+    btn.textContent  = _histLabel(steps[step]);
     steps[step].set();
     _setActiveQuickBtn(btn);
 }
@@ -437,6 +445,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     HISTORY_QUICK_GROUPS.months = [
         {
+            labelKey: 'dashboard.history.thisMonth',
             label: 'This Month',
             set() {
                 const n = new Date();
@@ -447,6 +456,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         },
         {
+            labelKey: 'dashboard.history.lastMonth',
             label: 'Last Month',
             set() {
                 const n = new Date();
@@ -457,6 +467,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         },
         {
+            labelKey: 'dashboard.history.twoMonthsAgo',
             label: '2 Months Ago',
             set() {
                 const n = new Date();
@@ -469,7 +480,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
 
     const monthsBtn = document.querySelector('.history-quick-btn[data-group="months"]');
-    if (monthsBtn) monthsBtn.textContent = 'This Month';
+    if (monthsBtn) monthsBtn.textContent = _histLabel(HISTORY_QUICK_GROUPS.months[0]);
 
     const historyModalEl = document.getElementById('historyModal');
     if (historyModalEl) {
