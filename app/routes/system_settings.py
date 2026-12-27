@@ -3,10 +3,18 @@ System Settings Routes
 Superuser management of platform-wide configuration settings.
 """
 from datetime import datetime
+import base64
+import hashlib
+import hmac
+import json
+import time
 from typing import Any, Dict, List, Optional
 import logging
+from urllib.parse import urlencode
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 
@@ -99,6 +107,8 @@ async def get_system_settings(
     categories: Dict[str, List[Dict[str, Any]]] = {}
 
     for key, meta in SYSTEM_SETTINGS_METADATA.items():
+        if meta.get("hidden"):
+            continue
         cat = meta.get("category", "General")
         cat_label = t(f"backend.systemSettings.categories.{cat}", lang=user_lang, default=cat)
         is_secret = meta.get("secret", False)
@@ -133,7 +143,9 @@ async def get_system_settings(
 
     return {
         "categories": categories,
-        "count": len(SYSTEM_SETTINGS_METADATA),
+        "count": sum(len(v) for v in categories.values()),
+        "gmail_oauth_connected": bool(getattr(settings_obj, "gmail_oauth_refresh_token", "")),
+        "gmail_oauth_email": getattr(settings_obj, "gmail_oauth_email", "") or "",
     }
 
 
@@ -282,17 +294,17 @@ async def test_smtp_configuration(
 
     override = payload.config_override if payload else None
 
-    subject = "Routario SMTP Test Email"
+    subject = "Routario Email Test"
     body_text = (
         f"Hello {current_user.username},\n\n"
-        f"This test email confirms that your outgoing SMTP server configuration in Routario is working properly.\n\n"
+        f"This test email confirms that your outgoing email configuration in Routario is working properly.\n\n"
         f"Sent at: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}\n"
     )
     body_html = f"""
     <div style="font-family:'Outfit','Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:28px 24px;background:#131825;color:#e5e7eb;border-radius:16px;border:1px solid #2a3447;">
-        <h2 style="color:#ffffff;margin-top:0;font-size:22px;font-weight:700;">Routario SMTP Test</h2>
+        <h2 style="color:#ffffff;margin-top:0;font-size:22px;font-weight:700;">Routario Email Test</h2>
         <p style="color:#9ca3af;font-size:14px;line-height:1.5;">Hello <strong style="color:#ffffff;">{current_user.username}</strong>,</p>
-        <p style="color:#9ca3af;font-size:14px;line-height:1.5;">This test email confirms that your outgoing SMTP server configuration in Routario is working properly!</p>
+        <p style="color:#9ca3af;font-size:14px;line-height:1.5;">This test email confirms that your outgoing email configuration in Routario is working properly!</p>
         <div style="background:#1a2035;padding:16px;border-radius:8px;border:1px solid #2a3447;margin:20px 0;font-size:13px;color:#cbd5e1;">
             <div><strong>Status:</strong> <span style="color:#22c55e;">Connected & Verified</span></div>
             <div style="margin-top:4px;"><strong>Sent at:</strong> {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}</div>
@@ -306,13 +318,199 @@ async def test_smtp_configuration(
     if not ok:
         raise HTTPException(
             status_code=400,
-            detail="Failed to send test email. Please check your SMTP host, port, username, password, or encryption settings.",
+            detail="Failed to send test email. Please check your email provider credentials and settings.",
         )
 
     return {
         "success": True,
         "message": f"Test email sent successfully to {recipient}!",
     }
+
+
+async def _upsert_setting(session, key: str, value: str) -> None:
+    res = await session.execute(select(SystemSetting).where(SystemSetting.key == key))
+    row = res.scalar_one_or_none()
+    if row:
+        row.value = value
+        row.updated_at = datetime.utcnow()
+    else:
+        session.add(SystemSetting(key=key, value=value, updated_at=datetime.utcnow()))
+    apply_setting_to_runtime(key, value)
+
+
+def _sign_gmail_oauth_state(user_id: int, redirect_uri: str) -> str:
+    settings_obj = get_settings()
+    payload = json.dumps({"uid": user_id, "ru": redirect_uri, "ts": int(time.time())}, separators=(",", ":"))
+    b64 = base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii").rstrip("=")
+    sig = hmac.new(settings_obj.secret_key.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def _verify_gmail_oauth_state(state: str, max_age_seconds: int = 600) -> Dict[str, Any]:
+    if not state or "." not in state:
+        raise ValueError("Invalid OAuth state")
+    b64, sig = state.rsplit(".", 1)
+    settings_obj = get_settings()
+    expected = hmac.new(settings_obj.secret_key.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        raise ValueError("Invalid OAuth state signature")
+    pad = "=" * (-len(b64) % 4)
+    data = json.loads(base64.urlsafe_b64decode(b64 + pad).decode("utf-8"))
+    if int(time.time()) - int(data.get("ts", 0)) > max_age_seconds:
+        raise ValueError("OAuth state expired")
+    return data
+
+
+class GmailOAuthStartRequest(BaseModel):
+    client_id: Optional[str] = None
+    client_secret: Optional[str] = None
+
+
+@router.post("/gmail-oauth/start", response_model=Dict[str, Any])
+async def start_gmail_oauth(
+    request: Request,
+    payload: Optional[GmailOAuthStartRequest] = None,
+    current_user: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    """Generate a Google OAuth 2.0 authorization URL for sending emails via Gmail API."""
+    settings_obj = get_settings()
+    client_id = ((payload.client_id if payload else None) or getattr(settings_obj, "gmail_oauth_client_id", "") or "").strip()
+    client_secret = ((payload.client_secret if payload else None) or getattr(settings_obj, "gmail_oauth_client_secret", "") or "").strip()
+
+    if not client_id or not client_secret:
+        raise HTTPException(
+            status_code=400,
+            detail="Gmail OAuth Client ID and Client Secret are required before connecting.",
+        )
+
+    # Persist provided credentials so the callback can exchange the code
+    db = get_db()
+    async with db.get_session() as session:
+        if payload and payload.client_id:
+            await _upsert_setting(session, "gmail_oauth_client_id", client_id)
+        if payload and payload.client_secret:
+            await _upsert_setting(session, "gmail_oauth_client_secret", client_secret)
+        await session.commit()
+
+    base_url = str(request.base_url).rstrip("/")
+    forwarded_proto = request.headers.get("x-forwarded-proto")
+    if forwarded_proto and base_url.startswith("http://") and forwarded_proto.split(",")[0].strip().lower() == "https":
+        base_url = "https://" + base_url[len("http://"):]
+    redirect_uri = f"{base_url}/api/system-settings/gmail-oauth/callback"
+
+    state = _sign_gmail_oauth_state(current_user.id, redirect_uri)
+    params = urlencode({
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email",
+        "access_type": "offline",
+        "prompt": "consent",
+        "state": state,
+    })
+    return {
+        "auth_url": f"https://accounts.google.com/o/oauth2/v2/auth?{params}",
+        "redirect_uri": redirect_uri,
+    }
+
+
+@router.get("/gmail-oauth/callback")
+async def gmail_oauth_callback(
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+):
+    """Handle Google OAuth 2.0 callback, store refresh token, and redirect back to System Settings."""
+    def _err_redirect(msg: str) -> RedirectResponse:
+        q = urlencode({"gmail_oauth": "error", "reason": msg})
+        return RedirectResponse(url=f"/user-settings.html?{q}#system", status_code=302)
+
+    if error:
+        return _err_redirect(error)
+    if not code or not state:
+        return _err_redirect("Missing authorization code or state")
+
+    try:
+        state_data = _verify_gmail_oauth_state(state)
+    except Exception as exc:
+        return _err_redirect(str(exc))
+
+    settings_obj = get_settings()
+    client_id = (getattr(settings_obj, "gmail_oauth_client_id", "") or "").strip()
+    client_secret = (getattr(settings_obj, "gmail_oauth_client_secret", "") or "").strip()
+    redirect_uri = state_data.get("ru") or ""
+    if not client_id or not client_secret or not redirect_uri:
+        return _err_redirect("Gmail OAuth client configuration is missing")
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            token_resp = await client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": code,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "redirect_uri": redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+            )
+            if token_resp.status_code != 200:
+                return _err_redirect(f"Token exchange failed ({token_resp.status_code})")
+            token_json = token_resp.json()
+            granted_scopes = (token_json.get("scope") or "").split()
+            if "https://www.googleapis.com/auth/gmail.send" not in granted_scopes:
+                return _err_redirect(
+                    "Gmail send permission was not granted. Please reconnect and check the 'Send email on your behalf' permission box."
+                )
+            refresh_token = token_json.get("refresh_token") or getattr(settings_obj, "gmail_oauth_refresh_token", "")
+            access_token = token_json.get("access_token")
+            if not refresh_token or not access_token:
+                return _err_redirect("Google did not return a refresh token. Please try again.")
+
+            connected_email = ""
+            user_resp = await client.get(
+                "https://www.googleapis.com/oauth2/v2/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            if user_resp.status_code == 200:
+                connected_email = (user_resp.json().get("email") or "").strip()
+
+        db = get_db()
+        async with db.get_session() as session:
+            await _upsert_setting(session, "gmail_oauth_refresh_token", refresh_token)
+            if connected_email:
+                await _upsert_setting(session, "gmail_oauth_email", connected_email)
+            await _upsert_setting(session, "email_provider", "gmail_oauth")
+            await _upsert_setting(session, "smtp_enabled", "true")
+            await session.commit()
+
+        return RedirectResponse(url="/user-settings.html?gmail_oauth=connected#system", status_code=302)
+    except Exception as exc:
+        logger.error("Gmail OAuth callback error: %s", exc, exc_info=True)
+        return _err_redirect("Failed to complete Gmail OAuth connection")
+
+
+@router.post("/gmail-oauth/disconnect", response_model=Dict[str, Any])
+async def disconnect_gmail_oauth(
+    request: Request,
+    current_user: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    """Clear stored Gmail OAuth refresh token and connected email."""
+    db = get_db()
+    async with db.get_session() as session:
+        await _upsert_setting(session, "gmail_oauth_refresh_token", "")
+        await _upsert_setting(session, "gmail_oauth_email", "")
+        await session.commit()
+
+    await write_audit_log(
+        action="disconnect_gmail_oauth",
+        actor=current_user,
+        target_type="system",
+        target_id="gmail_oauth",
+        request=request,
+        metadata={"action": "Disconnected Gmail OAuth account"},
+    )
+    return {"success": True, "message": "Gmail account disconnected"}
 
 
 class VoipTestRequest(BaseModel):

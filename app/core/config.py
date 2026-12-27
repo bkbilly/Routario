@@ -86,6 +86,7 @@ class Settings(BaseSettings):
 
     # Email & SMTP Notifications
     smtp_enabled: bool = False
+    email_provider: str = "smtp"  # smtp, gmail_oauth
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     smtp_username: str = ""
@@ -93,6 +94,10 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = True
     smtp_from_email: str = ""
     smtp_from_name: str = "Routario Telematics"
+    gmail_oauth_client_id: str = ""
+    gmail_oauth_client_secret: str = ""
+    gmail_oauth_refresh_token: str = ""
+    gmail_oauth_email: str = ""
 
     # VoIP & SIP Voice Calls
     voip_enabled: bool = False
@@ -360,14 +365,19 @@ SYSTEM_SETTINGS_METADATA = {
     "enable_command_queue": {"type": "bool", "category": "Core System & Operations", "label": "Command Queue Enabled", "description": "Enable background queueing for device commands", "secret": False},
 
     # Email & SMTP Notifications
-    "smtp_enabled": {"type": "bool", "category": "Email & SMTP Notifications", "label": "SMTP Email Enabled", "description": "Enable sending platform system emails for alerts and ticket assignments", "secret": False, "default": False},
+    "smtp_enabled": {"type": "bool", "category": "Email & SMTP Notifications", "label": "Email Sending Enabled", "description": "Enable sending platform system emails for alerts, tickets, and reports", "secret": False, "default": False},
+    "smtp_from_email": {"type": "str", "category": "Email & SMTP Notifications", "label": "Sender Email (From)", "description": "Email address shown as the sender (defaults to connected Gmail or SMTP username)", "secret": False, "default": ""},
+    "smtp_from_name": {"type": "str", "category": "Email & SMTP Notifications", "label": "Sender Display Name", "description": "Display name shown in recipient email clients", "secret": False, "default": "Routario Telematics"},
+    "email_provider": {"type": "str", "category": "Email & SMTP Notifications", "label": "Email Provider", "description": "Outgoing email provider (smtp or gmail_oauth)", "secret": False, "options": ["smtp", "gmail_oauth"], "default": "smtp"},
     "smtp_host": {"type": "str", "category": "Email & SMTP Notifications", "label": "SMTP Server Host", "description": "SMTP server host address (e.g. smtp.gmail.com)", "secret": False, "default": "smtp.gmail.com"},
     "smtp_port": {"type": "int", "category": "Email & SMTP Notifications", "label": "SMTP Server Port", "description": "SMTP server port (usually 587 for TLS, 465 for SSL)", "secret": False, "default": 587},
     "smtp_username": {"type": "str", "category": "Email & SMTP Notifications", "label": "SMTP Username / Email", "description": "Authentication username or email address", "secret": False, "default": ""},
     "smtp_password": {"type": "str", "category": "Email & SMTP Notifications", "label": "SMTP Password", "description": "SMTP authentication password or app password", "secret": True, "default": ""},
     "smtp_use_tls": {"type": "bool", "category": "Email & SMTP Notifications", "label": "Use STARTTLS", "description": "Enable TLS encryption for outgoing emails", "secret": False, "default": True},
-    "smtp_from_email": {"type": "str", "category": "Email & SMTP Notifications", "label": "Sender Email (From)", "description": "Email address shown as the sender (e.g. noreply@example.com)", "secret": False, "default": ""},
-    "smtp_from_name": {"type": "str", "category": "Email & SMTP Notifications", "label": "Sender Display Name", "description": "Display name shown in recipient email clients", "secret": False, "default": "Routario Telematics"},
+    "gmail_oauth_client_id": {"type": "str", "category": "Email & SMTP Notifications", "label": "Gmail OAuth Client ID", "description": "Google Cloud OAuth 2.0 Web Client ID (with Gmail API enabled)", "secret": False, "default": ""},
+    "gmail_oauth_client_secret": {"type": "str", "category": "Email & SMTP Notifications", "label": "Gmail OAuth Client Secret", "description": "Google Cloud OAuth 2.0 Client Secret", "secret": True, "default": ""},
+    "gmail_oauth_refresh_token": {"type": "str", "category": "Email & SMTP Notifications", "label": "Gmail OAuth Refresh Token", "description": "", "secret": True, "hidden": True, "default": ""},
+    "gmail_oauth_email": {"type": "str", "category": "Email & SMTP Notifications", "label": "Connected Gmail Account", "description": "", "secret": False, "hidden": True, "default": ""},
 
     # VoIP & SIP Voice Calls
     "voip_enabled": {"type": "bool", "category": "VoIP & SIP Voice Calls", "label": "VoIP Calling Enabled", "description": "Enable placing automated SIP / VoIP voice call alarms for critical alerts", "secret": False, "default": False},

@@ -1501,7 +1501,7 @@ const SYSTEM_DEPENDENCIES = {
     history_retention_enabled: ['history_retention_days'],
     history_downsample_enabled: ['history_downsample_days', 'history_downsample_interval_seconds'],
     llm_enabled: ['llm_active_provider', 'llm_gemini_api_key', 'llm_gemini_model', 'llm_openai_api_key', 'llm_openai_model', 'llm_anthropic_api_key', 'llm_anthropic_model', 'llm_ollama_base_url', 'llm_ollama_model', 'llm_ollama_api_key', 'llm_temperature'],
-    smtp_enabled: ['smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_use_tls', 'smtp_from_email', 'smtp_from_name'],
+    smtp_enabled: ['smtp_from_email', 'smtp_from_name', 'email_provider', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_use_tls', 'gmail_oauth_client_id', 'gmail_oauth_client_secret'],
     voip_enabled: [
         'voip_server', 'voip_port', 'voip_username', 'voip_password', 'voip_from_extension',
         'voip_repeat', 'voip_pause_seconds', 'voip_tts_engine',
@@ -1533,6 +1533,7 @@ function toggleSystemDependencies(masterKey, isEnabled) {
         if (testContainer) {
             testContainer.style.display = isEnabled ? 'flex' : 'none';
         }
+        updateEmailProviderFieldsVisibility();
     }
     if (masterKey === 'voip_enabled') {
         const testContainer = document.getElementById('sys_voip_test_container');
@@ -1543,6 +1544,58 @@ function toggleSystemDependencies(masterKey, isEnabled) {
     }
     if (masterKey === 'llm_enabled') {
         updateLlmProviderFieldsVisibility();
+    }
+}
+
+function updateEmailProviderFieldsVisibility() {
+    const enabledEl = document.getElementById('sys_smtp_enabled');
+    const isEnabled = enabledEl ? enabledEl.checked : false;
+    const provEl = document.getElementById('sys_email_provider');
+    const provider = provEl ? provEl.value : 'smtp';
+
+    const smtpFields = ['smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_use_tls'];
+    const gmailFields = ['gmail_oauth_client_id', 'gmail_oauth_client_secret'];
+
+    smtpFields.forEach(k => {
+        const el = document.getElementById(`sys_item_${k}`);
+        if (el) el.style.display = (isEnabled && provider === 'smtp') ? '' : 'none';
+    });
+    gmailFields.forEach(k => {
+        const el = document.getElementById(`sys_item_${k}`);
+        if (el) el.style.display = (isEnabled && provider === 'gmail_oauth') ? '' : 'none';
+    });
+
+    const oauthWrap = document.getElementById('sys_gmail_oauth_actions');
+    if (oauthWrap) {
+        oauthWrap.style.display = (isEnabled && provider === 'gmail_oauth') ? 'flex' : 'none';
+    }
+    const hintEl = document.getElementById('sys_email_provider_help');
+    if (hintEl) {
+        if (!isEnabled) {
+            hintEl.style.display = 'none';
+        } else if (provider === 'gmail_oauth') {
+            const redirectUri = `${window.location.origin}/api/system-settings/gmail-oauth/callback`;
+            hintEl.style.display = 'block';
+            hintEl.innerHTML = `
+                <div style="padding:0.65rem 0.85rem;border-radius:8px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.25);font-size:0.78rem;color:var(--text-secondary);line-height:1.5;">
+                    <div style="font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;"><i class="mdi mdi-information-outline" style="color:var(--accent-primary);"></i> How to set up Gmail OAuth:</div>
+                    <ol style="margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:0.25rem;">
+                        <li>In <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener noreferrer" style="color:var(--accent-primary);">Google Cloud Console</a>, select/create a project and enable the <strong>Gmail API</strong>.</li>
+                        <li>Open <strong>Google Auth Platform → Audience</strong>, add your Gmail under <strong>Test users (+ Add users)</strong>, and click <strong>Publish app</strong> (complete <strong>Branding</strong> first if prompted) so the connection doesn't expire every 7 days.</li>
+                        <li>Go to <strong>APIs &amp; Services → Credentials → + Create credentials → OAuth client ID</strong>, choose <strong>Application type: Web application</strong>, and add this <strong>Authorized redirect URI</strong>:<br><code style="user-select:all;font-size:0.74rem;color:var(--text-primary);">${settingsEsc(redirectUri)}</code></li>
+                        <li>Paste the <strong>Client ID</strong> and <strong>Client Secret</strong> below, click <strong>Connect Gmail</strong>, and make sure to check the <strong>Send email on your behalf</strong> permission box on the Google consent screen.</li>
+                    </ol>
+                </div>
+            `;
+        } else {
+            hintEl.style.display = 'block';
+            hintEl.innerHTML = `
+                <div style="padding:0.55rem 0.8rem;border-radius:8px;background:rgba(148,163,184,0.08);border:1px solid var(--border-color);font-size:0.78rem;color:var(--text-secondary);line-height:1.45;">
+                    <i class="mdi mdi-information-outline" style="color:var(--accent-primary);"></i>
+                    For personal Gmail SMTP, use host <code>smtp.gmail.com</code>, port <code>587</code>, STARTTLS enabled, and a 16-character <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" style="color:var(--accent-primary);">Google App Password</a>.
+                </div>
+            `;
+        }
     }
 }
 
@@ -1662,6 +1715,8 @@ async function loadSystemSettings(preserveScroll = true) {
         }
         const data = await res.json();
         systemSettingsCategories = data.categories || {};
+        window._gmailOAuthConnected = Boolean(data.gmail_oauth_connected);
+        window._gmailOAuthEmail = data.gmail_oauth_email || '';
         for (const list of Object.values(systemSettingsCategories)) {
             for (const item of list) {
                 if (item.key === 'smtp_enabled') {
@@ -1796,6 +1851,8 @@ function renderSystemSettings(restoreScrollPos = null) {
                 `;
             } else if (item.key === 'lbs_api_key') {
                 extraActions = `<div id="sys_lbs_api_key_help" class="system-setting-desc" style="margin-top:0.45rem;"></div>`;
+            } else if (item.key === 'email_provider') {
+                extraActions = `<div id="sys_email_provider_help" class="system-setting-desc" style="margin-top:0.5rem;"></div>`;
             }
 
             const masterKey = SYSTEM_MASTER_TOGGLES[item.key];
@@ -1818,8 +1875,17 @@ function renderSystemSettings(restoreScrollPos = null) {
         let categoryFooterHtml = '';
         if (catName === 'Email & SMTP Notifications') {
             const isSmtpActive = Boolean(masterStateMap['smtp_enabled']);
+            const isGmailConnected = Boolean(window._gmailOAuthConnected);
+            const connectedEmail = window._gmailOAuthEmail || '';
             categoryFooterHtml = `
                 <div id="sys_smtp_test_container" style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border-color);display:${isSmtpActive ? 'flex' : 'none'};align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                    <div id="sys_gmail_oauth_actions" style="display:none;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary" id="connectGmailOAuthBtn" onclick="connectGmailOAuth()" style="font-size:0.84rem;">
+                            <i class="mdi mdi-google"></i> ${isGmailConnected ? 'Reconnect Gmail' : 'Connect Gmail'}
+                        </button>
+                        ${isGmailConnected ? `<button type="button" class="btn btn-secondary" id="disconnectGmailOAuthBtn" onclick="disconnectGmailOAuth()" style="font-size:0.84rem;"><i class="mdi mdi-link-off"></i> Disconnect</button>` : ''}
+                        ${isGmailConnected ? `<span style="font-size:0.8rem;color:var(--color-success, #22c55e);font-weight:500;"><i class="mdi mdi-check-circle-outline"></i> ${settingsEsc(connectedEmail || 'Connected')}</span>` : ''}
+                    </div>
                     <button type="button" class="btn btn-secondary" id="testSmtpBtn" onclick="testSmtpSettings()" style="font-size:0.84rem;">
                         <i class="mdi mdi-email-check-outline"></i> Send Test Email
                     </button>
@@ -1900,6 +1966,9 @@ function renderSystemSettings(restoreScrollPos = null) {
                     toggleSystemDependencies(key, e.target.checked);
                 }
             }
+            if (e.target && e.target.id === 'sys_email_provider') {
+                updateEmailProviderFieldsVisibility();
+            }
             if (e.target && e.target.id === 'sys_llm_active_provider') {
                 updateLlmProviderFieldsVisibility();
             }
@@ -1915,6 +1984,7 @@ function renderSystemSettings(restoreScrollPos = null) {
         container._dirtyListenerAttached = true;
     }
 
+    updateEmailProviderFieldsVisibility();
     updateLlmProviderFieldsVisibility();
     updateVoipTtsFieldsVisibility();
     updateLbsProviderInstructions();
@@ -2079,20 +2149,26 @@ async function testSmtpSettings() {
     }
 
     const override = {};
+    const provEl = document.getElementById('sys_email_provider');
     const hostEl = document.getElementById('sys_smtp_host');
     const portEl = document.getElementById('sys_smtp_port');
     const userEl = document.getElementById('sys_smtp_username');
     const passEl = document.getElementById('sys_smtp_password');
     const tlsEl = document.getElementById('sys_smtp_use_tls');
+    const gmailCidEl = document.getElementById('sys_gmail_oauth_client_id');
+    const gmailSecEl = document.getElementById('sys_gmail_oauth_client_secret');
     const fromEmailEl = document.getElementById('sys_smtp_from_email');
     const fromNameEl = document.getElementById('sys_smtp_from_name');
     const enabledEl = document.getElementById('sys_smtp_enabled');
 
+    if (provEl) override.email_provider = provEl.value;
     if (hostEl) override.smtp_host = hostEl.value.trim();
     if (portEl) override.smtp_port = parseInt(portEl.value, 10) || 587;
     if (userEl) override.smtp_username = userEl.value.trim();
     if (passEl && passEl.value) override.smtp_password = passEl.value;
     if (tlsEl) override.smtp_use_tls = tlsEl.checked;
+    if (gmailCidEl && gmailCidEl.value) override.gmail_oauth_client_id = gmailCidEl.value.trim();
+    if (gmailSecEl && gmailSecEl.value) override.gmail_oauth_client_secret = gmailSecEl.value.trim();
     if (fromEmailEl) override.smtp_from_email = fromEmailEl.value.trim();
     if (fromNameEl) override.smtp_from_name = fromNameEl.value.trim();
     if (enabledEl) override.smtp_enabled = enabledEl.checked;
@@ -2128,6 +2204,63 @@ async function testSmtpSettings() {
             btn.innerHTML = '<i class="mdi mdi-email-check-outline"></i> Send Test Email';
         }
     }
+}
+
+async function connectGmailOAuth() {
+    const cidEl = document.getElementById('sys_gmail_oauth_client_id');
+    const secEl = document.getElementById('sys_gmail_oauth_client_secret');
+    const btn = document.getElementById('connectGmailOAuthBtn');
+    const payload = {
+        client_id: cidEl ? cidEl.value.trim() : '',
+        client_secret: secEl ? secEl.value.trim() : '',
+    };
+    if (btn) btn.disabled = true;
+    try {
+        const res = await apiFetch(`${API_BASE}/system-settings/gmail-oauth/start`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to start Gmail OAuth');
+        window.location.href = data.auth_url;
+    } catch (e) {
+        showAlert(e.message, 'error');
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function disconnectGmailOAuth() {
+    const btn = document.getElementById('disconnectGmailOAuthBtn');
+    if (btn) btn.disabled = true;
+    try {
+        const res = await apiFetch(`${API_BASE}/system-settings/gmail-oauth/disconnect`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to disconnect Gmail');
+        showAlert('Gmail account disconnected.', 'success');
+        await loadSystemSettings(true);
+    } catch (e) {
+        showAlert(e.message, 'error');
+        if (btn) btn.disabled = false;
+    }
+}
+
+if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => {
+        const params = new URLSearchParams(window.location.search);
+        const oauthStatus = params.get('gmail_oauth');
+        if (oauthStatus) {
+            if (oauthStatus === 'connected') {
+                showAlert('Gmail account connected successfully!', 'success');
+            } else if (oauthStatus === 'error') {
+                const reason = params.get('reason') || 'Authorization failed';
+                showAlert(`Gmail OAuth error: ${reason}`, 'error');
+            }
+            params.delete('gmail_oauth');
+            params.delete('reason');
+            const qs = params.toString();
+            window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+        }
+    });
 }
 
 async function testVoipSettings() {
