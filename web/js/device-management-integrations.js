@@ -164,7 +164,24 @@ function _renderIntegrationFields(provider, existingIntg = null) {
                     <div class="form-help">Devices sharing the same label reuse one login.</div>
                 </div>
 
-                ${provider.fields.map(f => `
+                ${provider.fields.map(f => {
+                    const val = existingIntg?.credentials?.[f.key] ?? f.default ?? '';
+                    if (f.field_type === 'checkbox') {
+                        const checked = val === true || val === 'true' || val === '1' || val === 'on';
+                        return `
+                <div class="form-group" style="margin-bottom:0.75rem;">
+                    <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;" class="form-label">
+                        <input type="checkbox"
+                               id="intgField_${f.key}"
+                               data-required="false"
+                               ${checked ? 'checked' : ''}
+                               style="width:auto; margin:0;">
+                        <span>${_esc(f.label)}</span>
+                    </label>
+                    ${f.help_text ? `<div class="form-help">${_esc(f.help_text)}</div>` : ''}
+                </div>`;
+                    }
+                    return `
                 <div class="form-group" style="margin-bottom:0.75rem;">
                     <label class="form-label">${_esc(f.label)}${f.required ? ' *' : ''}</label>
                     ${f.field_type === 'textarea'
@@ -172,17 +189,18 @@ function _renderIntegrationFields(provider, existingIntg = null) {
                                    placeholder="${_esc(f.placeholder || '')}"
                                    rows="6" style="font-family:monospace;font-size:0.8rem;resize:vertical;"
                                    data-required="${f.required ? 'true' : 'false'}"
-                                   ${f.required && !usingExisting ? 'required' : ''}>${_esc(existingIntg?.credentials?.[f.key] ?? f.default ?? '')}</textarea>`
+                                   ${f.required && !usingExisting ? 'required' : ''}>${_esc(val)}</textarea>`
                       : `<input type="${f.field_type === 'password' ? 'password'
                                        : f.field_type === 'number'   ? 'number' : 'text'}"
                                  class="form-input"
                                  id="intgField_${f.key}"
                                  placeholder="${_esc(f.placeholder || '')}"
-                                 value="${_esc(existingIntg?.credentials?.[f.key] ?? f.default ?? '')}"
+                                 value="${_esc(val)}"
                                  data-required="${f.required ? 'true' : 'false'}"
                                  ${f.required && !usingExisting ? 'required' : ''}>`}
                     ${f.help_text ? `<div class="form-help">${_esc(f.help_text)}</div>` : ''}
-                </div>`).join('')}
+                </div>`;
+                }).join('')}
             </div>
 
             ${usingExisting ? `
@@ -488,7 +506,8 @@ function _collectCredentials(provider) {
     const creds = {};
     provider.fields.forEach(f => {
         const el = document.getElementById(`intgField_${f.key}`);
-        if (el) creds[f.key] = el.value.trim();
+        if (!el) return;
+        creds[f.key] = el.type === 'checkbox' ? el.checked : el.value.trim();
     });
     return creds;
 }

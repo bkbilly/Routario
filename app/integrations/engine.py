@@ -35,7 +35,7 @@ from typing import Callable, Coroutine, Any
 from core.database import get_db
 from core.runtime_health import mark_task_error, mark_task_success
 from sqlalchemy import select, update
-from models.models import Device, PositionRecord
+from models.models import Device, DeviceState, PositionRecord
 from integrations.integration_model import IntegrationAccount
 
 from integrations.registry import IntegrationRegistry
@@ -261,6 +261,14 @@ async def _run_poll_cycle(
         )
         all_devices = dev_result.scalars().all()
 
+        state_by_device_id: dict[int, DeviceState] = {}
+        device_ids = [d.id for d in all_devices]
+        if device_ids:
+            state_result = await session.execute(
+                select(DeviceState).where(DeviceState.device_id.in_(device_ids))
+            )
+            state_by_device_id = {s.device_id: s for s in state_result.scalars().all()}
+
         accounts_by_key: dict[tuple[str, str], list[IntegrationAccount]] = {}
         accounts_by_provider: dict[str, list[IntegrationAccount]] = {}
         for acc in active_accounts:
@@ -304,12 +312,16 @@ async def _run_poll_cycle(
                 _reschedule_group([{"imei": device.imei}], provider_id, ignition=None)
                 continue
 
+            state = state_by_device_id.get(device.id)
             key = (matched_account.id, matched_account.user_id, provider_id, matched_account.account_label)
             groups.setdefault(key, []).append({
-                "remote_id": remote_id,
-                "imei":      device.imei,
-                "device_id": device.id,
+                "remote_id":       remote_id,
+                "imei":            device.imei,
+                "device_id":       device.id,
                 "last_seen_floor": _last_seen_db.get(device.imei),
+                "last_latitude":   state.last_latitude if state else None,
+                "last_longitude":  state.last_longitude if state else None,
+                "last_sensors":    dict(state.sensors or {}) if state else {},
             })
 
     if not integration_devices:

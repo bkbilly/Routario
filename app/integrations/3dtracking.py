@@ -35,9 +35,18 @@ logger = logging.getLogger(__name__)
 
 _BASE_URL = "https://api.3dtracking.net/api/v1.0"
 
-# Per-device last-seen timestamp: keyed by (user_guid, account_label, unit_uid)
-# Used to deduplicate positions returned by the bulk PositionsList endpoint.
-_last_seen: dict[tuple, datetime] = {}
+_POSITIONS_PAGE_LIMIT = 500
+_SENSORS_PAGE_LIMIT   = 2500
+_MAX_PAGES_PER_CYCLE  = 10
+
+# Per-device caches keyed by (user_guid, account_label, unit_uid).
+# Used to deduplicate bulk endpoint records and merge sensor-only updates
+# with the unit's last known coordinates and sensor state.
+_last_seen:          dict[tuple, datetime]            = {}
+_last_sensor_seen:   dict[tuple, datetime]            = {}
+_last_coords:        dict[tuple, tuple[float, float]] = {}
+_last_sensors:       dict[tuple, dict]                = {}
+_last_sensor_values: dict[tuple, dict]                = {}
 
 
 @IntegrationRegistry.register("3dtracking")
@@ -61,6 +70,14 @@ class ThreeDTrackingIntegration(BaseIntegration):
             label="Password",
             field_type="password",
             required=True,
+        ),
+        IntegrationField(
+            key="poll_sensors",
+            label="Poll Sensor Readings",
+            field_type="checkbox",
+            required=False,
+            default=False,
+            help_text="Also poll /Data/SensorReadingsList for temperature, humidity, battery, and other sensor values.",
         ),
     ]
 
@@ -96,10 +113,13 @@ class ThreeDTrackingIntegration(BaseIntegration):
 
         logger.info(f"3DTracking: authenticated user {user_guid}, session {session_id[:8]}…")
 
+        poll_sensors = bool(self._parse_bool(credentials.get("poll_sensors"), default=False))
+
         return AuthContext(
             data={
-                "session_id": session_id,
-                "user_guid":  user_guid,
+                "session_id":   session_id,
+                "user_guid":    user_guid,
+                "poll_sensors": poll_sensors,
             },
             token_expires_at=expires_at,
         )
@@ -152,98 +172,250 @@ class ThreeDTrackingIntegration(BaseIntegration):
         user_guid     = auth_ctx.data["user_guid"]
         account_label = auth_ctx.data.get("account_label", "default")
 
-        # StartId is per-account (API constraint), but last_seen is per-device
-        # _persisted_state is seeded from DB on first use and saved back by the engine.
         persisted = auth_ctx.data.setdefault("_persisted_state", {})
-        current_start_id = persisted.get("start_id")
-        account_key = (user_guid, account_label)
-
-        params: dict = {
-            "UserIdGuid":          user_guid,
-            "SessionId":           session_id,
-            "IncludeInputOutputs": "True",
-        }
-        if current_start_id is not None:
-            params["StartId"] = current_start_id
-        else:
-            params["timestamp"] = int(datetime.now(timezone.utc).timestamp())
-            logger.debug("3DTracking: first poll — fetching positions from now (no StartId)")
-
-        try:
-            async with httpx.AsyncClient(timeout=30) as client:
-                resp = await client.get(
-                    f"{_BASE_URL}/Data/PositionsList",
-                    params=params,
-                )
-                resp.raise_for_status()
-                data = resp.json()
-
-        except Exception as e:
-            logger.error(f"3DTracking: PositionsList request failed: {e}")
-            return
-
-        status = data.get("Status", {})
-        if status.get("Result", "").lower() != "ok":
-            error_code = str(status.get("ErrorCode", ""))
-            message    = status.get("Message", "")
-            if error_code == "429":
-                logger.warning("3DTracking: rate limited (429), will retry next cycle")
-            elif error_code in ("401", "403") or "session" in message.lower() or "auth" in message.lower():
-                persisted.pop("start_id", None)
-                logger.warning(
-                    f"3DTracking: session rejected [{error_code}]: {message} — evicting auth cache"
-                )
-                raise AuthExpiredError(f"3DTracking session invalid: {message}")
-            else:
-                logger.warning(f"3DTracking: PositionsList failed [{error_code}]: {message}")
-            return
-
-        result = data.get("Result", {}) or {}
-
-        new_start_id = result.get("StartId")
-        if new_start_id is not None:
-            persisted["start_id"] = new_start_id
-
-        positions = result.get("Position") or []
-        if not positions:
-            logger.debug("3DTracking: no new positions in this poll cycle")
-            return
-
         device_by_uid: dict[str, dict] = {d["remote_id"]: d for d in devices}
 
-        for pos_data in positions:
-            uid = pos_data.get("Unit", {}).get("Uid", "")
-            if not uid:
-                continue
-
-            device = device_by_uid.get(uid)
-            if not device:
-                continue
-
-            pos = self._parse_position(device["imei"], pos_data)
-            if not pos:
-                continue
-
-            # Per-device deduplication using device_time.
-            # Seed from the DB floor (last_seen_floor) on the first poll after a
-            # restart so records already processed don't get replayed.
+        # Seed in-memory caches from DB state on first poll after restart
+        for uid, device in device_by_uid.items():
             device_key = (user_guid, account_label, uid)
-            last_seen  = _last_seen.get(device_key)
+            if device_key not in _last_coords:
+                lat = device.get("last_latitude")
+                lng = device.get("last_longitude")
+                if lat is not None and lng is not None:
+                    _last_coords[device_key] = (float(lat), float(lng))
+            if device_key not in _last_sensors:
+                last_s = device.get("last_sensors")
+                if isinstance(last_s, dict) and last_s:
+                    _last_sensors[device_key] = dict(last_s)
 
-            if last_seen is None:
-                floor = device.get("last_seen_floor")
-                if floor is not None:
-                    # Ensure timezone-aware for comparison
-                    if floor.tzinfo is None:
-                        floor = floor.replace(tzinfo=timezone.utc)
-                    last_seen = floor
+        # ── 1. Poll PositionsList (with catch-up pagination) ──────────────────
+        async with httpx.AsyncClient(timeout=30) as client:
+            for _ in range(_MAX_PAGES_PER_CYCLE):
+                prev_start_id = persisted.get("start_id")
+                params: dict = {
+                    "UserIdGuid":          user_guid,
+                    "SessionId":           session_id,
+                    "IncludeInputOutputs": "True",
+                }
+                if prev_start_id is not None:
+                    params["StartId"] = prev_start_id
+                else:
+                    params["timestamp"] = int(datetime.now(timezone.utc).timestamp())
+                    logger.debug("3DTracking: first poll — fetching positions from now (no StartId)")
 
-            if last_seen is not None and pos.device_time <= last_seen:
-                logger.debug(f"3DTracking: skipping duplicate for {uid} at {pos.device_time}")
-                continue
+                try:
+                    resp = await client.get(
+                        f"{_BASE_URL}/Data/PositionsList",
+                        params=params,
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()
+                except Exception as e:
+                    logger.error(f"3DTracking: PositionsList request failed: {e}")
+                    break
 
-            _last_seen[device_key] = pos.device_time
-            yield pos
+                if not self._check_status(data, "PositionsList", persisted):
+                    break
+
+                result = data.get("Result", {}) or {}
+                new_start_id = result.get("StartId")
+                if new_start_id is not None:
+                    persisted["start_id"] = new_start_id
+
+                positions = result.get("Position") or []
+                if not positions:
+                    logger.debug("3DTracking: no new positions in this poll cycle")
+                    break
+
+                for pos_data in positions:
+                    uid = pos_data.get("Unit", {}).get("Uid", "")
+                    if not uid:
+                        continue
+
+                    device = device_by_uid.get(uid)
+                    if not device:
+                        continue
+
+                    pos = self._parse_position(device["imei"], pos_data)
+                    if not pos:
+                        continue
+
+                    # Per-device deduplication using device_time.
+                    # Seed from the DB floor (last_seen_floor) on the first poll after a
+                    # restart so records already processed don't get replayed.
+                    device_key = (user_guid, account_label, uid)
+                    last_seen  = _last_seen.get(device_key)
+
+                    if last_seen is None:
+                        floor = device.get("last_seen_floor")
+                        if floor is not None:
+                            if floor.tzinfo is None:
+                                floor = floor.replace(tzinfo=timezone.utc)
+                            last_seen = floor
+
+                    if last_seen is not None and pos.device_time <= last_seen:
+                        logger.debug(f"3DTracking: skipping duplicate for {uid} at {pos.device_time}")
+                        continue
+
+                    _last_seen[device_key] = pos.device_time
+                    _last_coords[device_key] = (pos.latitude, pos.longitude)
+
+                    # Preserve any sensor readings from SensorReadingsList underneath
+                    # the fresh position/IO fields without keeping stale position fields.
+                    extra_sensors = _last_sensor_values.get(device_key)
+                    if extra_sensors:
+                        pos.sensors = {**extra_sensors, **pos.sensors}
+                    _last_sensors[device_key] = dict(pos.sensors)
+
+                    yield pos
+
+                if (
+                    len(positions) < _POSITIONS_PAGE_LIMIT
+                    or new_start_id is None
+                    or new_start_id == prev_start_id
+                ):
+                    break
+
+        # ── 2. Optionally poll SensorReadingsList ─────────────────────────────
+        if auth_ctx.data.get("poll_sensors"):
+            async for sensor_pos in self._fetch_sensor_readings(
+                user_guid, account_label, session_id, persisted, device_by_uid
+            ):
+                yield sensor_pos
+
+    async def _fetch_sensor_readings(
+        self,
+        user_guid: str,
+        account_label: str,
+        session_id: str,
+        persisted: dict,
+        device_by_uid: dict[str, dict],
+    ) -> AsyncIterator[NormalizedPosition]:
+        """
+        Poll /Data/SensorReadingsList (with catch-up pagination) and emit
+        sensor-only NormalizedPosition updates (gps_valid=False) using each
+        device's last known coordinates.
+        """
+        async with httpx.AsyncClient(timeout=30) as client:
+            for _ in range(_MAX_PAGES_PER_CYCLE):
+                prev_start_id = persisted.get("sensor_start_id")
+                params: dict = {
+                    "UserIdGuid": user_guid,
+                    "SessionId":  session_id,
+                }
+                if prev_start_id is not None:
+                    params["StartId"] = prev_start_id
+
+                try:
+                    resp = await client.get(
+                        f"{_BASE_URL}/Data/SensorReadingsList",
+                        params=params,
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()
+                except Exception as e:
+                    logger.error(f"3DTracking: SensorReadingsList request failed: {e}")
+                    return
+
+                if not self._check_status(data, "SensorReadingsList", persisted):
+                    return
+
+                result = data.get("Result", {}) or {}
+                new_start_id = result.get("StartId")
+                if new_start_id is not None:
+                    persisted["sensor_start_id"] = new_start_id
+
+                readings = result.get("SensorReadings") or []
+                if not readings:
+                    logger.debug("3DTracking: no new sensor readings in this poll cycle")
+                    return
+
+                # Group readings by (uid, reading_time) so all sensors reported together
+                # at the same timestamp are emitted as a single merged update.
+                grouped: dict[tuple[str, datetime], list[dict]] = {}
+                for r in readings:
+                    uid = str(r.get("UnitUid") or "").strip()
+                    if not uid or uid not in device_by_uid:
+                        continue
+                    rt = (
+                        self._parse_dt(r.get("ReadingTimeUtc"))
+                        or self._parse_dt(r.get("ServerTimeUtc"))
+                        or datetime.now(timezone.utc)
+                    )
+                    grouped.setdefault((uid, rt), []).append(r)
+
+                now_utc = datetime.now(timezone.utc)
+                for (uid, reading_time), batch in sorted(grouped.items(), key=lambda item: item[0][1]):
+                    device = device_by_uid[uid]
+                    device_key = (user_guid, account_label, uid)
+
+                    last_sensor_seen = _last_sensor_seen.get(device_key)
+                    if last_sensor_seen is not None and reading_time <= last_sensor_seen:
+                        continue
+
+                    merged_sensors = dict(_last_sensors.get(device_key, {}))
+                    sensor_values = dict(_last_sensor_values.get(device_key, {}))
+                    satellites: int | None = None
+
+                    for r in batch:
+                        name = str(r.get("Name") or "").strip()
+                        if not name:
+                            continue
+                        key = self._normalize_sensor_key(name)
+                        val = self._parse_sensor_value(r.get("Value"))
+                        merged_sensors[key] = val
+                        sensor_values[key] = val
+
+                        sensor_type = str(r.get("SensorType") or "").strip().lower()
+                        if (key == "satellite_count" or sensor_type == "satellite count") and isinstance(val, int) and val >= 0:
+                            satellites = val
+
+                    _last_sensor_seen[device_key] = reading_time
+                    _last_sensors[device_key] = merged_sensors
+                    _last_sensor_values[device_key] = sensor_values
+
+                    lat, lng = _last_coords.get(device_key, (0.0, 0.0))
+
+                    yield NormalizedPosition(
+                        imei=device["imei"],
+                        protocol="3dtracking",
+                        device_time=reading_time,
+                        server_time=now_utc,
+                        latitude=lat,
+                        longitude=lng,
+                        gps_valid=False,
+                        satellites=satellites,
+                        sensors=merged_sensors,
+                        raw_data={"source": "3dtracking", "type": "sensor_readings"},
+                    )
+
+                if (
+                    len(readings) < _SENSORS_PAGE_LIMIT
+                    or new_start_id is None
+                    or new_start_id == prev_start_id
+                ):
+                    break
+
+    def _check_status(self, data: dict, endpoint_name: str, persisted: dict) -> bool:
+        """Validate 3DTracking API Status block; raise AuthExpiredError on invalid session."""
+        status = data.get("Status", {})
+        if status.get("Result", "").lower() == "ok":
+            return True
+
+        error_code = str(status.get("ErrorCode", ""))
+        message    = status.get("Message", "")
+        if error_code == "429":
+            logger.warning(f"3DTracking: {endpoint_name} rate limited (429), will retry next cycle")
+        elif error_code in ("401", "403") or "session" in message.lower() or "auth" in message.lower():
+            persisted.pop("start_id", None)
+            persisted.pop("sensor_start_id", None)
+            logger.warning(
+                f"3DTracking: session rejected [{error_code}]: {message} — evicting auth cache"
+            )
+            raise AuthExpiredError(f"3DTracking session invalid: {message}")
+        else:
+            logger.warning(f"3DTracking: {endpoint_name} failed [{error_code}]: {message}")
+        return False
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -269,19 +441,9 @@ class ThreeDTrackingIntegration(BaseIntegration):
                 return None
 
             # ── Timestamps ────────────────────────────────────────────────────
-
-            def _parse_dt(raw) -> datetime | None:
-                if not raw:
-                    return None
-                try:
-                    dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
-                    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-                except ValueError:
-                    return None
-
             device_time = (
-                _parse_dt(p.get("GPSTimeUtc"))
-                or _parse_dt(p.get("GPSTimeLocal"))
+                self._parse_dt(p.get("GPSTimeUtc"))
+                or self._parse_dt(p.get("GPSTimeLocal"))
                 or datetime.now(timezone.utc)
             )
             # server_time = when we received and saved the record, not the
@@ -354,7 +516,7 @@ class ThreeDTrackingIntegration(BaseIntegration):
                 )
 
                 # Normalise to a safe sensor key
-                key = label.lower().replace(" ", "_").replace("/", "_").replace("-", "_")
+                key = self._normalize_sensor_key(label)
 
                 # Deduplicate: if this key was already used, append a counter
                 if key in io_key_counts:
@@ -383,6 +545,37 @@ class ThreeDTrackingIntegration(BaseIntegration):
         except Exception as e:
             logger.error(f"3DTracking: parse error for {imei}: {e}", exc_info=True)
             return None
+
+    @staticmethod
+    def _parse_dt(raw) -> datetime | None:
+        """Parse an ISO-8601 timestamp string into a UTC-aware datetime."""
+        if not raw:
+            return None
+        try:
+            dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+
+    @staticmethod
+    def _normalize_sensor_key(label: str) -> str:
+        """Normalise a human-readable sensor/IO label to a safe snake_case key."""
+        return label.strip().lower().replace(" ", "_").replace("/", "_").replace("-", "_")
+
+    @staticmethod
+    def _parse_sensor_value(raw) -> int | float | str | None:
+        """Parse a SensorReadingsList string value into int, float, or str."""
+        if raw is None:
+            return None
+        s = str(raw).strip()
+        if not s:
+            return ""
+        try:
+            if s.lstrip("-").isdigit():
+                return int(s)
+            return float(s)
+        except ValueError:
+            return s
 
     @staticmethod
     def _parse_bool(val, default: bool | None = None) -> bool | None:

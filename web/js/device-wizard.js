@@ -712,6 +712,18 @@
                 }
 
                 const fieldsHtml = (provider?.fields || []).map(f => {
+                    if (f.field_type === 'checkbox') {
+                        const checked = f.default === true || f.default === 'true';
+                        return `
+                            <div class="form-group" style="margin-bottom:0.75rem;">
+                                <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;" class="form-label">
+                                    <input type="checkbox" id="wzIntgField_${f.key}" ${checked ? 'checked' : ''} style="width:auto;margin:0;">
+                                    <span>${_esc(f.label)}</span>
+                                </label>
+                                ${f.help_text ? `<div class="form-help">${_esc(f.help_text)}</div>` : ''}
+                            </div>
+                        `;
+                    }
                     const type = f.field_type === 'password' ? 'password' : 'text';
                     return `
                         <div class="form-group" style="margin-bottom:0.75rem;">

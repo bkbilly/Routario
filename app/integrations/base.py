@@ -45,7 +45,7 @@ class IntegrationField:
     """Describes one credential/config field shown in the Add Device form."""
     key:         str
     label:       str
-    field_type:  str  = "text"      # "text" | "password" | "url" | "number"
+    field_type:  str  = "text"      # "text" | "password" | "url" | "number" | "checkbox"
     required:    bool = True
     placeholder: str  = ""
     help_text:   str  = ""
